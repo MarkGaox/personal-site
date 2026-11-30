@@ -2,6 +2,7 @@
 import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
+import Multimodality from '../../components/knowledge/Multimodality.astro';
 import { getPosts, formatDate, readingMinutes, url, type Post } from '../../lib';
 
 export async function getStaticPaths() {
@@ -15,9 +16,10 @@ export async function getStaticPaths() {
 interface Props { post: Post; newer?: Post; older?: Post }
 const { post, newer, older } = Astro.props;
 const { Content } = await render(post);
-const minutes = readingMinutes(post.body);
+const minutes = post.data.minutes ?? readingMinutes(post.body);
+const interactive = post.data.interactive;
 ---
-<Base title={post.data.title} description={post.data.summary}>
+<Base title={post.data.title} description={post.data.summary} lang={interactive ? 'zh-CN' : 'en'}>
   <article>
     <a class="back" href={url('/blog/')} data-reveal style="--i: 0"><Icon name="back" /> Writing</a>
     <header data-reveal style="--i: 1">
@@ -29,9 +31,13 @@ const minutes = readingMinutes(post.body);
         {post.data.draft && <span class="draft">Draft</span>}
       </p>
     </header>
-    <div class="prose" data-reveal style="--i: 2">
-      <Content />
-    </div>
+    {interactive === 'multimodality' ? (
+      <Multimodality />
+    ) : (
+      <div class="prose" data-reveal style="--i: 2">
+        <Content />
+      </div>
+    )}
     {post.data.tags.length > 0 && (
       <ul class="tags">{post.data.tags.map((t) => <li>{t}</li>)}</ul>
     )}

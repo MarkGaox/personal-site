@@ -45,3 +45,13 @@ npm run build    # outputs to dist/
 ## Design notes
 
 A minimal single-column layout in the spirit of the Framer "Basics" template: Inter, soft neutrals with one orange accent, a tabbed Writing / Projects / Stack section, blur-in entrance motion (skipped when reduced motion is on), a progressive blur along the bottom edge, and a floating dock with a light/dark toggle. Colors are tokens at the top of `src/styles/global.css`.
+
+## Interactive knowledge articles
+
+`src/knowledge/<name>/` holds an interactive article (article.html, article.css, JS modules).
+A blog post opts in with `interactive: <name>` in its frontmatter (see
+`src/content/blog/multimodality-vision-video.md`). To get a single self-contained HTML file:
+
+```
+node scripts/build-standalone.mjs [output.html]   # default: standalone/multimodality.html
+```

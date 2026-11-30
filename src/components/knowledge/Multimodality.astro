@@ -1,0 +1,11 @@
+---
+// Interactive knowledge article: 多模态模型如何看懂图片和视频.
+// Content, styles and scripts live in src/knowledge/multimodality so the same
+// files can also be bundled into a standalone HTML page (scripts/build-standalone.mjs).
+import html from '../../knowledge/multimodality/article.html?raw';
+import '../../knowledge/multimodality/article.css';
+---
+<Fragment set:html={html} />
+<script>
+  import '../../knowledge/multimodality/main.js';
+</script>
