@@ -12,6 +12,10 @@ const blog = defineCollection({
     summary: z.string().optional(),
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
+    // Render a custom interactive article instead of the Markdown body.
+    interactive: z.enum(['multimodality']).optional(),
+    // Override the estimated reading time (useful for non-English posts).
+    minutes: z.number().optional(),
   }),
 });
 

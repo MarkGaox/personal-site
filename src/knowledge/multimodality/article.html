@@ -1,0 +1,793 @@
+<div class="kb" lang="zh-CN">
+<p class="kb-dek">从 CLIP、LLaVA 到 Qwen-VL 和 Chameleon，用最简单的话理解多模态模型。适合已经听说过大语言模型、但还不熟悉计算机视觉的读者。读完以后，你应该能顺着一张图进入模型的路径，说清楚每一步在做什么，以及为什么有些模型会看图，却不会画图。</p>
+<p class="kb-src">课程入口：<a href="https://cs336.stanford.edu/lectures/?trace=lecture_17">Stanford CS336 Lecture 17</a>。正文按该讲义的主题组织；模型名称表示具体研究路线，不表示当前排名。文中的动画场景、示意分数、玩具数据和预设问答都是教学设计，会在旁边标注“教学示意”或“预设示例”。</p>
+
+<nav class="kb-toc" aria-label="文章目录">
+  <details class="kb-toc-d">
+    <summary>目录</summary>
+    <ol>
+      <li><a href="#s1">1 Summary 全局流程</a></li>
+      <li><a href="#s2">2 Glossary 术语表</a></li>
+      <li><a href="#s3">3 TLDR 我学到了什么</a></li>
+      <li><a href="#s4">4 Deep dive</a>
+        <ol>
+          <li><a href="#s4-1">4.1 图片为什么变成 token</a></li>
+          <li><a href="#s4-2">4.2 ViT 怎样处理图片</a></li>
+          <li><a href="#s4-3">4.3 CLIP 图文匹配</a></li>
+          <li><a href="#s4-4">4.4 SigLIP 改变了什么</a></li>
+          <li><a href="#s4-5">4.5 LLaVA 接入语言模型</a></li>
+          <li><a href="#s4-6">4.6 OneVision 分辨率与预算</a></li>
+          <li><a href="#s4-7">4.7 Qwen-VL 压缩与定位</a></li>
+          <li><a href="#s4-8">4.8 Qwen2-VL 尺寸与视频位置</a></li>
+          <li><a href="#s4-9">4.9 Qwen3-VL 位置与融合</a></li>
+          <li><a href="#s4-10">4.10 Chameleon 离散编号</a></li>
+          <li><a href="#s4-11">4.11 会看图不等于会画图</a></li>
+          <li><a href="#s4-12">4.12 数据配方与训练稳定</a></li>
+        </ol>
+      </li>
+      <li><a href="#s5">5 综合练习</a></li>
+      <li><a href="#s6">6 参考资料</a></li>
+    </ol>
+  </details>
+</nav>
+
+<!-- ============ 1 SUMMARY ============ -->
+<section id="s1" class="kb-sec">
+<h2><span class="sec-no">1</span>Summary：模型怎样看懂一张图</h2>
+<p><a class="term" href="#g-multimodal">多模态</a>，就是让一个模型处理多种形式的信息：文字、图片、声音和视频。</p>
+<p>例如，你把一张餐厅菜单发给模型，问：“哪道菜最便宜？”模型需要先获得图片里的信息，再结合你的问题，最后用文字回答。</p>
+<p>这节课主要讲图片和视频的理解，并进一步介绍一种同时理解和生成图片的路线。声音也是多模态的一部分，但不是本篇的展开重点。</p>
+<p>全文围绕四个问题：</p>
+<ol>
+  <li><strong>怎么把图片变成模型能接收的信息？</strong>把图片切成小块，再转换成一串数字向量。</li>
+  <li><strong>怎么让这些数字带上意义？</strong>用图片和文字一起训练，例如让猫的照片与“猫”的描述更匹配。</li>
+  <li><strong>怎么让语言模型使用图片？</strong>用一个连接模块，把视觉特征接到语言模型里，再训练它看图回答问题。</li>
+  <li><strong>怎么让模型生成图片？</strong>除了读入视觉特征，还要设计能输出图片的表示和解码过程。</li>
+</ol>
+<p class="keyline">图片 → <a class="term" href="#g-encoder">视觉编码器</a> → <a class="term" href="#g-projector">连接模块</a> → 语言模型 → 文字回答</p>
+<p>这是本课反复出现的常见结构，不是所有多模态系统的唯一结构。课程最后还讨论了把文字和图片都表示成<a class="term" href="#g-discrete">离散 token</a> 的 Chameleon 路线。（<a href="https://github.com/stanford-cs336/lectures/blob/main/lecture_17.py">课程讲义</a>）</p>
+
+<div class="legend" aria-label="图例">
+  <p class="legend-h">动画图例：四种对象始终用不同的形状和文字标注区分</p>
+  <ul>
+    <li><span class="lg lg-img" aria-hidden="true"></span>图片 / 图像块：真实画出来的像素区域</li>
+    <li><span class="lg lg-vec" aria-hidden="true"><i></i><i></i><i></i><i></i></span>向量：竖排色格，代表一串连续数值</li>
+    <li><span class="lg lg-id" aria-hidden="true">#5</span>离散编号：虚线圆角框 + 等宽数字</li>
+    <li><span class="lg lg-mod" aria-hidden="true"></span>模型模块：带顶部细条的圆角框</li>
+    <li><span class="lg lg-tok" aria-hidden="true">字</span>文字 token / 输出：实线方框里的文字</li>
+  </ul>
+</div>
+
+<figure class="anim wide" id="A00" data-anim="A00">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A00-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A00-cap"><span class="fig-no">动画 A00 · 13 秒</span>一张菜单怎样变成回答：菜单被切块，变成视觉向量，经过视觉编码器和连接模块，与问题 token 排成一条序列进入语言模型，最后逐字输出答案。模型直接使用视觉特征，并不是先调用 OCR 再读文本。<span class="flag">教学示意</span></figcaption>
+</figure>
+
+<div class="lab" id="I00">
+  <h4 class="lab-h"><span class="lab-no">动手 I00</span>点选流程中的任意一步，查看它的输入和输出</h4>
+  <div class="seg-ctl" role="group" aria-label="流程步骤">
+    <button type="button" data-v="img" aria-pressed="true">① 原始图片</button>
+    <button type="button" data-v="enc">② 视觉编码器</button>
+    <button type="button" data-v="proj">③ 连接模块</button>
+    <button type="button" data-v="llm">④ 语言模型</button>
+    <button type="button" data-v="out">⑤ 文字回答</button>
+  </div>
+  <div class="i00-panel lab-panel" aria-live="polite"></div>
+  <p class="lab-note">点选后，上方动画中对应的部分会高亮。动画本身不依赖点击也能看懂。</p>
+</div>
+</section>
+
+<!-- ============ 2 GLOSSARY ============ -->
+<section id="s2" class="kb-sec">
+<h2><span class="sec-no">2</span>Glossary：术语表</h2>
+<p>先用一句话认识术语，不需要一次记住。正文里带下划虚线的术语都可以点击跳到这里；术语第一次出现在正文时，也会用白话再解释一次。</p>
+<div class="gl-tools">
+  <label for="glossary-search">搜索术语</label>
+  <input id="glossary-search" type="search" placeholder="例如：patch、温度、码本" autocomplete="off">
+  <span id="glossary-count" class="small" aria-live="polite"></span>
+</div>
+<div class="table-wrap">
+<table id="glossary" class="data gl">
+  <thead><tr><th scope="col">术语</th><th scope="col">最简单的解释</th><th scope="col">本文位置</th></tr></thead>
+  <tbody>
+    <tr id="g-modality"><th scope="row">Modality 模态</th><td>信息的形式，例如文字、图片、声音</td><td><a href="#s4-1">4.1</a></td></tr>
+    <tr id="g-multimodal"><th scope="row">Multimodal 多模态</th><td>同时处理多种信息形式</td><td><a href="#s4-1">4.1</a></td></tr>
+    <tr id="g-omni"><th scope="row">Omni model 全模态模型</th><td>朝着多种模态都能输入、也能输出的目标设计的模型</td><td><a href="#s4-1">4.1</a></td></tr>
+    <tr id="g-token"><th scope="row">Token</th><td>模型处理序列的基本单位，不一定是一个字</td><td><a href="#s4-1">4.1</a></td></tr>
+    <tr id="g-discrete"><th scope="row">Discrete token 离散 token</th><td>从有限词表或码本里选出来的编号</td><td><a href="#s4-10">4.10</a></td></tr>
+    <tr id="g-continuous"><th scope="row">Continuous token 连续 token</th><td>直接用一组连续数值表示的序列单位</td><td><a href="#s4-1">4.1</a></td></tr>
+    <tr id="g-embedding"><th scope="row">Embedding 嵌入向量</th><td>用一串数字表示一个对象或信息单位</td><td><a href="#s4-1">4.1</a></td></tr>
+    <tr id="g-patch"><th scope="row">Patch 图像块</th><td>从图片切出来的一小块像素</td><td><a href="#s4-2">4.2</a></td></tr>
+    <tr id="g-encoder"><th scope="row">Encoder 编码器</th><td>把原始输入变成特征的模型</td><td><a href="#s4-2">4.2</a></td></tr>
+    <tr id="g-vit"><th scope="row">ViT 视觉 Transformer</th><td>把图像块作为序列来处理的 Transformer</td><td><a href="#s4-2">4.2</a></td></tr>
+    <tr id="g-clip"><th scope="row">CLIP</th><td>通过图文匹配学习视觉和文字表示的方法</td><td><a href="#s4-3">4.3</a></td></tr>
+    <tr id="g-contrastive"><th scope="row">Contrastive learning 对比学习</th><td>让匹配的更接近，让不匹配的更分开</td><td><a href="#s4-3">4.3</a></td></tr>
+    <tr id="g-pair"><th scope="row">Positive / negative pair 正负样本对</th><td>配对正确／被当作不匹配的图文组合</td><td><a href="#s4-3">4.3</a></td></tr>
+    <tr id="g-similarity"><th scope="row">Similarity 相似度</th><td>两个表示有多匹配的数值</td><td><a href="#s4-3">4.3</a></td></tr>
+    <tr id="g-softmax"><th scope="row">Softmax</th><td>把一组分数变成总和为 1 的相对权重</td><td><a href="#s4-3">4.3</a></td></tr>
+    <tr id="g-temperature"><th scope="row">Temperature 温度</th><td>控制 softmax 对分数差异有多敏感的参数</td><td><a href="#s4-3">4.3</a></td></tr>
+    <tr id="g-batch"><th scope="row">Batch 批次</th><td>一次训练计算里一起处理的样本</td><td><a href="#s4-3">4.3</a></td></tr>
+    <tr id="g-zeroshot"><th scope="row">Zero-shot 零样本迁移</th><td>不用目标任务的专门训练样本，直接尝试该任务</td><td><a href="#s4-3">4.3</a></td></tr>
+    <tr id="g-siglip"><th scope="row">SigLIP</th><td>使用逐对 sigmoid 损失进行图文学习的方法</td><td><a href="#s4-4">4.4</a></td></tr>
+    <tr id="g-sigmoid"><th scope="row">Sigmoid</th><td>把一个实数分数映射到 0 到 1 的函数</td><td><a href="#s4-4">4.4</a></td></tr>
+    <tr id="g-loss"><th scope="row">Loss 损失</th><td>衡量模型预测与训练目标偏差的数值</td><td><a href="#s4-4">4.4</a></td></tr>
+    <tr id="g-vlm"><th scope="row">VLM 视觉语言模型</th><td>能结合视觉和语言信息完成任务的模型</td><td><a href="#s4-5">4.5</a></td></tr>
+    <tr id="g-projector"><th scope="row">Projector / Adapter 连接模块</th><td>把视觉特征转换成语言模型可以使用的形式</td><td><a href="#s4-5">4.5</a></td></tr>
+    <tr id="g-mlp"><th scope="row">MLP 多层感知机</th><td>由线性变换和非线性函数组成的小型网络</td><td><a href="#s4-6">4.6</a></td></tr>
+    <tr id="g-freeze"><th scope="row">Freeze 冻结</th><td>训练时暂时不更新某个模块的参数</td><td><a href="#s4-5">4.5</a></td></tr>
+    <tr id="g-sft"><th scope="row">SFT 监督微调</th><td>用示范输入和答案训练模型按要求回答</td><td><a href="#s4-5">4.5</a></td></tr>
+    <tr id="g-synthetic"><th scope="row">Synthetic data 合成数据</th><td>通过模型或程序生成的训练样本</td><td><a href="#s4-5">4.5</a></td></tr>
+    <tr id="g-ocr"><th scope="row">OCR 文字识别</th><td>从图片中识别文字</td><td><a href="#s4-6">4.6</a></td></tr>
+    <tr id="g-anyres"><th scope="row">AnyRes</th><td>通过多个裁剪等方式保留高分辨率图像信息的策略</td><td><a href="#s4-6">4.6</a></td></tr>
+    <tr id="g-dynres"><th scope="row">Dynamic resolution 动态分辨率</th><td>根据图像尺寸等条件分配不同长度的视觉表示</td><td><a href="#s4-8">4.8</a></td></tr>
+    <tr id="g-budget"><th scope="row">Token budget</th><td>允许占用的 token 数量上限</td><td><a href="#s4-6">4.6</a></td></tr>
+    <tr id="g-xattn"><th scope="row">Cross-attention 交叉注意力</th><td>一组表示通过查询另一组表示来提取信息</td><td><a href="#s4-7">4.7</a></td></tr>
+    <tr id="g-grounding"><th scope="row">Grounding 视觉定位</th><td>把语言描述对应到图片里的具体位置</td><td><a href="#s4-7">4.7</a></td></tr>
+    <tr id="g-rope"><th scope="row">RoPE 旋转位置编码</th><td>通过旋转向量表示位置信息的方法</td><td><a href="#s4-8">4.8</a></td></tr>
+    <tr id="g-mrope"><th scope="row">MRoPE 多模态 RoPE</th><td>把位置表示扩展到时间、高度、宽度等维度</td><td><a href="#s4-8">4.8</a></td></tr>
+    <tr id="g-deepstack"><th scope="row">DeepStack</th><td>把不同视觉层的特征送入语言模型不同层的融合方法</td><td><a href="#s4-9">4.9</a></td></tr>
+    <tr id="g-context"><th scope="row">Context window 上下文窗口</th><td>模型一次能处理的序列长度范围</td><td><a href="#s4-9">4.9</a></td></tr>
+    <tr id="g-vq"><th scope="row">VQ 码本量化</th><td>把连续向量替换成有限码本里最接近的向量及其编号</td><td><a href="#s4-10">4.10</a></td></tr>
+    <tr id="g-vqvae"><th scope="row">VQ-VAE</th><td>学习离散表示并尝试重建输入的一类自编码器</td><td><a href="#s4-10">4.10</a></td></tr>
+    <tr id="g-codebook"><th scope="row">Codebook 码本</th><td>模型学出的有限向量字典</td><td><a href="#s4-10">4.10</a></td></tr>
+    <tr id="g-ar"><th scope="row">Autoregressive 自回归</th><td>根据前面已经出现的内容，预测下一个 token</td><td><a href="#s4-10">4.10</a></td></tr>
+    <tr id="g-recon"><th scope="row">Reconstruction 重建</th><td>从压缩表示恢复原来的图片等输入</td><td><a href="#s4-10">4.10</a></td></tr>
+    <tr id="g-diffusion"><th scope="row">Diffusion 扩散生成</th><td>通过逐步去噪生成图像等内容的一类方法</td><td><a href="#s4-11">4.11</a></td></tr>
+    <tr id="g-mixture"><th scope="row">Data mixture 数据混合</th><td>训练时各种任务和模态的组合与比例</td><td><a href="#s4-12">4.12</a></td></tr>
+    <tr id="g-distill"><th scope="row">Distillation 蒸馏</th><td>让学生模型学习较强教师模型提供的行为或输出</td><td><a href="#s4-9">4.9</a></td></tr>
+    <tr id="g-rl"><th scope="row">RL 强化学习</th><td>根据奖励反馈调整模型行为的训练方式</td><td><a href="#s4-9">4.9</a></td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
+<!-- ============ 3 TLDR ============ -->
+<section id="s3" class="kb-sec">
+<h2><span class="sec-no">3</span>TLDR：我学到了什么</h2>
+<p>读完后，我应该能够用自己的话解释：</p>
+<ul class="tldr">
+  <li><strong>图片 token 不一定是编号。</strong>在很多看图模型里，它是一串连续向量。</li>
+  <li><strong>CLIP 学的是图文匹配。</strong>这和生成一段回答是不同的训练任务。</li>
+  <li><strong>SigLIP 改的是图文学习目标。</strong>它把“在这一组候选里选谁”改成“这一对匹不匹配”。</li>
+  <li><strong>让语言模型看图，需要连接和训练。</strong>把图片接进去，不代表它自然就会正确回答。</li>
+  <li><strong>看不清的问题，需要检查输入表示。</strong>小字被缩没了，后面的语言推理也难以挽回。</li>
+  <li><strong>视频要保留时间关系。</strong>多张静态图片的内容，不等于完整的事件顺序。</li>
+  <li><strong>能看图不等于能画图。</strong>输出图像需要额外的生成表示或生成模块。</li>
+  <li><strong>数据与训练策略也是模型设计的一部分。</strong>相同的模块组合，可能因为数据质量、配比和训练顺序不同而产生不同效果。</li>
+</ul>
+<p class="callout"><strong>最终自测：</strong>如果模型认得出“这是一张收据”，却读错总金额，我会先检查图片分辨率、裁剪、视觉 token 压缩和相关训练数据，再判断语言模型的推理出了什么问题。</p>
+</section>
+
+<!-- ============ 4 DEEP DIVE ============ -->
+<section id="s4" class="kb-sec">
+<h2><span class="sec-no">4</span>Deep dive：沿着信息流逐段拆开</h2>
+<p>下面 12 节按“输入 → 表示 → 连接 → 高分辨率与视频 → 生成 → 训练”的顺序展开。每节都有一段可暂停、拖动的原理动画，一个动手区和一道检查题。</p>
+
+<!-- 4.1 -->
+<section id="s4-1" class="kb-sub">
+<h3><span class="sec-no">4.1</span>为什么要把图片变成 token</h3>
+<p class="oneline">一句话：把各种信息变成一串模型能计算的向量，才能交给 Transformer 处理。</p>
+<p>对文字，我们先得到 <a class="term" href="#g-token">token</a> 编号，再查表变成向量。对图片，一条常见路线是先切块，再用视觉网络得到向量。它们最后都能作为序列里的位置参与计算，但来源和含义不同。</p>
+<p>可以把<a class="term" href="#g-embedding">向量</a>想成一张数字便签：上面不是写着“猫”，而是一组训练出来的数值。模型通过这些数值使用视觉信息。这种直接用连续数值表示的序列单位，叫做<a class="term" href="#g-continuous">连续 token</a>。</p>
+<p>“连续视觉 token”并不是一个秘密的中文词，也不保证一块刚好对应一个物体。一个物体可能跨越多个图像块，一个图像块也可能包含多个物体的一部分。</p>
+<figure class="anim wide" id="A01" data-anim="A01">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A01-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A01-cap"><span class="fig-no">动画 A01 · 12 秒</span>左边“猫在睡觉”拆成文字 token，先得到词表编号再查表成向量；右边猫图切成 3×3 块，经过视觉编码器直接变成向量，中间没有选词表编号。两路向量最后汇入同一条序列。<span class="flag">教学示意：编号和向量数值均为示意</span></figcaption>
+</figure>
+<div class="lab" id="I01">
+  <h4 class="lab-h"><span class="lab-no">动手 I01</span>点一个文字 token 或图像块，看它怎样变成向量</h4>
+  <div class="i01-wrap">
+    <div class="i01-text" role="group" aria-label="文字 token">
+      <p class="small">文字 token</p>
+      <button type="button" data-i01="t0">猫</button><button type="button" data-i01="t1">在</button><button type="button" data-i01="t2">睡觉</button>
+    </div>
+    <div class="i01-img">
+      <p class="small">图片（3×3 图像块）</p>
+      <div class="i01-grid" role="group" aria-label="图像块">
+        <button type="button" class="i01-cell" data-i01="i0" style="--r:0;--c:0" aria-label="图像块 第1行第1列"></button>
+        <button type="button" class="i01-cell" data-i01="i1" style="--r:0;--c:1" aria-label="图像块 第1行第2列"></button>
+        <button type="button" class="i01-cell" data-i01="i2" style="--r:0;--c:2" aria-label="图像块 第1行第3列"></button>
+        <button type="button" class="i01-cell" data-i01="i3" style="--r:1;--c:0" aria-label="图像块 第2行第1列"></button>
+        <button type="button" class="i01-cell" data-i01="i4" style="--r:1;--c:1" aria-label="图像块 第2行第2列"></button>
+        <button type="button" class="i01-cell" data-i01="i5" style="--r:1;--c:2" aria-label="图像块 第2行第3列"></button>
+        <button type="button" class="i01-cell" data-i01="i6" style="--r:2;--c:0" aria-label="图像块 第3行第1列"></button>
+        <button type="button" class="i01-cell" data-i01="i7" style="--r:2;--c:1" aria-label="图像块 第3行第2列"></button>
+        <button type="button" class="i01-cell" data-i01="i8" style="--r:2;--c:2" aria-label="图像块 第3行第3列"></button>
+      </div>
+      <div class="seg-ctl" role="group" aria-label="视图切换">
+        <button type="button" data-v="raw" aria-pressed="true">原始输入</button>
+        <button type="button" data-v="model">模型输入</button>
+      </div>
+      <p class="i01-mode-note small" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="i01-panel lab-panel" aria-live="polite"></div>
+  <p class="lab-note">示例编号和向量都是教学示意，不是任何真实模型的数值。</p>
+</div>
+<div class="quiz" data-explain="不一定。视觉 token 首先是一种表示单位：一个物体可能跨越多个图像块，一个图像块也可能包含几个物体的局部。">
+  <p class="quiz-q">检查理解：每个视觉 token 都对应一个完整物体吗？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-why="切块是按规则网格切的，并不会沿着物体边缘切。">是的，一个 token 就是一个物体</button>
+    <button type="button" data-correct>不一定，它首先是一种表示单位</button>
+    <button type="button" data-why="视觉 token 在很多模型里是连续向量，不需要先查物体名称。">它对应词表里的一个物体名称</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">概念背景：<a href="https://github.com/stanford-cs336/lectures/blob/main/lecture_17.py">课程讲义</a>。</p>
+</section>
+
+<!-- 4.2 -->
+<section id="s4-2" class="kb-sub">
+<h3><span class="sec-no">4.2</span>ViT 怎样处理图片</h3>
+<p class="oneline">一句话：先把图片切成规则小块，再让这些块交换信息。</p>
+<p>一张图片有高度、宽度和颜色通道。<a class="term" href="#g-vit">ViT</a> 把它切成 <a class="term" href="#g-patch">patch</a>，把每个 patch 转成向量，再加入位置信息，交给 Transformer。</p>
+<p>为什么要位置？因为知道“红色块”和“蓝色块”还不够，还需要知道它们在哪里。通过注意力，不同位置可以结合彼此的信息。</p>
+<p>教学例子：一张 224×224 的图片，按 16×16 切块，会得到 14×14，也就是 196 个 patch。这是切块数量，尚未计算某些架构添加的特殊 token，也不是所有视觉模型固定的输入长度。</p>
+<figure class="anim wide" id="A02" data-anim="A02">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A02-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A02-cap"><span class="fig-no">动画 A02 · 10 秒</span>224×224 图片画出 14×14 网格（196 块）；其中 4 块被放大，压成向量并加上位置；最后少量连线表示块与块通过注意力交换信息。<span class="flag">教学示意：只放大 4 块，连线是示意</span></figcaption>
+</figure>
+<div class="lab" id="I02">
+  <h4 class="lab-h"><span class="lab-no">动手 I02</span>切换 patch 边长，看切块数量</h4>
+  <div class="lab-row">
+    <svg class="i02-svg" viewBox="0 0 224 224" role="img" aria-label="224×224 示例图片与切块网格"><g class="i02-art"></g><g class="i02-grid grid grid-strong"></g></svg>
+    <div class="lab-col">
+      <div class="seg-ctl" role="group" aria-label="patch 边长">
+        <button type="button" data-v="16" aria-pressed="true">patch 边长 16</button>
+        <button type="button" data-v="32">patch 边长 32</button>
+      </div>
+      <p class="i02-out lab-panel" aria-live="polite"></p>
+      <p class="lab-note">切块更细会增加序列长度；这并不自动保证任务更准。</p>
+    </div>
+  </div>
+</div>
+<div class="quiz" data-explain="四倍。每边的块数都翻倍，块数 = 行数 × 列数，所以是 2 × 2 = 4 倍。例如 224→448、patch 16：196 → 28×28 = 784。">
+  <p class="quiz-q">检查理解：图片长宽同时翻倍、patch 大小不变，patch 数增加几倍？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-why="只看了一条边。">两倍</button>
+    <button type="button" data-correct>四倍</button>
+    <button type="button" data-why="patch 大小不变时，块数会变。">不变</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">原理来源：<a href="https://arxiv.org/abs/2010.11929">Vision Transformer 论文</a>。</p>
+</section>
+
+<!-- 4.3 -->
+<section id="s4-3" class="kb-sub">
+<h3><span class="sec-no">4.3</span>CLIP 怎样让图片和文字匹配</h3>
+<p class="oneline">一句话：让正确的图文组合得高分，让训练中当作不匹配的组合得低分。</p>
+<p>假设一个<a class="term" href="#g-batch">批次</a>里有三张图：猫、狗、汽车，还有它们各自的描述。图像编码器处理图片，文字编码器处理描述，再比较两边向量的<a class="term" href="#g-similarity">相似度</a>。</p>
+<p>这样得到一个 3×3 的分数表。正确配对放在对角线上。训练时，既要求每张图找到对应描述，也要求每段描述找到对应图片。这就是<a class="term" href="#g-contrastive">对比学习</a>：让匹配的更接近，让不匹配的更分开。</p>
+<p><a class="term" href="#g-clip">CLIP</a> 的 <a class="term" href="#g-softmax">softmax</a> 目标会把同一行或同一列的候选放在一起比较。因此，配对的相对分数很重要；大的 batch 也能提供更多候选<a class="term" href="#g-pair">负样本</a>。但所谓“负样本”不保证语义完全错误，比如另一张猫图的描述也可能适合当前猫图。</p>
+<p>训练之后，可以把“猫的照片”“狗的照片”“汽车的照片”当作候选描述，找出与新图片最匹配的一项。这展示了<a class="term" href="#g-zeroshot">零样本</a>分类的思路。CLIP 本身的这个匹配过程不负责生成解释文字。</p>
+<figure class="anim wide" id="A03" data-anim="A03">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A03-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A03-cap"><span class="fig-no">动画 A03 · 15 秒</span>三组图文分别进入图像编码器和文字编码器；3×3 相似度表逐格出现，对角线标为“配对”；示意训练让对角分数升高、其余降低；最后一张新图与三个候选描述比较，选出最匹配的一项。<span class="flag">教学示意：所有分数都是示意分数</span></figcaption>
+</figure>
+<div class="lab" id="I03">
+  <h4 class="lab-h"><span class="lab-no">动手 I03</span>选一行或一列，再调温度</h4>
+  <p class="small">点表头里的图片名查看一行（图→文），点描述查看一列（文→图）。表中相似度是固定的示意分数。</p>
+  <div class="table-wrap"><table class="i03-table data"></table></div>
+  <label class="slider">温度 τ = <strong class="i03-tau"></strong>
+    <input type="range" min="-2" max="0" step="0.01" value="-1.155" aria-label="温度（对数刻度，0.01 到 1）">
+  </label>
+  <div class="i03-bars lab-panel" aria-live="polite"></div>
+  <p class="lab-note">温度只改变“当前固定分数”算出的 softmax 分布：p = softmax(相似度 ÷ τ)。编码器没有重新训练，表里的相似度也不会变。</p>
+</div>
+<div class="quiz" data-explain="不能这样推断。CLIP 学的是图文匹配：它能告诉你哪段候选描述最匹配，但这个匹配过程本身不生成解释文字，更不负责回答“为什么”。">
+  <p class="quiz-q">检查理解：CLIP 给“猫的照片”打分最高，是否等于它能生成“这只猫为什么在睡觉”的回答？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-why="匹配分数高只说明这段候选描述更接近图片。">是，认得出就能解释</button>
+    <button type="button" data-correct>不能这样推断</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">方法来源：<a href="https://arxiv.org/abs/2103.00020">CLIP 论文</a>。</p>
+</section>
+
+<!-- 4.4 -->
+<section id="s4-4" class="kb-sub">
+<h3><span class="sec-no">4.4</span>SigLIP 改变了什么</h3>
+<p class="oneline">一句话：从一组候选的竞争，改为逐对判断图文是否匹配。</p>
+<p>CLIP 在一行或一列内用 softmax 做比较。<a class="term" href="#g-siglip">SigLIP</a> 则给每个图文组合打分，用 <a class="term" href="#g-sigmoid">sigmoid</a> 形式的二分类<a class="term" href="#g-loss">损失</a>学习正负配对。</p>
+<p>区别不只是换个函数名字：SigLIP 的损失不需要为了归一化而掌握整批所有配对分数，因此计算安排更灵活。它仍然需要训练数据、正负配对和计算资源，batch 大小也仍会影响训练。</p>
+<p>对一个负样本分数的修改，会改变 CLIP 同一 softmax 组里其他候选的归一化值；对 SigLIP 中一个固定配对分数的修改，不会直接改变另一个固定配对的 sigmoid 值。但训练时参数是共享的，一次参数更新后，多个分数仍然可能一起改变。</p>
+<figure class="anim wide" id="A04" data-anim="A04">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A04-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A04-cap"><span class="fig-no">动画 A04 · 12 秒</span>左侧四个分数经过同一个 softmax，归一化成总和为 1 的份额；右侧每一对各自经过 sigmoid。只把 s2 从 0.5 改到 2.5 时，左边四个份额一起变化，右边只有第二行变化。这里演示的是固定分数的计算关系，不是训练过程。<span class="flag">教学示意：分数为示意</span></figcaption>
+</figure>
+<div class="lab" id="I04">
+  <h4 class="lab-h"><span class="lab-no">动手 I04</span>只改一个分数，对比两种计算</h4>
+  <div class="lab-controls">
+    <label>修改哪一项
+      <select>
+        <option value="0">图–文1（正）</option>
+        <option value="1" selected>图–文2</option>
+        <option value="2">图–文3</option>
+        <option value="3">图–文4</option>
+      </select>
+    </label>
+    <label class="slider">分数 s = <strong class="i04-val"></strong>
+      <input type="range" min="-4" max="4" step="0.05" aria-label="所选配对的分数">
+    </label>
+    <button type="button" class="btn i04-reset">恢复初始分数</button>
+  </div>
+  <div class="i04-out lab-panel table-wrap" aria-live="polite"></div>
+  <p class="lab-note">箭头表示与切换所选项时相比的变化。sigmoid 值是模型分数的映射，不保证已校准为真实正确率。这里不模拟训练：真实训练中参数共享，SigLIP 的各配对分数也会因同一次更新而一起变化。</p>
+</div>
+<div class="quiz" data-explain="不是。SigLIP 只是不做全批 softmax 归一化；它仍然要用负样本对（不匹配的图文组合）来学习“这一对不匹配”。">
+  <p class="quiz-q">检查理解：SigLIP 不做全批 softmax，是否表示它不需要负样本？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-why="sigmoid 二分类同样需要“不匹配”这一类样本。">是，只用正确配对就够了</button>
+    <button type="button" data-correct>不是，仍然需要负样本</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">方法来源：<a href="https://arxiv.org/abs/2303.15343">SigLIP 论文</a>。</p>
+</section>
+
+<!-- 4.5 -->
+<section id="s4-5" class="kb-sub">
+<h3><span class="sec-no">4.5</span>LLaVA 怎样让语言模型使用图片</h3>
+<p class="oneline">一句话：接上视觉编码器，再教语言模型根据视觉特征回答。</p>
+<p>原始 LLaVA 采用三个主要部分：CLIP 视觉编码器、线性投影<a class="term" href="#g-projector">连接模块</a>、语言模型。连接模块把视觉特征转换到语言模型输入所需的形式。这类能结合视觉和语言完成任务的模型，统称<a class="term" href="#g-vlm">视觉语言模型（VLM）</a>。</p>
+<p>可以把它比喻成给熟悉文字的助手接入一个视觉接口。但连接模块不是把图片完整翻译成一句中文；语言模型得到的仍然是数值表示。</p>
+<p>原始 LLaVA 分两步训练。第一步<a class="term" href="#g-freeze">冻结</a>视觉编码器和语言模型，只训练连接模块。第二步继续冻结视觉编码器，更新连接模块和语言模型，学习看图对话（一种<a class="term" href="#g-sft">监督微调</a>）。</p>
+<p>它还用图片已有的文字描述和物体框信息，请纯文字版 GPT-4 生成问题与回答，再与原图配对。这说明<a class="term" href="#g-synthetic">合成训练数据</a>可以从图片的文字信息间接构建；不能把这个过程说成 GPT-4 当时直接看到了图片。</p>
+<figure class="anim wide" id="A05" data-anim="A05">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A05-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A05-cap"><span class="fig-no">动画 A05 · 15 秒</span>图片经过视觉编码器和连接模块，与问题一起进入语言模型。阶段一只有连接模块在更新（锁表示冻结，跳动的小格表示参数在变）；阶段二连接模块和语言模型一起更新，视觉编码器仍冻结；推理时都不更新，并播放一条预设问答。下方表格汇总三个阶段。<span class="flag">预设示例，非实时推理</span></figcaption>
+</figure>
+<div class="lab" id="I05">
+  <h4 class="lab-h"><span class="lab-no">动手 I05</span>切换训练阶段，点模块看它是否更新</h4>
+  <div class="seg-ctl" role="group" aria-label="阶段">
+    <button type="button" data-v="0" aria-pressed="true">阶段一</button>
+    <button type="button" data-v="1">阶段二</button>
+    <button type="button" data-v="2">推理</button>
+  </div>
+  <div class="i05-diagram">
+    <button type="button" class="i05-mod" data-m="enc"><span class="i05-n">视觉编码器</span><span class="i05-st"></span></button>
+    <span class="i05-arrow" aria-hidden="true">→</span>
+    <button type="button" class="i05-mod" data-m="proj"><span class="i05-n">连接模块</span><span class="i05-st"></span></button>
+    <span class="i05-arrow" aria-hidden="true">→</span>
+    <button type="button" class="i05-mod" data-m="llm"><span class="i05-n">语言模型</span><span class="i05-st"></span></button>
+  </div>
+  <p class="i05-grads small"><span class="i05-grad" data-to="proj">↶ 梯度回传到连接模块</span> <span class="i05-grad" data-to="llm">↶ 梯度回传到语言模型</span></p>
+  <div class="i05-info lab-panel" aria-live="polite"></div>
+</div>
+<div class="quiz" data-explain="先学习接口对接：视觉编码器和语言模型都已有能力，先只训练中间的连接模块，让视觉特征对齐到语言模型的输入空间，可以保留两边已有的能力。这是原始 LLaVA 的具体训练策略，并非所有 VLM 都必须照做。">
+  <p class="quiz-q">检查理解：原始 LLaVA 第一阶段为什么先只训练连接模块？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-correct>先学会接口对接，保留两端已有能力</button>
+    <button type="button" data-why="第一阶段语言模型是冻结的。">因为语言模型需要先学会看图对话</button>
+    <button type="button" data-why="这是一种策略选择，不是所有模型的规定。">所有 VLM 都必须这样训练</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">架构、数据和训练来源：<a href="https://arxiv.org/abs/2304.08485">LLaVA 论文</a>。</p>
+</section>
+
+<!-- 4.6 -->
+<section id="s4-6" class="kb-sub">
+<h3><span class="sec-no">4.6</span>OneVision 为什么要保留分辨率并控制 token 数</h3>
+<p class="oneline">一句话：既要看清细节，也要控制图片和视频占用的序列长度。</p>
+<p>把一张长收据缩成小方图，商品名和金额可能变得很难辨认，后面的<a class="term" href="#g-ocr">文字识别</a>能力也无从发挥。<a class="term" href="#g-anyres">AnyRes</a> 的思路是用多个局部裁剪保留细节，同时保留整体视图。OneVision 还通过对视觉特征做压缩来控制长度。</p>
+<p>OneVision 使用 SigLIP 视觉编码器、<a class="term" href="#g-mlp">MLP</a> 连接模块和语言模型，统一处理单图、多图和视频。单图可以分配较多细节；多图要给每张图留位置；视频还要为更多帧分配预算。</p>
+<p>这里存在取舍：在相同的 <a class="term" href="#g-budget">token 预算</a>下，把更多 token 分给一帧的细节，就可能少看一些帧。更好的选择取决于问题是在问小字，还是问动作变化。模型的输入策略也会影响能力在单图、多图和视频任务之间的迁移。</p>
+<figure class="anim wide" id="A06" data-anim="A06">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A06-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A06-cap"><span class="fig-no">动画 A06 · 15 秒</span>自制收据直接缩成小方图后金额变模糊；改用“整体视图 + 4 个局部裁剪”后细节清楚，但每张图都要变成一组视觉 token；总长度超出预算时，对特征网格做 2×2 压缩，再放回预算内。<span class="flag">教学示意：网格大小和预算是示意单位，不是真实配置</span></figcaption>
+</figure>
+<div class="lab" id="I06">
+  <h4 class="lab-h"><span class="lab-no">动手 I06</span>在固定预算下分配帧数；对比缩小与裁剪</h4>
+  <div class="seg-ctl frames" role="group" aria-label="帧数">
+    <button type="button" data-v="4" aria-pressed="true">4 帧</button>
+    <button type="button" data-v="8">8 帧</button>
+    <button type="button" data-v="16">16 帧</button>
+  </div>
+  <p class="i06-calc lab-panel" aria-live="polite"></p>
+  <div class="i06-frames"></div>
+  <div class="seg-ctl view" role="group" aria-label="细节对比">
+    <button type="button" data-v="shrink" aria-pressed="true">缩小整图</button>
+    <button type="button" data-v="crop">局部裁剪</button>
+  </div>
+  <canvas class="i06-canvas" width="480" height="240" role="img" aria-label="收据缩小与局部裁剪的像素对比"></canvas>
+  <p class="i06-view-note small" aria-live="polite"></p>
+  <p class="lab-note">预算公式 每帧 = B ÷ F 只用于本节教学演示。这里只对比真实绘制、真实缩放的像素，不显示任何 OCR 准确率。</p>
+</div>
+<div class="quiz" data-explain="预算有限。视频还需要覆盖时间上的变化：给每帧最高分辨率，就只能看很少的帧，可能错过动作；问小字时才更值得把预算集中到细节。">
+  <p class="quiz-q">检查理解：为什么视频不一定应该给每帧都用最高分辨率？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-why="分辨率越高，单帧 token 越多，总长度也越大。">高分辨率不会增加 token 数</button>
+    <button type="button" data-correct>预算有限，还要覆盖时间上的变化</button>
+    <button type="button" data-why="清晰度对读小字很重要，问题在于取舍。">视频里清晰度没有用</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">视觉表示和训练思路来源：<a href="https://arxiv.org/abs/2408.03326">LLaVA OneVision 论文</a>。关于 AnyRes 的来历，本文采用 OneVision 论文的说法，把它与 LLaVA-NeXT 路线联系起来。</p>
+</section>
+
+<!-- 4.7 -->
+<section id="s4-7" class="kb-sub">
+<h3><span class="sec-no">4.7</span>Qwen-VL 怎样压缩视觉信息和定位物体</h3>
+<p class="oneline">一句话：先汇总视觉特征，再让模型学会把语言对应到具体位置。</p>
+<p>原始 Qwen-VL 使用视觉编码器和基于<a class="term" href="#g-xattn">交叉注意力</a>的 adapter，把视觉信息压到固定 256 个输出 token。可以理解成用有限数量的“查询便签”，从更长的视觉特征里提取需要的信息。</p>
+<p>固定长度方便控制语言模型的输入成本，但汇总时也会产生信息瓶颈。256 是这个架构的具体设计，不是图片天然只有 256 份信息。</p>
+<p><a class="term" href="#g-grounding">视觉定位</a>则更进一步：用户说“左边那个杯子”，模型不仅需要说“有杯子”，还需要把这段语言对应到图片上的区域。图像、方框和引用等特殊标记帮助组织这类输入输出。</p>
+<p>Qwen-VL 使用分阶段训练：先建立视觉与语言的联系，再进行多任务训练，最后进行指令微调。各阶段更新哪些模块，需要看具体模型的训练配方。</p>
+<figure class="anim wide" id="A07" data-anim="A07">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A07-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A07-cap"><span class="fig-no">动画 A07 · 12 秒</span>上半段：一组查询通过多对多的连线，从很长的视觉特征网格里汇总信息，输出固定长度序列（图中 8 个代表 256 个）。下半段：“左边的杯子”被连到自制双杯图片中左杯的方框，并给出归一化坐标。<span class="flag">预设定位示例，未运行模型</span></figcaption>
+</figure>
+<div class="lab" id="I07">
+  <h4 class="lab-h"><span class="lab-no">动手 I07</span>切换描述看方框；改变 adapter 输入长度</h4>
+  <div class="lab-row">
+    <svg class="i07-svg" viewBox="0 0 240 150" role="img" aria-label="双杯示例图与预设方框"><g class="i07-art"></g><rect class="i07-box gbox-solid" rx="3"></rect></svg>
+    <div class="lab-col">
+      <div class="seg-ctl cup" role="group" aria-label="描述">
+        <button type="button" data-v="left" aria-pressed="true">左边的杯子</button>
+        <button type="button" data-v="right">右边的杯子</button>
+      </div>
+      <p class="i07-out lab-panel" aria-live="polite"></p>
+    </div>
+  </div>
+  <label class="slider">adapter 输入的视觉特征数（抽象示意）
+    <input type="range" min="0" max="3" step="1" value="1">
+  </label>
+  <div class="i07-adapter lab-panel" aria-live="polite"></div>
+  <p class="lab-note">方框是预先标注的例子，用来说明输出格式，页面没有运行任何模型。</p>
+</div>
+<div class="quiz" data-explain="不能保证。固定 256 个 token 是一次汇总：输入越长，每个输出要概括的信息越多，细节可能在汇总中丢失。">
+  <p class="quiz-q">检查理解：固定 256 个视觉 token，是否意味着原图所有细节都完整保留？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-why="256 是架构设计，不代表图片只有 256 份信息。">是，256 个足够装下任何图片</button>
+    <button type="button" data-correct>不能保证，汇总会形成信息瓶颈</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">方法来源：<a href="https://arxiv.org/abs/2308.12966">Qwen-VL 论文</a>。</p>
+</section>
+
+<!-- 4.8 -->
+<section id="s4-8" class="kb-sub">
+<h3><span class="sec-no">4.8</span>Qwen2-VL 怎样处理不同尺寸和视频位置</h3>
+<p class="oneline">一句话：让视觉长度适应图片，并告诉模型内容出现的时间和空间位置。</p>
+<p><a class="term" href="#g-dynres">动态分辨率</a>让不同尺寸的图片产生不同数量的视觉 token，而不是都强行塞成相同长度。Qwen2-VL 还把相邻 2×2 视觉特征合并，减少进入语言模型的序列长度。</p>
+<p>一个简化算例：224×224 的静态图按 14×14 切块，得到 16×16 = 256 个块；空间上每 2×2 合并后，是 8×8 = 64 个视觉内容 token。这里只计算内容，不加入边界标记，也不模拟实际视频的时间压缩。（讲义代码里出现的 66 包含了额外标记，本文不把它当作通用的视觉内容计数。）</p>
+<p>位置也需要升级。文字主要是一维先后顺序；图片有高度和宽度；视频再加时间。<a class="term" href="#g-mrope">MRoPE</a> 把这些维度纳入<a class="term" href="#g-rope">旋转位置编码</a>，帮助模型区分“同一帧的左上角”和“下一帧的左上角”。</p>
+<p>实际视频处理还涉及跨帧编码和压缩，不能简单当作所有图片独立编码后直接拼起来。</p>
+<figure class="anim wide" id="A08" data-anim="A08">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A08-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A08-cap"><span class="fig-no">动画 A08 · 15 秒</span>左：横图和竖图切出不同块数，再把相邻 2×2 合并成一个 token，序列长度不同。右：三帧“球向右移动”，高亮块的坐标写成 (t, h, w)：同一帧内移动只改变 h、w，跟着球到下一帧时 t 改变。<span class="flag">教学示意：网格是简化的</span></figcaption>
+</figure>
+<div class="lab" id="I08">
+  <h4 class="lab-h"><span class="lab-no">动手 I08</span>控制时间和网格位置；计算切块与合并</h4>
+  <div class="lab-row">
+    <svg class="i08-svg" viewBox="0 0 240 150" role="group" aria-label="视频帧网格：点击格子选择 h 和 w"></svg>
+    <div class="lab-col">
+      <label class="slider">时间 t（第几帧）
+        <input class="i08-t" type="range" min="0" max="2" step="1" value="0">
+      </label>
+      <p class="i08-coord lab-panel" aria-live="polite"></p>
+      <p class="small">点击或用 Tab 选中格子后按回车，改变 h（行）和 w（列）。</p>
+    </div>
+  </div>
+  <div class="calc">
+    <p class="small"><strong>静态图计算器</strong>（边长取 28 的倍数）</p>
+    <label>宽 <input class="i08-w" type="number" min="28" max="1792" step="28" value="224"></label>
+    <label>高 <input class="i08-h" type="number" min="28" max="1792" step="28" value="224"></label>
+    <button type="button" class="btn i08-reset">恢复 224×224</button>
+    <p class="i08-res lab-panel" aria-live="polite"></p>
+  </div>
+  <p class="lab-note">教学计数：只算视觉内容 token，不含特殊 token 或边界标记，也不含视频的时间压缩。</p>
+</div>
+<div class="quiz" data-explain="会。事件的先后顺序本身就是问题的一部分。帧顺序被打乱（又没有时间位置信息）时，模型可能把“先开门、后拿杯子”看成相反的顺序。">
+  <p class="quiz-q">检查理解：打乱视频帧顺序，是否可能改变“先拿杯子还是先开门”的答案？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-correct>会，事件顺序属于问题的一部分</button>
+    <button type="button" data-why="每帧内容不变，但帧与帧的先后关系变了。">不会，每帧的内容没变</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">架构来源：<a href="https://arxiv.org/abs/2409.12191">Qwen2-VL 论文</a>。</p>
+</section>
+
+<!-- 4.9 -->
+<section id="s4-9" class="kb-sub">
+<h3><span class="sec-no">4.9</span>Qwen3-VL 为什么还要改位置和融合方式</h3>
+<p class="oneline">一句话：更长的视频和更细的视觉任务，需要把时间与视觉特征送到更合适的位置。</p>
+<p>Qwen3-VL 的几项改动可以分开理解：</p>
+<ul>
+  <li><strong>Interleaved MRoPE：</strong>把时间、高度、宽度的维度交错分配到位置编码的频率范围，改善原来分块分配的不均衡。它不是打乱视频播放顺序。</li>
+  <li><strong>显式时间戳：</strong>让序列里明确出现对应视频片段的时间标记。</li>
+  <li><strong><a class="term" href="#g-deepstack">DeepStack</a>：</strong>把不同视觉层的特征送到语言模型不同层，让视觉信息在多个深度参与计算。它不是在反复读入整张原图。</li>
+  <li><strong>训练目标与上下文长度：</strong>用损失重加权平衡训练贡献，并逐步进行更长<a class="term" href="#g-context">上下文</a>的训练；后训练还包含监督微调、<a class="term" href="#g-distill">蒸馏</a>和<a class="term" href="#g-rl">强化学习</a>。</li>
+</ul>
+<p>这些改动解决的是不同环节的问题。不能因为页面上的某个动画开关打开，就声称模型正确率增加多少。</p>
+<figure class="anim wide" id="A09" data-anim="A09">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A09-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A09-cap"><span class="fig-no">动画 A09 · 15 秒</span>第一段：t、h、w 的频率维度由分组排列移动成交错排列，上方视频帧顺序始终不动。第二段：时间戳 token 插进各段视觉 token 之前。第三段：浅、中、深三层视觉特征分别接到语言模型的不同层。<span class="flag">教学示意：维度数和层数是简化的</span></figcaption>
+</figure>
+<div class="lab" id="I09">
+  <h4 class="lab-h"><span class="lab-no">动手 I09</span>依次选择改动，看架构图里突出哪条路径</h4>
+  <div class="seg-ctl" role="group" aria-label="改动">
+    <button type="button" data-v="pos" aria-pressed="true">位置</button>
+    <button type="button" data-v="ts">时间戳</button>
+    <button type="button" data-v="ds">多层融合</button>
+  </div>
+  <svg class="i09-svg" viewBox="0 0 600 210" role="img" aria-label="Qwen3-VL 改动示意架构图">
+    <g class="i9-base">
+      <rect x="10" y="80" width="90" height="50" rx="8" class="i9-node"/><text x="55" y="110" text-anchor="middle" class="lbl-s">视频帧</text>
+      <rect x="140" y="30" width="110" height="150" rx="10" class="i9-node"/><text x="195" y="22" text-anchor="middle" class="lbl-s">视觉编码器</text>
+      <rect x="152" y="44" width="86" height="34" rx="6" class="i9-layer"/><text x="195" y="66" text-anchor="middle" class="lbl-tag">浅层</text>
+      <rect x="152" y="88" width="86" height="34" rx="6" class="i9-layer"/><text x="195" y="110" text-anchor="middle" class="lbl-tag">中层</text>
+      <rect x="152" y="132" width="86" height="34" rx="6" class="i9-layer"/><text x="195" y="154" text-anchor="middle" class="lbl-tag">深层</text>
+      <rect x="430" y="30" width="160" height="150" rx="10" class="i9-node"/><text x="510" y="22" text-anchor="middle" class="lbl-s">语言模型</text>
+      <rect x="442" y="44" width="136" height="26" rx="6" class="i9-layer"/><text x="510" y="62" text-anchor="middle" class="lbl-tag">第 1 层</text>
+      <rect x="442" y="76" width="136" height="26" rx="6" class="i9-layer"/><text x="510" y="94" text-anchor="middle" class="lbl-tag">第 2 层</text>
+      <rect x="442" y="108" width="136" height="26" rx="6" class="i9-layer"/><text x="510" y="126" text-anchor="middle" class="lbl-tag">第 3 层</text>
+      <rect x="442" y="140" width="136" height="26" rx="6" class="i9-layer"/><text x="510" y="158" text-anchor="middle" class="lbl-tag">第 4 层</text>
+      <line x1="100" y1="105" x2="138" y2="105" class="i9-edge"/>
+      <path d="M238 154 C 330 154, 330 196, 420 196 L 430 196" class="i9-edge"/>
+    </g>
+    <g data-path="pos" class="i9-path">
+      <text x="270" y="56" class="lbl-tag">位置编码维度</text>
+      <g transform="translate(270 62)">
+        <rect x="0" y="0" width="12" height="20" class="i9-t"/><rect x="14" y="0" width="12" height="20" class="i9-h"/><rect x="28" y="0" width="12" height="20" class="i9-w"/>
+        <rect x="42" y="0" width="12" height="20" class="i9-t"/><rect x="56" y="0" width="12" height="20" class="i9-h"/><rect x="70" y="0" width="12" height="20" class="i9-w"/>
+        <rect x="84" y="0" width="12" height="20" class="i9-t"/><rect x="98" y="0" width="12" height="20" class="i9-h"/><rect x="112" y="0" width="12" height="20" class="i9-w"/>
+        <text x="6" y="15" text-anchor="middle" class="dim-t">t</text><text x="20" y="15" text-anchor="middle" class="dim-t">h</text><text x="34" y="15" text-anchor="middle" class="dim-t">w</text>
+      </g>
+      <text x="270" y="100" class="lbl-tag">t / h / w 交错</text>
+      <path d="M332 82 C 380 82, 390 57, 440 57" class="i9-hl"/>
+    </g>
+    <g data-path="ts" class="i9-path">
+      <rect x="262" y="120" width="52" height="22" rx="5" class="i9-ts"/><text x="288" y="135" text-anchor="middle" class="lbl-tag">&lt;0.0s&gt;</text>
+      <rect x="320" y="120" width="52" height="22" rx="5" class="i9-ts"/><text x="346" y="135" text-anchor="middle" class="lbl-tag">&lt;2.0s&gt;</text>
+      <text x="262" y="162" class="lbl-tag">时间戳写进序列</text>
+      <path d="M372 131 C 400 131, 410 196, 430 190" class="i9-hl"/>
+    </g>
+    <g data-path="ds" class="i9-path">
+      <path d="M238 61 C 330 61, 350 57, 442 57" class="i9-hl"/>
+      <path d="M238 105 C 330 105, 350 89, 442 89" class="i9-hl"/>
+      <path d="M238 149 C 330 149, 350 121, 442 121" class="i9-hl"/>
+      <text x="300" y="20" class="lbl-tag">多层视觉特征 → 多层 LLM</text>
+    </g>
+  </svg>
+  <div class="i09-info lab-panel" aria-live="polite"></div>
+  <p class="lab-note">这里只说明每条路径解决什么问题，不显示任何性能分数。</p>
+</div>
+<div class="quiz" data-explain="不是。Interleaved MRoPE 交错的是位置编码里各轴（t、h、w）对应维度的组织方式，视频帧本身的顺序保持不变。">
+  <p class="quiz-q">检查理解：Interleaved MRoPE 交错的是视频帧吗？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-why="打乱帧顺序会破坏事件顺序，正是上一节要避免的。">是，它把帧交错排列</button>
+    <button type="button" data-correct>不是，交错的是位置编码维度的安排</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">方法来源：<a href="https://arxiv.org/abs/2511.21631">Qwen3-VL 技术报告</a>。</p>
+</section>
+
+<!-- 4.10 -->
+<section id="s4-10" class="kb-sub">
+<h3><span class="sec-no">4.10</span>Chameleon 怎样把图片变成可以预测的编号</h3>
+<p class="oneline">一句话：给图片建立离散词表，让模型像预测文字一样预测图像 token。</p>
+<p><a class="term" href="#g-vq">码本量化</a>先用编码器得到连续特征，再为每个特征寻找<a class="term" href="#g-codebook">码本</a>里最接近的向量，用对应编号表示它。解码器再根据这些编号尝试<a class="term" href="#g-recon">重建</a>图片。<a class="term" href="#g-vqvae">VQ-VAE</a> 提供了理解这种离散表示的基础思路。</p>
+<p>码本是模型学出的向量字典，不是人工写好的“猫、眼睛、树叶”图标库。一个编号也不直接等于一个像素或完整物体。</p>
+<p>Chameleon 的图像 tokenizer 把 512×512 图片编码成 1024 个离散 token，码本大小是 8192。这样，Transformer 可以<a class="term" href="#g-ar">自回归</a>地预测下一段文字，也可以预测接下来的图像编号，再由图像解码器得到图片。</p>
+<p>这种统一方式让图文交错生成更自然，但重建会损失信息。论文明确指出，含大量文字的图片重建是它的弱点，会限制 OCR 能力。</p>
+<figure class="anim wide" id="A10" data-anim="A10">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A10-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A10-cap"><span class="fig-no">动画 A10 · 18 秒</span>图片经编码器得到 4×4 连续特征；其中一个特征点移进二维码本平面，比较距离后吸附到最近的 #5；所有位置都换成编号后，解码器重建出有损的图片。最后反向演示生成：文字前缀之后逐个预测图像编号，再交给解码器。预测编号和解码图片是两个步骤。<span class="flag">教学示意：码本只画 8 项</span></figcaption>
+</figure>
+<div class="lab" id="I10">
+  <h4 class="lab-h"><span class="lab-no">动手 I10</span>拖动特征点，看最近的码本编号</h4>
+  <div class="lab-row">
+    <svg class="i10-svg" viewBox="0 0 300 220" aria-label="二维教学码本">
+      <rect x="0" y="0" width="300" height="220" rx="10" class="plane"/>
+      <g class="i10-codes"></g>
+      <line class="i10-line dist"/>
+      <circle class="i10-ring near-ring" r="11"/>
+      <circle class="i10-pt featpt featpt-big" r="9" tabindex="0" role="slider" aria-roledescription="二维拖动点" aria-label="连续特征点：拖动或用方向键移动（Shift 加大步长）"/>
+    </svg>
+    <div class="lab-col">
+      <div class="seg-ctl" role="group" aria-label="码本大小">
+        <button type="button" data-v="4" aria-pressed="true">4 项码本</button>
+        <button type="button" data-v="16">16 项码本</button>
+      </div>
+      <p class="i10-out lab-panel" aria-live="polite"></p>
+      <p class="small">码本越大，最近的码本项通常越近，量化误差越小；但编号种类也越多。</p>
+    </div>
+  </div>
+  <p class="lab-note">码本向量是训练中学出来的，不是人工的物体词典。这里的二维点只是玩具例子，距离不能当作真实图像质量指标。</p>
+</div>
+<div class="quiz" data-explain="8192 是码本里可选向量（编号种类）的数量；1024 是在 512×512 这个设置下，每张图片被表示成的 token 序列长度。">
+  <p class="quiz-q">检查理解：Chameleon 设置里的 8192 和 1024 分别表示什么？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-correct>8192 是码本项数量，1024 是每张图的 token 序列长度</button>
+    <button type="button" data-why="正好反过来了。">8192 是每张图的 token 数，1024 是码本大小</button>
+    <button type="button" data-why="编号既不是像素，也不是物体。">分别是像素数和物体数</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">离散表示背景：<a href="https://arxiv.org/abs/1711.00937">VQ-VAE 论文</a>。具体模型与限制：<a href="https://arxiv.org/abs/2405.09818">Chameleon 论文</a>。</p>
+</section>
+
+<!-- 4.11 -->
+<section id="s4-11" class="kb-sub">
+<h3><span class="sec-no">4.11</span>为什么会看图不代表会画图</h3>
+<p class="oneline">一句话：理解需要提取信息，生成还需要把表示变回可用的图像。</p>
+<p>认出“这是一只猫”，并不要求记住每一根毛。生成一张猫图，却需要形成颜色、形状和纹理等细节。</p>
+<p>一个用视觉输入生成文字的模型，输出端可能只有文字 token，因此不能仅凭接入视觉编码器就输出图片。扩展生成能力时，可以接图像生成模块，也可以像 Chameleon 那样设计可预测的图像 token 与解码器。</p>
+<p><a class="term" href="#g-diffusion">扩散</a>是常见的图像生成方式之一，可以用“从噪声逐步去噪”建立直觉；它不是所有多模态模型必须使用的组件。不同路线也不能只靠“模块更统一”判断优劣。课程里提到的<a class="term" href="#g-omni">全模态模型</a>，就是朝着多种模态都能输入、也能输出的目标设计的。</p>
+<div class="table-wrap">
+<table class="data">
+  <thead><tr><th scope="col">路线</th><th scope="col">图像怎样进入</th><th scope="col">图像怎样输出</th><th scope="col">核心问题</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">本课的典型理解型 VLM</th><td>连续视觉特征经连接模块进入语言模型</td><td>当前结构主要输出文字</td><td>保留了多少任务所需的视觉信息</td></tr>
+    <tr><th scope="row">接图像生成器的组合系统</th><td>使用视觉或文字等条件</td><td>通过专门的图像生成器</td><td>条件如何传给生成器</td></tr>
+    <tr><th scope="row">Chameleon 式离散路线</th><td>图像转成离散 token</td><td>预测图像 token，再解码</td><td>量化、重建和混合训练如何处理</td></tr>
+  </tbody>
+</table>
+</div>
+<p class="small">本节对比是教学归纳。</p>
+<figure class="anim wide" id="A11" data-anim="A11">
+  <div class="anim-mode" role="group" aria-label="生成路径示意">
+    <span class="small">生成路径：</span>
+    <button type="button" data-mode="diffusion" aria-pressed="true">扩散示意</button>
+    <button type="button" data-mode="discrete" aria-pressed="false">离散路线示意</button>
+  </div>
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A11-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A11-cap"><span class="fig-no">动画 A11 · 12 秒</span>同一张猫图走两条路：上面经视觉编码器和语言模型输出“一只在睡觉的猫”；下面是生成图像需要的额外路径。选“扩散示意”时显示从纯噪声分几步去噪成图；选“离散路线示意”时显示图像编号经解码器变成图片。<span class="flag">原理示意</span></figcaption>
+</figure>
+<div class="lab" id="I11">
+  <h4 class="lab-h"><span class="lab-no">动手 I11</span>选任务和结构，看输出路径是否完整</h4>
+  <div class="lab-controls">
+    <div class="seg-ctl i11-task" role="group" aria-label="任务">
+      <button type="button" data-v="describe" aria-pressed="true">描述图片</button>
+      <button type="button" data-v="generate">生成图片</button>
+    </div>
+    <div class="seg-ctl i11-arch" role="group" aria-label="结构">
+      <button type="button" data-v="vlm" aria-pressed="true">典型 VLM</button>
+      <button type="button" data-v="combo">VLM + 图像生成器</button>
+      <button type="button" data-v="cham">Chameleon 式</button>
+    </div>
+  </div>
+  <svg class="i11-svg" viewBox="0 0 600 200" role="img" aria-label="结构路径图">
+    <g data-node="in"><rect x="6" y="80" width="80" height="40" rx="8" class="i11-n"/><text x="46" y="105" text-anchor="middle" class="lbl-tag">输入图片</text></g>
+    <g data-node="enc"><line x1="86" y1="94" x2="120" y2="60" class="i11-e"/><rect x="120" y="40" width="100" height="40" rx="8" class="i11-n"/><text x="170" y="65" text-anchor="middle" class="lbl-tag">视觉编码器</text></g>
+    <g data-node="tok"><line x1="86" y1="106" x2="120" y2="140" class="i11-e"/><rect x="120" y="120" width="100" height="40" rx="8" class="i11-n"/><text x="170" y="145" text-anchor="middle" class="lbl-tag">图像 tokenizer</text></g>
+    <g data-node="llm"><line x1="220" y1="60" x2="250" y2="92" class="i11-e"/><line x1="220" y1="140" x2="250" y2="108" class="i11-e"/><rect x="250" y="76" width="110" height="48" rx="8" class="i11-n"/><text x="305" y="105" text-anchor="middle" class="lbl-tag">语言模型</text></g>
+    <g data-node="txt"><line x1="360" y1="90" x2="400" y2="40" class="i11-e"/><rect x="400" y="20" width="90" height="36" rx="8" class="i11-n"/><text x="445" y="43" text-anchor="middle" class="lbl-tag">文字输出</text></g>
+    <g data-node="cond"><line x1="360" y1="100" x2="400" y2="100" class="i11-e"/><rect x="400" y="84" width="70" height="32" rx="8" class="i11-n"/><text x="435" y="105" text-anchor="middle" class="lbl-tag">生成条件</text></g>
+    <g data-node="gen"><line x1="470" y1="100" x2="490" y2="100" class="i11-e"/><rect x="490" y="84" width="96" height="32" rx="8" class="i11-n"/><text x="538" y="105" text-anchor="middle" class="lbl-tag">图像生成器</text></g>
+    <g data-node="ids"><line x1="360" y1="112" x2="400" y2="152" class="i11-e"/><rect x="400" y="138" width="70" height="32" rx="8" class="i11-n"/><text x="435" y="159" text-anchor="middle" class="lbl-tag">图像编号</text></g>
+    <g data-node="dec"><line x1="470" y1="154" x2="490" y2="154" class="i11-e"/><rect x="490" y="138" width="96" height="32" rx="8" class="i11-n"/><text x="538" y="159" text-anchor="middle" class="lbl-tag">图像解码器</text></g>
+    <g data-node="img"><rect x="510" y="176" width="76" height="22" rx="6" class="i11-n i11-out"/><text x="548" y="192" text-anchor="middle" class="lbl-tag">图片输出</text></g>
+  </svg>
+  <div class="i11-info lab-panel" aria-live="polite"></div>
+  <p class="lab-note">判断由预设的结构规则完成，只看路径是否存在，不模拟模型质量。</p>
+</div>
+<div class="quiz" data-explain="没有。视觉编码器只解决“读进来”。要输出图片，还需要相应的输出表示（例如可预测的图像 token 和解码器）或专门的图像生成模块。">
+  <p class="quiz-q">检查理解：给语言模型加上视觉编码器，是否就完成了图像生成能力？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-why="输入端多了视觉，输出端仍然只有文字 token。">是，能看就能画</button>
+    <button type="button" data-correct>没有，还需要输出表示或生成模块</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">路线背景：<a href="https://github.com/stanford-cs336/lectures/blob/main/lecture_17.py">课程讲义</a>、<a href="https://arxiv.org/abs/2405.09818">Chameleon 论文</a>。</p>
+</section>
+
+<!-- 4.12 -->
+<section id="s4-12" class="kb-sub">
+<h3><span class="sec-no">4.12</span>为什么数据配方和训练稳定性同样重要</h3>
+<p class="oneline">一句话：模型既要看对材料，也要避免某种样本因为长度或比例压过其他任务。</p>
+<p>看图聊天、读文档、比较多图和理解视频，需要不同类型的训练样本，这就是<a class="term" href="#g-mixture">数据混合</a>要设计的内容。合成数据有助于补充任务，但需要检查答案是否真的受到输入支持。</p>
+<p>混合训练也有长度问题。一个视频样本可能占据很长的输入序列；采用按样本平均、按受监督 token 平均或其他权重，会改变各任务的训练贡献。输入长并不自动等于被监督的输出 token 多，必须分清哪些 token 参与损失。</p>
+<p>Qwen3-VL 使用平方根形式的损失重加权，平衡文本和多模态训练。Chameleon 还讨论了不同模态混合引起的训练不稳定，以及 QK 归一化、z-loss 等处理。它们解决的不是同一个问题：一个关注贡献权重，一个还涉及优化过程的数值稳定。</p>
+<figure class="anim wide" id="A12" data-anim="A12">
+  <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A12-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A12-cap"><span class="fig-no">动画 A12 · 12 秒</span>文字、图片问答和视频三个样本先按“样本数”各算一份；展开后，灰色是输入长度，橙色是受监督的输出长度：视频输入最长，受监督 token 却最少。最后比较两种平均方式下的贡献份额（假设每个 token 损失相同）。视觉输入 token 不会自动成为预测目标。<span class="flag">教学示意：数字是假设的</span></figcaption>
+</figure>
+<div class="lab" id="I12">
+  <h4 class="lab-h"><span class="lab-no">动手 I12</span>切换平均规则，看总损失和贡献</h4>
+  <div class="calc i12-in">
+    <fieldset><legend>样本 A</legend>
+      <label>受监督 token <input class="i12-na" type="number" min="1" step="1" value="10"></label>
+      <label>每 token 损失 <input class="i12-la" type="number" min="0" step="0.1" value="1"></label>
+    </fieldset>
+    <fieldset><legend>样本 B</legend>
+      <label>受监督 token <input class="i12-nb" type="number" min="1" step="1" value="100"></label>
+      <label>每 token 损失 <input class="i12-lb" type="number" min="0" step="0.1" value="2"></label>
+    </fieldset>
+  </div>
+  <div class="lab-controls">
+    <div class="seg-ctl" role="group" aria-label="平均规则">
+      <button type="button" data-v="sample" aria-pressed="true">按样本平均</button>
+      <button type="button" data-v="token">按 token 平均</button>
+    </div>
+    <button type="button" class="btn i12-reset">恢复玩具数据</button>
+  </div>
+  <div class="i12-out lab-panel" aria-live="polite"></div>
+  <p class="lab-note">默认数据下：按样本平均 = 1.5；按 token 平均 = 210/110 ≈ 1.91。这个玩具例子只解释聚合方式的差异，不代表 Qwen3-VL 的完整损失公式，也没有复现其平方根重加权。</p>
+</div>
+<div class="quiz" data-explain="不一定。输入里的图片 token 主要用作条件；哪些 token 参与损失，要看训练目标与损失掩码，通常只有被监督的输出部分计入。">
+  <p class="quiz-q">检查理解：一个样本的输入里有很多图片 token，是否这些 token 都参与答案预测的损失？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-why="输入长度和受监督 token 数是两回事。">是，输入越长损失项越多</button>
+    <button type="button" data-correct>不一定，要看训练目标与损失掩码</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<p class="src">训练贡献与配方：<a href="https://arxiv.org/abs/2511.21631">Qwen3-VL 技术报告</a>。混合训练稳定性：<a href="https://arxiv.org/abs/2405.09818">Chameleon 论文</a>。</p>
+</section>
+</section>
+
+<!-- ============ 5 PRACTICE ============ -->
+<section id="s5" class="kb-sec">
+<h2><span class="sec-no">5</span>综合练习：把知识连起来</h2>
+<p>回到“收据金额读错了”这个例子，我会按信息流检查：</p>
+<ol>
+  <li><strong>输入处理：</strong>金额有没有被裁掉，或缩到无法分辨？</li>
+  <li><strong>视觉表示：</strong>视觉编码、token 合并或汇总有没有形成细节瓶颈？</li>
+  <li><strong>跨模态连接：</strong>语言模型是否学会使用这些视觉特征？</li>
+  <li><strong>任务数据：</strong>训练里有没有足够的收据、OCR 和金额问答？</li>
+  <li><strong>回答过程：</strong>已读出的数字是否在比较或计算时出了错？</li>
+</ol>
+<p>这是一套排查问题的思路，不是仅凭错误答案就能确定的故障诊断。</p>
+<div class="lab" id="I13">
+  <h4 class="lab-h"><span class="lab-no">综合 I13</span>四个预设案例：先选环节，再看原因</h4>
+  <div class="i13-cases"></div>
+  <p class="lab-note">案例和证据都是人工构造的，用来练习排查顺序。</p>
+</div>
+<p class="callout"><strong>最终练习：</strong>用两分钟讲清楚“图片从哪里进来、怎样表示、怎样连接、怎样训练、从哪里输出”。讲不清的环节，就回到对应动画重新看。</p>
+</section>
+
+<!-- ============ 6 REFERENCES ============ -->
+<section id="s6" class="kb-sec">
+<h2><span class="sec-no">6</span>参考资料</h2>
+<p>正文已在相应知识点放入来源。进一步阅读可以直接从这些原始材料开始：</p>
+<ul class="refs">
+  <li><a href="https://cs336.stanford.edu/lectures/?trace=lecture_17">Stanford CS336 Lecture 17（课程入口）</a></li>
+  <li><a href="https://github.com/stanford-cs336/lectures/blob/main/lecture_17.py">课程可执行讲义 lecture_17.py</a></li>
+  <li><a href="https://arxiv.org/abs/2010.11929">Vision Transformer</a></li>
+  <li><a href="https://arxiv.org/abs/2103.00020">CLIP</a></li>
+  <li><a href="https://arxiv.org/abs/2303.15343">SigLIP</a></li>
+  <li><a href="https://arxiv.org/abs/2304.08485">LLaVA</a></li>
+  <li><a href="https://arxiv.org/abs/2408.03326">LLaVA OneVision</a></li>
+  <li><a href="https://arxiv.org/abs/2308.12966">Qwen-VL</a></li>
+  <li><a href="https://arxiv.org/abs/2409.12191">Qwen2-VL</a></li>
+  <li><a href="https://arxiv.org/abs/2511.21631">Qwen3-VL</a></li>
+  <li><a href="https://arxiv.org/abs/1711.00937">VQ-VAE</a></li>
+  <li><a href="https://arxiv.org/abs/2405.09818">Chameleon</a></li>
+</ul>
+<p class="small">写作说明：三处容易混淆的地方按以下口径处理。① Qwen2-VL 的视觉内容 token 用 256 个 patch 经 2×2 合并得到 64 个的算例，特殊标记单独说明；讲义代码里简写的 66 不作为通用视觉内容计数。② 不采用“AnyRes 始于 LLaVA 1.5”的说法，按 OneVision 论文与 LLaVA-NeXT 路线联系。③ 不把扩散写成生成图片的唯一方法，也不把 CLIP 的匹配目标写成图像生成器。</p>
+</section>
+</div>

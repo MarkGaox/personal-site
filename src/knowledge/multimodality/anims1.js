@@ -1,0 +1,636 @@
+// Teaching animations A00–A06. Each build() draws the scene once and returns render(t).
+import {
+  s, set, op, tr, prog, lin, lerp, clamp, vecBar, idPill, moduleBox, tokBox, label,
+  arrow, drawArrow, makePatches, gridLines, lockIcon, rng,
+} from './engine.js';
+import { defMenu, defCat, defDog, defCar, defScenery, defReceipt } from './art.js';
+
+const typed = (el, str, p) => set(el, { text: str.slice(0, Math.round(str.length * clamp(p))) });
+const flag = (parent, x, y, text = '教学示意', anchor = 'start') => s('text', { x, y, class: 'flag-t', 'text-anchor': anchor, text }, parent);
+
+/* A00: a menu becomes an answer */
+export const A00 = {
+  duration: 13,
+  keys: [
+    { t: 0, label: '原始图片和问题' },
+    { t: 3, label: '切块 → 视觉特征' },
+    { t: 7, label: '视觉向量与问题进入语言模型' },
+    { t: 10, label: '逐字输出回答' },
+  ],
+  build(svg, P) {
+    const u = P.uid;
+    defMenu(svg, u + '-menu', 150, 170);
+    const root = s('g', {}, svg);
+    label(root, 20, 38, '原始图片 Image', 'lbl-b');
+    const imgG = s('g', { 'data-part': 'img' }, root);
+    const menu = s('use', { href: `#${u}-menu`, x: 20, y: 50 }, imgG);
+    s('rect', { x: 20, y: 50, width: 150, height: 170, class: 'img-frame' }, imgG);
+    const grid = gridLines(imgG, 20, 50, 150, 170, 3, 2, 'grid grid-strong');
+    const qG = s('g', { 'data-part': 'img' }, root);
+    s('rect', { x: 20, y: 250, width: 150, height: 40, rx: 10, class: 'bubble' }, qG);
+    label(qG, 95, 276, '哪个最便宜？', 'lbl', 'middle');
+    label(qG, 20, 310, '用户问题 Question', 'lbl-s');
+
+    const note = label(root, 190, 34, '图像块 → 视觉特征（连续向量，不是先做 OCR 再读文字）', 'lbl-s');
+
+    const patchLayer = s('g', {}, root);
+    const patches = makePatches(svg, patchLayer, u + '-menu', 150, 170, 3, 2, u);
+    const stageVecs = s('g', { 'data-part': 'img' }, root);
+    const vecs = patches.map((p, i) => {
+      const g = vecBar(stageVecs, i + 3, { n: 4, w: 12, h: 22 });
+      tr(g, 202, 50 + i * 28);
+      return g;
+    });
+
+    const enc = moduleBox(root, 240, 70, 110, 76, '视觉编码器', 'Vision Encoder');
+    enc.dataset.part = 'enc';
+    const proj = moduleBox(root, 370, 70, 110, 76, '连接模块', 'Projector');
+    proj.dataset.part = 'proj';
+    const a1 = arrow(root, 222, 120, 238, 108);
+    const a2 = arrow(root, 350, 108, 368, 108);
+    const a3 = arrow(root, 425, 146, 330, 192);
+
+    const seqG = s('g', { 'data-part': 'proj' }, root);
+    const vis = Array.from({ length: 6 }, (_, i) => {
+      const g = vecBar(seqG, 40 + i, { n: 5, w: 12, h: 40, cls: 'vis' });
+      return g;
+    });
+    const qtoks = ['哪个', '最', '便宜', '？'];
+    const qx = [372, 428, 464, 520];
+    const qG2 = s('g', { 'data-part': 'llm' }, root);
+    const toks = qtoks.map((q) => tokBox(qG2, q, { w: q.length > 1 ? 50 : 30 }));
+    const seqLbl = label(root, 556, 222, '输入序列', 'lbl-s');
+
+    const llm = moduleBox(root, 240, 262, 380, 56, '语言模型', 'Language Model');
+    llm.dataset.part = 'llm';
+    const a4 = arrow(root, 400, 242, 400, 260);
+    const a5 = arrow(root, 430, 318, 430, 334);
+    const outG = s('g', { 'data-part': 'out' }, root);
+    s('rect', { x: 240, y: 336, width: 380, height: 44, rx: 10, class: 'bubble bubble-out' }, outG);
+    label(outG, 254, 364, '回答：', 'lbl-s');
+    const outT = label(outG, 300, 365, '', 'lbl-out');
+    const cursor = s('rect', { x: 300, y: 348, width: 2, height: 22, class: 'cursor' }, outG);
+
+    P.parts = { root };
+
+    return (t) => {
+      op(imgG, prog(t, 0, 1.2));
+      op(qG, prog(t, 0.6, 1.8));
+      grid.reveal(prog(t, 3, 4.1));
+      op(note, prog(t, 4.6, 5.6));
+      // patches fly to the staging column, then squash into vectors
+      patches.forEach((p, i) => {
+        const fly = prog(t, 4.1 + i * 0.12, 5.2 + i * 0.12);
+        const sq = prog(t, 5.4, 6.2);
+        const x0 = 20 + p.c * p.pw, y0 = 50 + p.r * p.ph;
+        const x = lerp(x0, 196, fly), y = lerp(y0, 50 + i * 28, fly);
+        const sc = lerp(1, 0.32, fly);
+        p.place(x + sq * 8, y, sc * lerp(1, 0.16, sq), sc * lerp(1, 1.2, sq));
+        op(p.g, (fly > 0 ? 1 : 0) * (1 - sq));
+      });
+      vecs.forEach((v) => op(v, prog(t, 5.6, 6.3)));
+      drawArrow(a1, prog(t, 6.2, 6.7));
+      enc.classList.toggle('is-active', t > 6.4 && t < 7.4);
+      drawArrow(a2, prog(t, 6.8, 7.2));
+      proj.classList.toggle('is-active', t > 7.0 && t < 8.0);
+      drawArrow(a3, prog(t, 7.3, 7.8));
+      vis.forEach((v, i) => {
+        const p = prog(t, 7.5 + i * 0.08, 8.2 + i * 0.08);
+        tr(v, lerp(420, 250 + i * 20, p), lerp(150, 198, p));
+        op(v, p);
+      });
+      toks.forEach((tk, i) => {
+        const p = prog(t, 8.0 + i * 0.12, 9.0 + i * 0.12);
+        tr(tk, lerp(30 + i * 30, qx[i], p), lerp(256, 206, p));
+        op(tk, p);
+      });
+      op(seqLbl, prog(t, 9.0, 9.6));
+      drawArrow(a4, prog(t, 9.3, 9.8));
+      llm.classList.toggle('is-active', t > 9.5 && t < 10.8);
+      drawArrow(a5, prog(t, 10, 10.3));
+      op(outG, prog(t, 9.9, 10.3));
+      const str = '米饭最便宜，¥12';
+      typed(outT, str, lin(t, 10.3, 12.3));
+      const bb = outT.getComputedTextLength ? outT.getComputedTextLength() : 0;
+      set(cursor, { x: 302 + bb });
+      op(cursor, t > 10.2 && t < 12.6 ? (Math.floor(t * 3) % 2 ? 1 : 0.2) : 0);
+      void menu;
+    };
+  },
+};
+
+/* A01: text and image both become vectors in one sequence */
+export const A01 = {
+  duration: 12,
+  keys: [
+    { t: 0, label: '两种原始输入' },
+    { t: 1, label: '文字切成 token 并查编号' },
+    { t: 3.5, label: '图片切成图像块' },
+    { t: 5.5, label: '两路分别变成向量' },
+    { t: 8.5, label: '汇入同一条序列' },
+  ],
+  build(svg, P) {
+    const u = P.uid;
+    defCat(svg, u + '-cat', 150, 150);
+    const root = s('g', {}, svg);
+    label(root, 30, 30, '文字输入', 'lbl-b');
+    label(root, 330, 30, '图片输入', 'lbl-b');
+    const sentence = label(root, 40, 78, '猫在睡觉', 'lbl-xl');
+    const words = ['猫', '在', '睡觉'];
+    const wx = [40, 120, 200];
+    const toks = words.map((w) => tokBox(root, w, { w: w.length > 1 ? 62 : 40 }));
+    const ids = ['#2134', '#887', '#5120'].map((t) => idPill(root, t, { w: 60 }));
+    const idNote = label(root, 40, 196, '词表编号（示意）', 'lbl-s');
+    const emb = moduleBox(root, 30, 244, 250, 34, '查表 Embedding');
+    const tVecs = words.map((_, i) => vecBar(root, 70 + i, { n: 5, w: 14, h: 40 }));
+
+    const img = s('use', { href: `#${u}-cat`, x: 420, y: 40 }, root);
+    s('rect', { x: 420, y: 40, width: 150, height: 150, class: 'img-frame' }, root);
+    const grid = gridLines(root, 420, 40, 150, 150, 3, 3, 'grid grid-strong');
+    const pl = s('g', {}, root);
+    const patches = makePatches(svg, pl, u + '-cat', 150, 150, 3, 3, u);
+    const venc = moduleBox(root, 330, 244, 300, 34, '视觉编码器 Vision Encoder');
+    const noId = label(root, 480, 237, '这里没有先选词表编号', 'lbl-s lbl-em', 'middle');
+    const iVecs = patches.map((_, i) => vecBar(root, 90 + i, { n: 5, w: 14, h: 40, cls: 'vis' }));
+
+    const row = s('g', {}, root);
+    const rowLbl = label(row, 320, 396, '同一条序列：文字向量（文）＋ 视觉向量（图）', 'lbl-s', 'middle');
+    const tags = Array.from({ length: 12 }, (_, i) => label(row, 0, 0, i < 3 ? '文' : '图', 'lbl-tag', 'middle'));
+    const X0 = 70, DX = 44;
+
+    return (t) => {
+      op(sentence, 1 - prog(t, 1, 1.6));
+      toks.forEach((tk, i) => {
+        const p = prog(t, 1 + i * 0.15, 2 + i * 0.15);
+        tr(tk, lerp(40 + i * 24, wx[i], p), lerp(56, 100, p));
+        op(tk, prog(t, 0.8, 1.3));
+      });
+      ids.forEach((id, i) => { tr(id, wx[i] + (toks[i].w - 60) / 2, 146); op(id, prog(t, 2.2 + i * 0.2, 2.8 + i * 0.2)); });
+      op(idNote, prog(t, 2.8, 3.4));
+      op(emb, prog(t, 5.2, 5.8));
+      op(venc, prog(t, 5.2, 5.8));
+      op(img, prog(t, 0, 1));
+      grid.reveal(prog(t, 3.5, 4.4));
+      patches.forEach((p, i) => {
+        const f = prog(t, 4.2 + i * 0.1, 5.2 + i * 0.1);
+        const x0 = 420 + p.c * 50, y0 = 40 + p.r * 50;
+        p.place(lerp(x0, 344 + i * 32, f), lerp(y0, 196, f), lerp(1, 0.5, f));
+        op(p.g, f > 0 ? 1 : 0);
+      });
+      op(noId, prog(t, 6.6, 7.2));
+      // vectors come out below the modules
+      tVecs.forEach((v, i) => {
+        const e = prog(t, 5.8 + i * 0.15, 6.6 + i * 0.15);
+        const m = prog(t, 8.5 + i * 0.05, 10 + i * 0.05);
+        const cx = wx[i] + toks[i].w / 2 - 7;
+        tr(v, lerp(cx, X0 + i * DX, m), lerp(lerp(280, 290, e), 344, m));
+        op(v, e);
+      });
+      iVecs.forEach((v, i) => {
+        const e = prog(t, 6.2 + i * 0.07, 7 + i * 0.07);
+        const m = prog(t, 8.7 + i * 0.05, 10.2 + i * 0.05);
+        tr(v, lerp(349 + i * 32, X0 + (i + 3) * DX, m), lerp(lerp(280, 290, e), 344, m));
+        op(v, e);
+      });
+      tags.forEach((tg, i) => { set(tg, { x: X0 + i * DX + 7, y: 392 - 0 }); op(tg, 0); });
+      tags.forEach((tg, i) => { set(tg, { y: 338 }); op(tg, prog(t, 10, 10.6)); void i; });
+      op(rowLbl, prog(t, 10.2, 10.8));
+    };
+  },
+};
+
+/* A02: ViT cuts a 224x224 image into 196 patches */
+function patchAt(svg, parent, artId, size, r, c, uid) {
+  const defs = svg.querySelector('defs');
+  const id = `${uid}-pc-${r}-${c}`;
+  const cp = s('clipPath', { id }, defs);
+  s('rect', { x: c * size, y: r * size, width: size, height: size }, cp);
+  const g = s('g', { class: 'patch' }, parent);
+  const inner = s('g', { 'clip-path': `url(#${id})` }, g);
+  s('use', { href: '#' + artId }, inner);
+  s('rect', { x: c * size, y: r * size, width: size, height: size, class: 'patch-edge patch-edge-hl' }, g);
+  return { g, place: (x, y, sx = 1, sy = sx) => tr(g, x - c * size * sx, y - r * size * sy, sx, sy) };
+}
+
+export const A02 = {
+  duration: 10,
+  keys: [
+    { t: 0, label: '一张 224×224 图片' },
+    { t: 1, label: '按 16×16 画出网格' },
+    { t: 3.5, label: '放大其中 4 块' },
+    { t: 5.5, label: '每块压成向量，加位置' },
+    { t: 7, label: '块之间交换信息' },
+  ],
+  build(svg, P) {
+    const u = P.uid;
+    defScenery(svg, u + '-sc', 224, 224);
+    const root = s('g', {}, svg);
+    label(root, 30, 50, '输入图片 224 × 224', 'lbl-b');
+    const img = s('use', { href: `#${u}-sc`, x: 30, y: 70 }, root);
+    s('rect', { x: 30, y: 70, width: 224, height: 224, class: 'img-frame' }, root);
+    const grid = gridLines(root, 30, 70, 224, 224, 14, 14, 'grid');
+    const count = label(root, 30, 324, '14 × 14 = 196 个 patch', 'lbl-xl2');
+    const count2 = label(root, 30, 346, '（这里只放大 4 块示范；未计入特殊 token）', 'lbl-s');
+    const picks = [[2, 10], [3, 3], [8, 4], [11, 9]];
+    const hl = picks.map(([r, c]) => s('rect', { x: 30 + c * 16, y: 70 + r * 16, width: 16, height: 16, class: 'hl-box' }, root));
+    const pl = s('g', {}, root);
+    const pts = picks.map(([r, c]) => patchAt(svg, pl, u + '-sc', 16, r, c, u));
+    const ys = [52, 124, 196, 268];
+    const vecs = picks.map((_, i) => vecBar(root, 200 + i, { n: 6, w: 16, h: 48, cls: 'vis' }));
+    const pos = picks.map(([r, c], i) => label(root, 290, ys[i] + 63, `+ 位置（第 ${r + 1} 行，第 ${c + 1} 列）`, 'lbl-tag'));
+    const lines = s('g', { class: 'attn' }, root);
+    const pairs = [[0, 1], [0, 2], [1, 3], [2, 3], [0, 3]];
+    const arcs = pairs.map(([a, b]) => {
+      const y1 = ys[a] + 24, y2 = ys[b] + 24;
+      const bend = 40 + Math.abs(b - a) * 22;
+      return s('path', { d: `M404 ${y1} C ${404 + bend} ${y1}, ${404 + bend} ${y2}, 404 ${y2}`, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, lines);
+    });
+    const attnLbl = label(root, 300, 372, '注意力 Attention：不同位置的块交换信息（示意连线）', 'lbl-s lbl-em');
+    const arrowsG = picks.map((_, i) => arrow(root, 344, ys[i] + 24, 372, ys[i] + 24));
+
+    return (t) => {
+      op(img, prog(t, 0, 0.8));
+      grid.reveal(prog(t, 1, 3.3));
+      op(count, prog(t, 3, 3.6));
+      op(count2, prog(t, 3.2, 3.8));
+      hl.forEach((h, i) => op(h, prog(t, 3.5 + i * 0.1, 3.9 + i * 0.1)));
+      pts.forEach((p, i) => {
+        const [r, c] = picks[i];
+        const f = prog(t, 3.7 + i * 0.15, 4.9 + i * 0.15);
+        const sq = prog(t, 5.6 + i * 0.1, 6.5 + i * 0.1);
+        const x = lerp(30 + c * 16, 290, f), y = lerp(70 + r * 16, ys[i], f);
+        const sc = lerp(1, 3, f);
+        p.place(x, y, sc, sc);
+        op(p.g, f > 0 ? 1 : 0);
+        void sq;
+      });
+      arrowsG.forEach((a, i) => drawArrow(a, prog(t, 5.6 + i * 0.1, 6.1 + i * 0.1)));
+      vecs.forEach((v, i) => {
+        const e = prog(t, 5.9 + i * 0.1, 6.6 + i * 0.1);
+        tr(v, lerp(366, 384, e), ys[i], lerp(0.2, 1, e), 1);
+        op(v, e);
+      });
+      pos.forEach((p, i) => op(p, prog(t, 6.4 + i * 0.1, 6.9 + i * 0.1)));
+      arcs.forEach((a, i) => { a.setAttribute('stroke-dashoffset', (1 - prog(t, 7 + i * 0.25, 7.8 + i * 0.25)).toFixed(3)); });
+      op(attnLbl, prog(t, 7.2, 7.8));
+    };
+  },
+};
+
+/* A03: CLIP similarity table */
+export const A03 = {
+  duration: 15,
+  keys: [
+    { t: 0, label: '一批图片和描述' },
+    { t: 2, label: '两个编码器各自编码' },
+    { t: 4, label: '逐格计算相似度' },
+    { t: 7, label: '对角线是正确配对' },
+    { t: 8, label: '训练：配对分数升高（示意）' },
+    { t: 11, label: '新图片与候选描述比较' },
+  ],
+  build(svg, P) {
+    const u = P.uid;
+    defCat(svg, u + '-cat', 54, 54, { noZ: true });
+    defDog(svg, u + '-dog', 54, 54);
+    defCar(svg, u + '-car', 54, 54);
+    defCat(svg, u + '-cat2', 80, 80, { fur: '#9a9a9a', bg: '#f4eee6', noZ: true });
+    const root = s('g', {}, svg);
+    const X0 = 196, Y0 = 120, CW = 70, CH = 60;
+    const caps = ['一只猫', '一只狗', '一辆汽车'];
+    const imgs = ['cat', 'dog', 'car'].map((k, i) => {
+      const g = s('g', {}, root);
+      s('use', { href: `#${u}-${k}`, x: 16, y: Y0 + i * CH + 3 }, g);
+      s('rect', { x: 16, y: Y0 + i * CH + 3, width: 54, height: 54, class: 'img-frame' }, g);
+      return g;
+    });
+    const ienc = moduleBox(root, 82, Y0, 72, 180, '图像', '编码器');
+    const iv = imgs.map((_, i) => { const v = vecBar(root, 300 + i, { n: 4, w: 12, h: 26 }); tr(v, 166, Y0 + i * CH + 17); return v; });
+    const capG = caps.map((c, i) => { const tk = tokBox(root, c, { w: 64, h: 26 }); tr(tk, X0 + i * CW + 3, 18); return tk; });
+    const tenc = moduleBox(root, X0, 52, CW * 3, 30, '文字编码器 Text Encoder');
+    const tv = caps.map((_, i) => { const v = vecBar(root, 310 + i, { n: 4, w: 26, h: 12 }); tr(v, X0 + i * CW + 22, 92); return v; });
+
+    const init = [[0.32, 0.28, 0.20], [0.27, 0.30, 0.22], [0.18, 0.21, 0.29]];
+    const fin = [[0.88, 0.12, 0.05], [0.15, 0.85, 0.08], [0.04, 0.09, 0.90]];
+    const cells = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const g = s('g', {}, root);
+      const rect = s('rect', { x: X0 + c * CW + 2, y: Y0 + r * CH + 2, width: CW - 4, height: CH - 4, rx: 6, class: 'cell' }, g);
+      const txt = s('text', { x: X0 + c * CW + CW / 2, y: Y0 + r * CH + CH / 2 + 6, 'text-anchor': 'middle', class: 'cell-t' }, g);
+      const ring = r === c ? s('rect', { x: X0 + c * CW + 2, y: Y0 + r * CH + 2, width: CW - 4, height: CH - 4, rx: 6, class: 'pair-ring' }, g) : null;
+      const tag = r === c ? s('text', { x: X0 + c * CW + CW / 2, y: Y0 + r * CH + 16, 'text-anchor': 'middle', class: 'pair-tag', text: '配对' }, g) : null;
+      cells.push({ g, rect, txt, ring, tag, r, c });
+    }
+    label(root, 16, 330, '示意分数：图片向量与文字向量的相似度', 'lbl-s');
+    const trainLbl = s('g', {}, root);
+    label(trainLbl, 16, 352, '训练（示意）：对角线 ↑，其他 ↓', 'lbl-s lbl-em');
+    label(trainLbl, 16, 372, '每一行（图→文）和每一列（文→图）都参与比较', 'lbl-s lbl-em');
+
+    const R = s('g', {}, root);
+    label(R, 440, 108, '零样本分类', 'lbl-s lbl-strong');
+    s('use', { href: `#${u}-cat2`, x: 440, y: 118 }, R);
+    s('rect', { x: 440, y: 118, width: 80, height: 80, class: 'img-frame' }, R);
+    const prompts = ['猫的照片', '狗的照片', '汽车的照片'];
+    const zs = [0.81, 0.14, 0.05];
+    const bars = prompts.map((pmt, i) => {
+      const y = 228 + i * 36;
+      label(R, 440, y + 4, pmt, 'lbl-s');
+      s('rect', { x: 516, y: y - 10, width: 80, height: 16, rx: 4, class: 'bar-bg' }, R);
+      const b = s('rect', { x: 516, y: y - 10, width: 0, height: 16, rx: 4, class: i === 0 ? 'bar-fg bar-win' : 'bar-fg' }, R);
+      const v = s('text', { x: 600, y: y + 4, class: 'lbl-s' }, R);
+      return { b, v };
+    });
+    const best = s('g', {}, R);
+    label(best, 440, 344, '最高：猫的照片', 'lbl-s lbl-em');
+    label(best, 440, 364, '只是匹配，不生成解释', 'lbl-s lbl-em');
+
+    return (t) => {
+      imgs.forEach((g, i) => op(g, prog(t, i * 0.2, 0.8 + i * 0.2)));
+      capG.forEach((g, i) => op(g, prog(t, 0.4 + i * 0.2, 1.2 + i * 0.2)));
+      op(ienc, prog(t, 2, 2.6)); op(tenc, prog(t, 2, 2.6));
+      iv.forEach((v, i) => op(v, prog(t, 2.6 + i * 0.2, 3.2 + i * 0.2)));
+      tv.forEach((v, i) => op(v, prog(t, 2.8 + i * 0.2, 3.4 + i * 0.2)));
+      const tp = prog(t, 8, 11);
+      cells.forEach((cl, k) => {
+        const appear = prog(t, 4 + k * 0.3, 4.4 + k * 0.3);
+        const v = lerp(init[cl.r][cl.c], fin[cl.r][cl.c], tp);
+        op(cl.g, appear);
+        cl.rect.style.fill = `color-mix(in srgb, var(--mm-vec) ${Math.round(v * 85)}%, var(--mm-surface))`;
+        set(cl.txt, { text: v.toFixed(2) });
+        cl.txt.classList.toggle('cell-t-inv', v > 0.55);
+        if (cl.ring) { op(cl.ring, prog(t, 7, 7.6)); op(cl.tag, prog(t, 7, 7.6)); }
+      });
+      op(trainLbl, prog(t, 8, 8.6));
+      op(R, prog(t, 11, 11.6));
+      bars.forEach((b, i) => {
+        const p = prog(t, 11.8 + i * 0.2, 13 + i * 0.2);
+        set(b.b, { width: (80 * zs[i] * p).toFixed(1) });
+        set(b.v, { text: p > 0.01 ? (zs[i] * p).toFixed(2) : '' });
+      });
+      op(best, prog(t, 13.4, 14));
+    };
+  },
+};
+
+/* A04: softmax competition vs. independent sigmoid */
+export const A04 = {
+  duration: 12,
+  keys: [
+    { t: 0, label: '同一组固定分数' },
+    { t: 2, label: '两种计算方式' },
+    { t: 5, label: '只修改一个分数' },
+    { t: 8.5, label: '比较哪些值跟着变' },
+  ],
+  build(svg) {
+    const root = s('g', {}, svg);
+    const base = [2.0, 0.5, -0.5, -1.0];
+    const names = ['图–文₁（正）', '图–文₂', '图–文₃', '图–文₄'];
+    s('line', { x1: 320, y1: 20, x2: 320, y2: 300, class: 'divider' }, root);
+    label(root, 20, 34, 'CLIP：同一行一起做 softmax', 'lbl-b');
+    label(root, 340, 34, 'SigLIP：每一对单独做 sigmoid', 'lbl-b');
+    const chipsL = base.map((_, i) => { const g = s('g', {}, root); s('rect', { x: 20 + i * 74, y: 56, width: 68, height: 44, rx: 8, class: 'chip' }, g); const n = label(g, 54 + i * 74, 74, `s${i + 1}`, 'lbl-s', 'middle'); const v = label(g, 54 + i * 74, 93, '', 'lbl-num', 'middle'); return { g, v, n }; });
+    const funnel = s('path', { d: 'M20 108 L310 108 L250 150 L80 150 Z', class: 'funnel' }, root);
+    label(root, 165, 136, 'softmax：组内归一化', 'lbl-s', 'middle');
+    const segs = base.map((_, i) => s('rect', { x: 20, y: 170, width: 10, height: 36, class: `seg seg${i}` }, root));
+    const segT = base.map(() => label(root, 0, 230, '', 'lbl-s', 'middle'));
+    const segN = base.map(() => label(root, 0, 194, '', 'seg-t', 'middle'));
+    const sumL = label(root, 20, 282, '', 'lbl-s');
+    const chgL = base.map((_, i) => label(root, 0, 250, '', 'lbl-chg', 'middle'));
+
+    const rows = base.map((_, i) => {
+      const y = 60 + i * 62;
+      const g = s('g', {}, root);
+      s('rect', { x: 340, y, width: 96, height: 40, rx: 8, class: 'chip' }, g);
+      label(g, 388, y + 17, names[i], 'lbl-tag', 'middle');
+      const v = label(g, 388, y + 34, '', 'lbl-num', 'middle');
+      s('rect', { x: 446, y: y + 6, width: 30, height: 28, rx: 14, class: 'gate' }, g);
+      label(g, 461, y + 25, 'σ', 'lbl', 'middle');
+      s('rect', { x: 486, y: y + 12, width: 110, height: 16, rx: 4, class: 'bar-bg' }, g);
+      const b = s('rect', { x: 486, y: y + 12, width: 0, height: 16, rx: 4, class: 'bar-fg' }, g);
+      const o = label(g, 600, y + 25, '', 'lbl-s');
+      const c = label(g, 486, y + 46, '', 'lbl-chg');
+      return { g, v, b, o, c };
+    });
+    const note = label(root, 20, 340, '固定分数下的计算关系。真实训练中参数共享，一次更新仍可能让多个分数一起变。', 'lbl-s');
+    const note2 = label(root, 20, 362, 'sigmoid 值是模型分数的映射，不保证等于真实正确率。', 'lbl-s');
+    const sig = (x) => 1 / (1 + Math.exp(-x));
+
+    return (t) => {
+      const sc = base.slice();
+      const m = prog(t, 5, 8);
+      sc[1] = lerp(0.5, 2.5, m);
+      const ex = sc.map(Math.exp); const Z = ex.reduce((a, b) => a + b, 0);
+      const pr = ex.map((e) => e / Z);
+      const ex0 = base.map(Math.exp); const Z0 = ex0.reduce((a, b) => a + b, 0);
+      const pr0 = ex0.map((e) => e / Z0);
+      chipsL.forEach((c, i) => { set(c.v, { text: sc[i].toFixed(1) }); op(c.g, prog(t, 0, 1)); c.g.classList.toggle('is-edit', i === 1 && t > 4.8); });
+      op(funnel, prog(t, 1.5, 2.2));
+      const grow = prog(t, 2, 4.2);
+      let x = 20;
+      segs.forEach((sg, i) => {
+        const w = 290 * pr[i] * grow;
+        set(sg, { x: x.toFixed(1), width: Math.max(0, w).toFixed(1) });
+        set(segT[i], { x: (x + w / 2).toFixed(1), text: grow > 0.6 && w > 26 ? (pr[i] * 100).toFixed(0) + '%' : '' });
+        set(segN[i], { x: (x + w / 2).toFixed(1), text: grow > 0.6 && w > 22 ? `p${i + 1}` : '' });
+        const changed = Math.abs(pr[i] - pr0[i]) > 0.005;
+        set(chgL[i], { x: (x + w / 2).toFixed(1), text: m > 0.05 && changed && w > 18 ? '变' : '' });
+        x += w;
+      });
+      set(sumL, { text: grow > 0.9 ? `总和 Σp = ${pr.reduce((a, b) => a + b, 0).toFixed(3)}；改 s2 后，其他三项也一起变` : '' });
+      rows.forEach((r, i) => {
+        op(r.g, prog(t, 0.3 + i * 0.15, 1.2 + i * 0.15));
+        r.g.classList.toggle('is-edit', i === 1 && t > 4.8);
+        set(r.v, { text: sc[i].toFixed(1) });
+        const sv = sig(sc[i]);
+        const g2 = prog(t, 2.4, 4.4);
+        set(r.b, { width: (110 * sv * g2).toFixed(1) });
+        set(r.o, { text: g2 > 0.5 ? sv.toFixed(3) : '' });
+        set(r.c, { text: m > 0.05 ? (i === 1 ? '变' : '不变') : '' });
+        r.c.classList.toggle('lbl-same', i !== 1);
+      });
+      op(note, prog(t, 8.5, 9.2));
+      op(note2, prog(t, 9, 9.7));
+    };
+  },
+};
+
+/* A05: LLaVA training stages */
+export const A05 = {
+  duration: 15,
+  keys: [
+    { t: 0, label: '三个模块的前向路径' },
+    { t: 3, label: '阶段一：只训练连接模块' },
+    { t: 7, label: '阶段二：训练连接模块和语言模型' },
+    { t: 11, label: '推理：不做训练更新' },
+  ],
+  build(svg, P) {
+    const u = P.uid;
+    defCat(svg, u + '-cat', 100, 100);
+    const root = s('g', {}, svg);
+    const banner = label(root, 320, 26, '', 'lbl-b', 'middle');
+    s('use', { href: `#${u}-cat`, x: 20, y: 70 }, root);
+    s('rect', { x: 20, y: 70, width: 100, height: 100, class: 'img-frame' }, root);
+    const mods = [
+      moduleBox(root, 140, 70, 120, 92, '视觉编码器', 'CLIP ViT'),
+      moduleBox(root, 280, 70, 120, 92, '连接模块', '线性投影'),
+      moduleBox(root, 420, 70, 200, 92, '语言模型', 'LLM'),
+    ];
+    mods.forEach((m) => {
+      set(m.label, { y: 56 }); set(m.sub, { y: 74 });
+      m.lock = lockIcon(m); tr(m.lock, 10, 12);
+      m.st = label(m, 32, 30, '', 'lbl-s');
+      m.cells = Array.from({ length: 6 }, (_, i) => s('rect', { x: m.w - 10 - (6 - i) * 11, y: m.h - 13, width: 9, height: 9, rx: 2, class: 'wcell' }, m));
+    });
+    const a1 = arrow(root, 120, 116, 138, 116);
+    const a2 = arrow(root, 260, 116, 278, 116);
+    const a3 = arrow(root, 400, 116, 418, 116);
+    const q = tokBox(root, '问题：图里的猫在做什么？', { w: 200, h: 28 }); tr(q, 420, 180);
+    const a4 = arrow(root, 520, 180, 520, 164);
+    const grad1 = s('path', { d: 'M500 70 Q 420 30 345 68', class: 'grad', pathLength: 1 }, root);
+    const grad1h = s('path', { d: 'M0 0 L-9 -5 L-9 5 Z', class: 'grad-head', transform: 'translate(345 68) rotate(135)' }, root);
+    const gradL = label(root, 420, 52, '梯度 ←', 'lbl-s lbl-grad', 'middle');
+
+    // stage table
+    const T = s('g', {}, root);
+    const cols = ['阶段一', '阶段二', '推理'];
+    const rowsN = ['视觉编码器', '连接模块', '语言模型'];
+    const table = [['冻结', '冻结', '不更新'], ['训练', '训练', '不更新'], ['冻结', '训练', '不更新']];
+    s('rect', { x: 20, y: 222, width: 380, height: 150, rx: 10, class: 'table-bg' }, T);
+    cols.forEach((c, j) => label(T, 160 + j * 90, 246, c, 'lbl-s lbl-strong', 'middle'));
+    const cellsT = [];
+    rowsN.forEach((r, i) => {
+      label(T, 34, 282 + i * 32, r, 'lbl-s');
+      cols.forEach((_, j) => {
+        const v = table[i][j];
+        const tt = label(T, 160 + j * 90, 282 + i * 32, (v === '冻结' ? '🔒 ' : v === '训练' ? '↻ ' : '· ') + v, 'lbl-s ' + (v === '训练' ? 'lbl-grad' : ''), 'middle');
+        cellsT.push({ tt, j });
+      });
+    });
+    const QA = s('g', {}, root);
+    s('rect', { x: 414, y: 222, width: 212, height: 150, rx: 10, class: 'bubble bubble-out' }, QA);
+    label(QA, 428, 248, '问：图里的猫在做什么？', 'lbl-s');
+    const ans = label(QA, 428, 282, '', 'lbl-ans');
+    flag(QA, 428, 356, '预设示例，非实时推理');
+
+    const stageAt = (t) => (t < 3 ? -1 : t < 7 ? 0 : t < 11 ? 1 : 2);
+    return (t) => {
+      const st = stageAt(t);
+      set(banner, { text: ['前向路径：图片 → 编码器 → 连接模块 → 语言模型', '阶段一：特征对齐预训练', '阶段二：端到端指令微调', '推理：只做前向计算'][st + 1] });
+      drawArrow(a1, prog(t, 0.3, 0.9)); drawArrow(a2, prog(t, 0.9, 1.5)); drawArrow(a3, prog(t, 1.5, 2.1));
+      op(q, prog(t, 2, 2.6)); drawArrow(a4, prog(t, 2.4, 2.9));
+      mods.forEach((m, i) => {
+        const v = st < 0 ? '' : table[i][st];
+        set(m.st, { text: v });
+        op(m.lock, v === '冻结' ? 1 : 0);
+        const upd = v === '训练';
+        m.classList.toggle('is-train', upd);
+        m.cells.forEach((c, k) => {
+          const w = upd ? 0.5 + 0.5 * Math.sin(t * 5 + k * 1.3 + i) : 0.35;
+          c.style.opacity = upd ? (0.35 + 0.65 * w).toFixed(2) : '0.35';
+        });
+      });
+      const gradOn = st === 0 || st === 1;
+      const gp = st === 0 ? prog(t, 3.3, 4.3) : st === 1 ? prog(t, 7.3, 8.3) : 0;
+      grad1.setAttribute('stroke-dasharray', '1 1');
+      grad1.setAttribute('stroke-dashoffset', (1 - gp).toFixed(3));
+      op(grad1, gradOn ? 1 : 0); op(grad1h, gradOn && gp > 0.95 ? 1 : 0); op(gradL, gradOn ? gp : 0);
+      cellsT.forEach(({ tt, j }) => op(tt, prog(t, [6.2, 10.2, 13.5][j], [6.8, 10.8, 14][j])));
+      op(QA, prog(t, 11.4, 12));
+      typed(ans, '答：它蜷在垫子上睡觉。', lin(t, 12.2, 13.8));
+    };
+  },
+};
+
+/* A06: OneVision keeps detail with crops, then pools under a budget */
+export const A06 = {
+  duration: 15,
+  keys: [
+    { t: 0, label: '直接缩小整张收据' },
+    { t: 4, label: '整体视图 + 局部裁剪' },
+    { t: 7, label: '每张图变成视觉 token' },
+    { t: 9.5, label: '超出预算' },
+    { t: 11.5, label: '压缩特征网格后放进预算' },
+  ],
+  build(svg, P) {
+    const u = P.uid;
+    defReceipt(svg, u + '-rc', 120, 260);
+    const defs = svg.querySelector('defs');
+    const f = s('filter', { id: u + '-blur', x: '-10%', y: '-10%', width: '120%', height: '120%' }, defs);
+    const blurNode = s('feGaussianBlur', { stdDeviation: 0 }, f);
+    const root = s('g', {}, svg);
+    label(root, 20, 30, '原始收据', 'lbl-b');
+    s('use', { href: `#${u}-rc`, x: 20, y: 44 }, root);
+    // overview: shrink to a small square
+    const ov = s('g', {}, root);
+    s('rect', { x: 166, y: 40, width: 74, height: 74, class: 'img-frame thumb-bg' }, ov);
+    const small = s('g', { filter: `url(#${u}-blur)` }, ov);
+    const smallUse = s('use', { href: `#${u}-rc` }, small);
+    tr(smallUse, 186, 42, 0.28);
+    const ovL = label(root, 166, 132, '缩小整图', 'lbl-s');
+    const ovL2 = label(root, 166, 150, '金额糊了', 'lbl-s lbl-em');
+    const aOv = arrow(root, 142, 80, 162, 78);
+    // crops
+    const pl = s('g', {}, root);
+    const crops = makePatches(svg, pl, u + '-rc', 120, 260, 4, 1, u);
+    const cropL = label(root, 262, 92, '局部裁剪：细节清楚', 'lbl-s lbl-em');
+    const cropY = (i) => 102 + i * 58;
+    // token grids
+    const grids = Array.from({ length: 5 }, (_, gi) => {
+      const g = s('g', {}, root);
+      const cells = [];
+      for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) {
+        cells.push({ r, c, el: s('rect', { width: 7, height: 7, rx: 1.5, class: 'tokcell' }, g) });
+      }
+      return { g, cells, y: gi === 0 ? 46 : cropY(gi - 1) + 4, x: 430 };
+    });
+    const gl = label(root, 430, 30, '视觉 token（示意单位）', 'lbl-s');
+    const ga = grids.map((gr, i) => arrow(root, i === 0 ? 244 : 384, gr.y + 24, 424, gr.y + 24));
+    const cnt = grids.map((gr) => label(root, 492, gr.y + 29, '', 'lbl-s'));
+    // budget bar
+    const B = s('g', {}, root);
+    label(B, 20, 352, '总长度', 'lbl-s');
+    s('rect', { x: 80, y: 340, width: 540, height: 18, rx: 4, class: 'bar-bg' }, B);
+    const fill = s('rect', { x: 80, y: 340, width: 0, height: 18, rx: 4, class: 'bar-fg' }, B);
+    const cap = s('line', { x1: 80 + 360, y1: 332, x2: 80 + 360, y2: 366, class: 'cap-line' }, B);
+    label(B, 440, 384, '预算上限 120（示意）', 'lbl-s', 'middle');
+    const tot = label(B, 80, 384, '', 'lbl-s lbl-strong');
+    const poolL = label(root, 520, 30, '', 'lbl-s lbl-grad');
+    return (t) => {
+      blurNode.setAttribute('stdDeviation', (2.2 * prog(t, 1, 3)).toFixed(2));
+      drawArrow(aOv, prog(t, 0.6, 1.2));
+      op(ov, prog(t, 0.8, 1.4)); op(ovL, prog(t, 1.2, 1.8)); op(ovL2, prog(t, 2.6, 3.2));
+      crops.forEach((c, i) => {
+        const fl = prog(t, 4 + i * 0.2, 5.2 + i * 0.2);
+        c.place(lerp(20, 262, fl), lerp(44 + i * 65, cropY(i), fl), lerp(1, 0.8, fl), lerp(1, 0.8, fl));
+        op(c.g, fl > 0 ? 1 : 0);
+      });
+      op(cropL, prog(t, 5.6, 6.2));
+      op(gl, prog(t, 7, 7.5));
+      const pool = prog(t, 11.5, 13.2);
+      set(poolL, { text: '' });
+      grids.forEach((gr, gi) => {
+        const e = prog(t, 7.2 + gi * 0.25, 7.9 + gi * 0.25);
+        drawArrow(ga[gi], prog(t, 7 + gi * 0.25, 7.5 + gi * 0.25));
+        op(gr.g, e);
+        gr.cells.forEach(({ r, c, el }) => {
+          const keep = r % 2 === 0 && c % 2 === 0;
+          const x0 = gr.x + c * 8, y0 = gr.y + r * 8;
+          const x1 = gr.x + Math.floor(c / 2) * 16 + 4, y1 = gr.y + Math.floor(r / 2) * 16 + 4;
+          const sz = lerp(7, 15, pool);
+          set(el, { x: lerp(x0, x1 - 4, pool).toFixed(1), y: lerp(y0, y1 - 4, pool).toFixed(1), width: keep ? sz.toFixed(1) : 7, height: keep ? sz.toFixed(1) : 7 });
+          el.setAttribute('opacity', keep ? 1 : (1 - pool).toFixed(2));
+        });
+        set(cnt[gi], { text: e > 0.5 ? (pool > 0.5 ? '2×2 压缩 → 3×3 = 9' : '6×6 = 36') : '' });
+      });
+      const units = Math.round(lerp(0, 180, prog(t, 9.5, 11)) * (1 - pool) + 45 * pool * (t > 11.5 ? 1 : 0));
+      const shown = t < 11.5 ? Math.round(180 * prog(t, 9.5, 11)) : Math.round(lerp(180, 45, pool));
+      void units;
+      set(fill, { width: (shown * 3).toFixed(1) });
+      fill.classList.toggle('bar-over', shown > 120);
+      set(tot, { text: t > 9.5 ? `${shown} 单位${shown > 120 ? '（超出预算）' : '（在预算内）'}` : '' });
+      op(B, prog(t, 9.3, 9.8));
+      op(cap, 1);
+    };
+  },
+};
+
+export const _unused = { idPill, rng };
