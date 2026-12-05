@@ -7,7 +7,8 @@ if (!title) {
   console.error('Give the post a title: npm run new -- "My post title"');
   process.exit(1);
 }
-const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const lang = /[\u3400-\u9fff]/.test(title) ? 'zh' : 'en';
+const slug = (title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')) || `post-${Date.now().toString(36)}`;
 const file = `src/content/blog/${slug}.md`;
 if (existsSync(file)) {
   console.error(`${file} already exists. Pick a different title.`);
@@ -18,7 +19,8 @@ writeFileSync(file, `---
 title: ${JSON.stringify(title)}
 date: ${date}
 summary: ""
-tags: []
+lang: ${lang}   # zh or en
+tags: []    # e.g. [ml-systems, rust]
 draft: true
 ---
 

@@ -1,0 +1,25 @@
+---
+import { formatDate, url, LANGS, type Post } from '../lib';
+
+interface Props { post: Post }
+const { post } = Astro.props;
+const { title, summary, date, tags, lang } = post.data;
+---
+<li data-lang={lang} data-tags={tags.join(' ')}>
+  <a href={url(`/blog/${post.id}/`)}>
+    <span class="t">
+      {title}
+      {summary && <span class="s">{summary}</span>}
+      <span class="tagline">
+        <span class="lang-badge">{LANGS[lang]}</span>
+        {tags.map((t) => <span>#{t}</span>)}
+      </span>
+    </span>
+    <time class="d" datetime={date.toISOString()}>{formatDate(date, 'short')}</time>
+  </a>
+</li>
+
+<style>
+  .tagline { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; margin-top: 0.4rem; font-size: 0.8rem; font-weight: 400; color: var(--faint); }
+  .lang-badge { color: var(--muted); font-weight: 500; }
+</style>

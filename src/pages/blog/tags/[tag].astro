@@ -1,0 +1,39 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Icon from '../../../components/Icon.astro';
+import PostRow from '../../../components/PostRow.astro';
+import { getPosts, getTags, url, type Post } from '../../../lib';
+
+export async function getStaticPaths() {
+  const posts = await getPosts();
+  return getTags(posts).map(({ tag }) => ({
+    params: { tag },
+    props: { tag, posts: posts.filter((p) => p.data.tags.includes(tag)) },
+  }));
+}
+
+interface Props { tag: string; posts: Post[] }
+const { tag, posts } = Astro.props;
+---
+<Base title={`#${tag}`} description={`Posts tagged #${tag}.`}>
+  <a class="back" href={url('/blog/tags/')} data-reveal style="--i: 0"><Icon name="back" /> All tags</a>
+  <h1 data-reveal style="--i: 1">#{tag}</h1>
+  <p class="lead muted" data-reveal style="--i: 2">{posts.length} post{posts.length === 1 ? '' : 's'}. <a href={url(`/blog/?tag=${encodeURIComponent(tag)}`)}>Filter on the Writing page</a> to combine with a language.</p>
+  <ul class="rows" data-reveal style="--i: 3">
+    {posts.map((p) => <PostRow post={p} />)}
+  </ul>
+</Base>
+
+<style>
+  .back {
+    display: inline-flex; align-items: center; gap: 0.4rem; margin: 0 0 2.5rem -0.6rem;
+    padding: 0.35rem 0.7rem; border-radius: 999px;
+    font-size: 0.875rem; font-weight: 500; color: var(--muted); text-decoration: none;
+    transition: color .2s ease, background-color .2s ease;
+  }
+  .back:hover { color: var(--text); background: var(--hover); }
+  .back :global(svg) { width: 15px; height: 15px; }
+  h1 { font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.25rem); letter-spacing: -0.035em; }
+  .lead { margin: 0.8rem 0 2rem; font-size: 1.0625rem; }
+  .lead a { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+</style>

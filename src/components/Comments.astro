@@ -1,0 +1,71 @@
+---
+// Reader comments via giscus: one GitHub Discussion per post, keyed by the post's id,
+// so comments survive title changes and a move to another domain or base path.
+import { comments } from '../site';
+
+interface Props { term: string; lang: 'zh' | 'en' }
+const { term, lang } = Astro.props;
+const ready = Boolean(comments.repoId && comments.categoryId);
+const heading = lang === 'zh' ? '评论' : 'Comments';
+const note = lang === 'zh' ? '用 GitHub 账号登录即可留言，评论保存在本站仓库的 Discussions 里。' : 'Sign in with GitHub to leave a comment. Comments live in this site’s GitHub Discussions.';
+---
+{ready ? (
+  <section class="comments" aria-labelledby="comments-title">
+    <h2 id="comments-title">{heading}</h2>
+    <p class="note">{note}</p>
+    <div
+      class="giscus-host"
+      data-repo={comments.repo}
+      data-repo-id={comments.repoId}
+      data-category={comments.category}
+      data-category-id={comments.categoryId}
+      data-term={term}
+      data-lang={lang === 'zh' ? 'zh-CN' : 'en'}
+    ></div>
+  </section>
+) : import.meta.env.DEV && (
+  <section class="comments setup">
+    <h2>{heading}</h2>
+    <p class="note">Comments are off until <code>comments.categoryId</code> is set in <code>src/site.ts</code>. Only you see this note, in dev.</p>
+  </section>
+)}
+
+<script>
+  const host = document.querySelector<HTMLElement>('.giscus-host');
+  if (host) {
+    const root = document.documentElement;
+    const theme = () => {
+      const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      return dark ? 'transparent_dark' : 'light';
+    };
+    const d = host.dataset;
+    const s = document.createElement('script');
+    s.src = 'https://giscus.app/client.js';
+    s.async = true;
+    s.crossOrigin = 'anonymous';
+    Object.entries({
+      repo: d.repo!, 'repo-id': d.repoId!, category: d.category!, 'category-id': d.categoryId!,
+      mapping: 'specific', term: d.term!, strict: '1', 'reactions-enabled': '1',
+      'emit-metadata': '0', 'input-position': 'top', theme: theme(), lang: d.lang!, loading: 'lazy',
+    }).forEach(([k, v]) => s.setAttribute(`data-${k}`, v));
+    host.append(s);
+
+    // Keep giscus in step with the site's light/dark toggle.
+    const sync = () => {
+      const frame = document.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
+      frame?.contentWindow?.postMessage({ giscus: { setConfig: { theme: theme() } } }, 'https://giscus.app');
+    };
+    new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sync);
+  }
+</script>
+
+<style>
+  .comments { margin-top: 4rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+  h2 { font-size: 1.15rem; letter-spacing: -0.02em; }
+  .note { margin: 0.4rem 0 1.5rem; color: var(--muted); font-size: 0.9rem; }
+  .giscus-host { min-height: 12rem; }
+  .setup { border: 1px dashed var(--border); border-radius: 14px; padding: 1.25rem; }
+  .setup .note { margin-bottom: 0; }
+  code { font-family: var(--mono); font-size: 0.85em; }
+</style>

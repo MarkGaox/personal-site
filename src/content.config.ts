@@ -10,7 +10,12 @@ const blog = defineCollection({
     title: z.string(),
     date: z.coerce.date(),
     summary: z.string().optional(),
+    // Language of the post: 'zh' (中文) or 'en' (English). Drives the language switch on /blog/.
+    lang: z.enum(['zh', 'en']).default('en'),
+    // Lowercase, hyphenated topic tags. Each tag gets a page at /blog/tags/<tag>/.
     tags: z.array(z.string()).default([]),
+    // Set to false to hide the comments section on this post.
+    comments: z.boolean().default(true),
     draft: z.boolean().default(false),
     // Render a custom interactive article instead of the Markdown body.
     interactive: z.enum(['multimodality', 'goodput']).optional(),

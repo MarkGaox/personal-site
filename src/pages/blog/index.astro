@@ -1,37 +1,128 @@
 ---
 import Base from '../../layouts/Base.astro';
-import { getPosts, formatDate, url } from '../../lib';
+import PostRow from '../../components/PostRow.astro';
+import Icon from '../../components/Icon.astro';
+import { getPosts, getTags, tagUrl, url, LANGS } from '../../lib';
 
 const posts = await getPosts();
+const tags = getTags(posts);
 const years = new Map<number, typeof posts>();
 for (const p of posts) {
   const y = p.data.date.getUTCFullYear();
   years.set(y, [...(years.get(y) ?? []), p]);
 }
+const langCount = (l: string) => posts.filter((p) => p.data.lang === l).length;
 ---
 <Base title="Writing" description="Everything Xiaxuan Gao has written, newest first.">
   <h1 data-reveal style="--i: 0">Writing</h1>
   <p class="lead muted" data-reveal style="--i: 1">Notes on systems, machine learning infrastructure, and things I’m figuring out. You can <a href={url('/rss.xml')}>subscribe with RSS</a>.</p>
+
+  {posts.length > 0 && (
+    <div class="filters" data-reveal style="--i: 2" data-filters>
+      <div class="seg" role="group" aria-label="Language">
+        <span class="pill" aria-hidden="true"></span>
+        <button type="button" data-lang="all" aria-pressed="true">All <span class="n">{posts.length}</span></button>
+        {Object.entries(LANGS).map(([code, label]) => (
+          <button type="button" data-lang={code} aria-pressed="false" lang={code === 'zh' ? 'zh-CN' : 'en'}>{label} <span class="n">{langCount(code)}</span></button>
+        ))}
+      </div>
+      <ul class="chips" aria-label="Filter by tag">
+        {tags.map(({ tag }) => (
+          <li><a href={tagUrl(tag)} data-tag={tag} aria-pressed="false">#{tag}</a></li>
+        ))}
+        <li><a class="all-tags" href={url('/blog/tags/')}>All tags <Icon name="arrow" /></a></li>
+      </ul>
+      <p class="status" aria-live="polite" hidden></p>
+    </div>
+  )}
+
   {posts.length === 0 && <p class="muted">Nothing published yet.</p>}
   {[...years].map(([year, list], i) => (
-    <section class="year" data-reveal style={`--i: ${i + 2}`}>
+    <section class="year" data-reveal style={`--i: ${i + 3}`}>
       <h2 class="section-title">{year}</h2>
       <ul class="rows">
-        {list.map((p) => (
-          <li>
-            <a href={url(`/blog/${p.id}/`)}>
-              <span class="t">
-                {p.data.title}
-                {p.data.summary && <span class="s">{p.data.summary}</span>}
-              </span>
-              <time class="d" datetime={p.data.date.toISOString()}>{formatDate(p.data.date, 'short')}</time>
-            </a>
-          </li>
-        ))}
+        {list.map((p) => <PostRow post={p} />)}
       </ul>
     </section>
   ))}
+  <p class="empty muted" hidden>No posts match. <button type="button" class="link" data-clear>Show everything</button></p>
 </Base>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-filters]');
+  if (root) {
+    const KEY = 'post-lang';
+    const langBtns = [...root.querySelectorAll<HTMLButtonElement>('.seg button')];
+    const pill = root.querySelector<HTMLElement>('.seg .pill')!;
+    const chips = [...root.querySelectorAll<HTMLAnchorElement>('a[data-tag]')];
+    const status = root.querySelector<HTMLElement>('.status')!;
+    const rows = [...document.querySelectorAll<HTMLElement>('.rows li[data-lang]')];
+    const years = [...document.querySelectorAll<HTMLElement>('.year')];
+    const empty = document.querySelector<HTMLElement>('.empty')!;
+
+    const params = new URLSearchParams(location.search);
+    const valid = (l: string | null) => l && langBtns.some((b) => b.dataset.lang === l);
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(KEY); } catch {}
+    let lang = valid(params.get('lang')) ? params.get('lang')! : valid(stored) ? stored! : 'all';
+    let tag = params.get('tag') && chips.some((c) => c.dataset.tag === params.get('tag')) ? params.get('tag') : null;
+
+    const movePill = () => {
+      const b = langBtns.find((x) => x.dataset.lang === lang)!;
+      pill.style.width = `${b.offsetWidth}px`;
+      pill.style.transform = `translateX(${b.offsetLeft}px)`;
+    };
+
+    const render = () => {
+      const langOk = (r: HTMLElement) => lang === 'all' || r.dataset.lang === lang;
+      let shown = 0;
+      for (const r of rows) {
+        const on = langOk(r) && (!tag || r.dataset.tags!.split(' ').includes(tag));
+        r.hidden = !on;
+        if (on) shown++;
+      }
+      for (const y of years) y.hidden = !y.querySelector('li:not([hidden])');
+      empty.hidden = shown > 0;
+
+      // Hide tags that no post in the chosen language uses.
+      for (const c of chips) {
+        const used = rows.some((r) => langOk(r) && r.dataset.tags!.split(' ').includes(c.dataset.tag!));
+        c.parentElement!.hidden = !used && c.dataset.tag !== tag;
+        c.setAttribute('aria-pressed', String(c.dataset.tag === tag));
+      }
+      for (const b of langBtns) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+      movePill();
+
+      status.hidden = !tag;
+      if (tag) status.innerHTML = `${shown} post${shown === 1 ? '' : 's'} tagged <strong>#${tag}</strong> <button type="button" class="link" data-clear-tag>Clear</button>`;
+
+      const q = new URLSearchParams();
+      if (lang !== 'all') q.set('lang', lang);
+      if (tag) q.set('tag', tag);
+      history.replaceState(null, '', q.size ? `?${q}` : location.pathname);
+    };
+
+    langBtns.forEach((b) => b.addEventListener('click', () => {
+      lang = b.dataset.lang!;
+      try { localStorage.setItem(KEY, lang); } catch {}
+      render();
+    }));
+    chips.forEach((c) => c.addEventListener('click', (e) => {
+      e.preventDefault();
+      tag = tag === c.dataset.tag ? null : c.dataset.tag!;
+      render();
+    }));
+    document.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.closest('[data-clear-tag]')) { tag = null; render(); }
+      if (t.closest('[data-clear]')) { tag = null; lang = 'all'; try { localStorage.setItem(KEY, lang); } catch {} render(); }
+    });
+
+    root.classList.add('ready');
+    render();
+    document.fonts?.ready.then(movePill);
+  }
+</script>
 
 <style>
   h1 { font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.25rem); letter-spacing: -0.035em; }
@@ -39,4 +130,52 @@ for (const p of posts) {
   .lead a { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
   .year { margin-top: 3rem; }
   .year .section-title { margin-bottom: 0.5rem; }
+
+  .filters { margin-top: 2.25rem; }
+  /* The language switch needs JS; without it the tag chips still link to tag pages. */
+  .filters:not(.ready) .seg, .filters:not(.ready) .status { display: none; }
+
+  .seg {
+    position: relative; display: inline-flex; gap: 0.15rem; padding: 0.25rem;
+    background: var(--hover); border: 1px solid var(--border); border-radius: 999px;
+  }
+  .seg button {
+    position: relative; z-index: 1;
+    font: inherit; font-size: 0.875rem; font-weight: 500;
+    padding: 0.4rem 0.95rem; border: 0; background: none; border-radius: 999px;
+    color: var(--muted); cursor: pointer; transition: color .25s ease;
+  }
+  .seg button[aria-pressed='true'] { color: var(--text); }
+  .seg .n { color: var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; margin-left: 0.15rem; }
+  .pill {
+    position: absolute; top: 0.25rem; bottom: 0.25rem; left: 0; width: 0;
+    background: var(--surface); border-radius: 999px; box-shadow: var(--shadow), 0 0 0 1px var(--border);
+    transition: transform .35s cubic-bezier(.3,.7,.2,1), width .35s cubic-bezier(.3,.7,.2,1);
+  }
+  @media (prefers-reduced-motion: reduce) { .pill { transition: none; } }
+
+  .chips { list-style: none; margin: 1rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .chips a {
+    display: inline-flex; align-items: center; gap: 0.25rem;
+    font-size: 0.8125rem; font-weight: 500; color: var(--muted); text-decoration: none;
+    padding: 0.3rem 0.75rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+    transition: color .2s ease, border-color .2s ease, background-color .2s ease;
+  }
+  .chips a:hover { color: var(--text); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
+  .chips a[aria-pressed='true'] {
+    color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  }
+  .chips .all-tags { border-color: transparent; background: none; }
+  .chips :global(svg) { width: 12px; height: 12px; }
+
+  .status { margin: 1rem 0 0; font-size: 0.9rem; color: var(--muted); }
+  .status :global(strong) { color: var(--text); font-weight: 600; }
+  :global(.link) {
+    font: inherit; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer;
+    text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px;
+  }
+  :global(.link:hover) { color: var(--text); }
+  .empty { margin-top: 3rem; }
+  [hidden] { display: none !important; }
 </style>

@@ -22,3 +22,15 @@ export const site = {
   ],
   stack: ['Rust', 'Python', 'C++', 'CUDA', 'Metal', 'PyTorch', 'Kubernetes', 'DPDK'],
 };
+
+// Reader comments, powered by giscus (https://giscus.app): each post gets a GitHub
+// Discussion in the repo below, and readers sign in with GitHub to comment.
+// Setup: enable Discussions on the repo, install the giscus GitHub App on it,
+// then fill in categoryId (giscus.app shows it after you pick the repo and category).
+// While categoryId is empty, posts show no comments section.
+export const comments = {
+  repo: 'MarkGaox/personal-site',
+  repoId: 'R_kgDOVcRNAw',
+  category: 'Comments',
+  categoryId: '',
+};
