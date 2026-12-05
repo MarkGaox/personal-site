@@ -3,6 +3,7 @@ import { render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
 import Multimodality from '../../components/knowledge/Multimodality.astro';
+import Goodput from '../../components/knowledge/Goodput.astro';
 import { getPosts, formatDate, readingMinutes, url, type Post } from '../../lib';
 
 export async function getStaticPaths() {
@@ -33,6 +34,8 @@ const interactive = post.data.interactive;
     </header>
     {interactive === 'multimodality' ? (
       <Multimodality />
+    ) : interactive === 'goodput' ? (
+      <Goodput />
     ) : (
       <div class="prose" data-reveal style="--i: 2">
         <Content />

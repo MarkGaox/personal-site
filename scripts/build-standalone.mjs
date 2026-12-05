@@ -1,5 +1,6 @@
 // Bundle an interactive knowledge article into one self-contained HTML file.
-// Usage: node scripts/build-standalone.mjs [output.html]
+// Usage: node scripts/build-standalone.mjs [article] [output.html]
+//   article: multimodality (default) | goodput
 // The page uses the same article.html / article.css / *.js that the site uses.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -7,8 +8,26 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'rolldown';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const dir = resolve(root, 'src/knowledge/multimodality');
-const out = resolve(process.argv[2] || resolve(root, 'standalone/multimodality.html'));
+const ARTICLES = {
+  multimodality: {
+    title: '多模态模型如何看懂图片和视频',
+    description: '跟着 Stanford CS336 Lecture 17，用原理动画和动手区理解多模态模型。',
+    meta: '交互式知识库文章 · Stanford CS336 Lecture 17 学习笔记',
+  },
+  goodput: {
+    title: 'Goodput与ML系统效率 从Google的三层指标到时间 成本和能耗',
+    description: '以 Google 2024 年的 ML Productivity Goodput 为主线，用原理动画和动手区理解 Scheduling、Runtime、Program 三层与时间、成本、能耗。',
+    meta: '交互式知识库文章 · 以 Google ML Productivity Goodput（2024-04-10）为主线',
+  },
+};
+// Backwards compatible: a single argument ending in .html is the output path for multimodality.
+let [name, outArg] = process.argv.slice(2);
+if (name && name.endsWith('.html')) { outArg = name; name = undefined; }
+name = name || 'multimodality';
+const article = ARTICLES[name];
+if (!article) throw new Error(`unknown article "${name}"; choose one of ${Object.keys(ARTICLES).join(', ')}`);
+const dir = resolve(root, 'src/knowledge', name);
+const out = resolve(outArg || resolve(root, `standalone/${name}.html`));
 
 const bundle = await build({
   input: resolve(dir, 'main.js'),
@@ -43,15 +62,15 @@ const page = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>多模态模型如何看懂图片和视频</title>
-<meta name="description" content="跟着 Stanford CS336 Lecture 17，用原理动画和动手区理解多模态模型。">
+<title>${article.title}</title>
+<meta name="description" content="${article.description}">
 <style>${base}
 ${css}</style>
 </head>
 <body>
 <main class="column">
-<h1 class="page-title">多模态模型如何看懂图片和视频</h1>
-<p class="page-meta">交互式知识库文章 · Stanford CS336 Lecture 17 学习笔记</p>
+<h1 class="page-title">${article.title}</h1>
+<p class="page-meta">${article.meta}</p>
 ${html}
 </main>
 <script>${js.replace(/<\/script/gi, '<\\/script')}</script>

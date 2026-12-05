@@ -1,0 +1,11 @@
+---
+// Interactive knowledge article: Goodput 与 ML 系统效率.
+// Content, styles and scripts live in src/knowledge/goodput so the same files can
+// also be bundled into a standalone HTML page (node scripts/build-standalone.mjs goodput).
+import html from '../../knowledge/goodput/article.html?raw';
+import '../../knowledge/goodput/article.css';
+---
+<Fragment set:html={html} />
+<script>
+  import '../../knowledge/goodput/main.js';
+</script>

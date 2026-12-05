@@ -13,7 +13,7 @@ const blog = defineCollection({
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
     // Render a custom interactive article instead of the Markdown body.
-    interactive: z.enum(['multimodality']).optional(),
+    interactive: z.enum(['multimodality', 'goodput']).optional(),
     // Override the estimated reading time (useful for non-English posts).
     minutes: z.number().optional(),
   }),

@@ -53,5 +53,5 @@ A blog post opts in with `interactive: <name>` in its frontmatter (see
 `src/content/blog/multimodality-vision-video.md`). To get a single self-contained HTML file:
 
 ```
-node scripts/build-standalone.mjs [output.html]   # default: standalone/multimodality.html
+node scripts/build-standalone.mjs [multimodality|goodput] [output.html]   # default: standalone/<article>.html
 ```
