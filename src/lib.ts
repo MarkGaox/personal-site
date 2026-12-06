@@ -1,6 +1,13 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 
 export type Post = CollectionEntry<'blog'>;
+export type Comment = CollectionEntry<'comments'>;
+
+// The author's comments on a post, oldest first.
+export async function getComments(postId: string): Promise<Comment[]> {
+  const all = await getCollection('comments', ({ id }) => id.startsWith(postId + '/'));
+  return all.sort((a, b) => a.data.date.valueOf() - b.data.date.valueOf());
+}
 
 export async function getPosts(): Promise<Post[]> {
   const posts = await getCollection('blog', ({ data }) => import.meta.env.DEV || !data.draft);

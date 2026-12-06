@@ -14,8 +14,6 @@ const blog = defineCollection({
     lang: z.enum(['zh', 'en']).default('en'),
     // Lowercase, hyphenated topic tags. Each tag gets a page at /blog/tags/<tag>/.
     tags: z.array(z.string()).default([]),
-    // Set to false to hide the comments section on this post.
-    comments: z.boolean().default(true),
     draft: z.boolean().default(false),
     // Render a custom interactive article instead of the Markdown body.
     interactive: z.enum(['multimodality', 'goodput', 'multimodality-en', 'goodput-en']).optional(),
@@ -26,4 +24,15 @@ const blog = defineCollection({
   }),
 });
 
-export const collections = { blog };
+// Author-only comments: src/content/comments/<post-id>/<anything>.md
+// Only files committed to the repo appear, so only the author can comment.
+const comments = defineCollection({
+  loader: glob({ pattern: '**/*.md', base: './src/content/comments' }),
+  schema: z.object({
+    date: z.coerce.date(),
+    // Optional passage from the post this comment is about, shown as a quote.
+    quote: z.string().optional(),
+  }),
+});
+
+export const collections = { blog, comments };

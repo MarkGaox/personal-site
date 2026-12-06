@@ -35,14 +35,23 @@ Each post sets `lang: en` or `lang: zh`. The Writing page has an All / 中文 / 
 
 ## Comments
 
-Posts end with a comments section powered by [giscus](https://giscus.app): each post maps to one GitHub Discussion in this repo (keyed by the post's file name), and readers sign in with GitHub to comment or react. To switch it on:
+Only you can comment. Comments show at the end of a post under "Author’s comments" (作者评论 on Chinese posts), oldest first, optionally quoting a passage. Readers never see a comment box.
 
-1. Repo Settings → General → Features → tick **Discussions**.
-2. Install the giscus GitHub App on this repo: https://github.com/apps/giscus
-3. In Discussions, create an **Announcement**-type category named `Comments` (so only giscus and you can start threads).
-4. Open https://giscus.app, enter `MarkGaox/personal-site`, pick the `Comments` category, and copy the `data-category-id` value into `comments.categoryId` in `src/site.ts`.
+**Comment from the page.** One-time setup per browser:
 
-Until `categoryId` is set, no comments section is shown. Set `comments: false` in a post's frontmatter to turn it off for that post. You moderate (edit, hide, delete, lock) from the Discussion on GitHub.
+1. Create a fine-grained token at https://github.com/settings/personal-access-tokens/new: Repository access → Only select repositories → `personal-site`; Permissions → Repository → **Contents: Read and write**. Pick an expiry you're comfortable with.
+2. Open any post with `?author` on the end, e.g. `…/blog/hello-world/?author`, paste the token, and sign in. The token is kept only in that browser's local storage.
+
+After that, every post shows a comment box at the bottom. Select text in the post and click "Comment on this" to quote it. Posting commits a Markdown file to `main`, which redeploys the site; the comment is visible to everyone in about a minute (until then you see it with a dashed border). Each of your comments has a Delete link while you're signed in. "Sign out of author mode" removes the token from the browser.
+
+**Or from the terminal:**
+
+```sh
+npm run comment -- goodput-ml-system-efficiency "A follow-up thought on MFU."
+npm run comment -- goodput-ml-system-efficiency "This number has changed since." --quote "the passage you're replying to"
+```
+
+Either way, each comment is a file in `src/content/comments/<post-id>/`; edit or delete the file to change or remove it.
 
 ## Change the home page
 
