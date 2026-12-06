@@ -35,7 +35,7 @@ Each post sets `lang: en` or `lang: zh`. The Writing page has an All / 中文 / 
 
 ## Comments
 
-Only you can comment. Comments show at the end of a post under "Author’s comments" (作者评论 on Chinese posts), oldest first, optionally quoting a passage. Readers never see a comment box.
+Only you can comment; readers never see a comment box. A comment that quotes a passage becomes a margin note: the passage is highlighted and, on screens wide enough for a side margin (about 1150 px and up), the note sits beside it, level with the passage. Notes stack instead of overlapping and step around wide figures. On narrower screens the notes are listed at the end of the post under "Author’s comments" (作者评论 on Chinese posts); tapping a highlight jumps to its note, and tapping the note's quote jumps back. Comments without a quote, or whose quote no longer matches the text, are always listed at the end.
 
 **Comment from the page.** One-time setup per browser:
 
