@@ -1,0 +1,39 @@
+---
+import Base from '../../../layouts/Base.astro';
+import Icon from '../../../components/Icon.astro';
+import { getPosts, getTags, tagUrl, url } from '../../../lib';
+
+const tags = getTags(await getPosts());
+---
+<Base title="Tags" description="Browse Xiaxuan Gao's writing by topic.">
+  <a class="back" href={url('/blog/')} data-reveal style="--i: 0"><Icon name="back" /> Writing</a>
+  <h1 data-reveal style="--i: 1">Tags</h1>
+  <p class="lead muted" data-reveal style="--i: 2">Every topic I’ve written about. Pick one to see its posts.</p>
+  <ul class="tag-grid" data-reveal style="--i: 3">
+    {tags.map(({ tag, count }) => (
+      <li><a href={tagUrl(tag)}><span>#{tag}</span><span class="n">{count}</span></a></li>
+    ))}
+  </ul>
+</Base>
+
+<style>
+  .back {
+    display: inline-flex; align-items: center; gap: 0.4rem; margin: 0 0 2.5rem -0.6rem;
+    padding: 0.35rem 0.7rem; border-radius: 999px;
+    font-size: 0.875rem; font-weight: 500; color: var(--muted); text-decoration: none;
+    transition: color .2s ease, background-color .2s ease;
+  }
+  .back:hover { color: var(--text); background: var(--hover); }
+  .back :global(svg) { width: 15px; height: 15px; }
+  h1 { font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.25rem); letter-spacing: -0.035em; }
+  .lead { margin: 0.8rem 0 0; font-size: 1.0625rem; }
+  .tag-grid { list-style: none; margin: 2.5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.6rem; }
+  .tag-grid a {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 0.8rem 1rem; border-radius: 14px; text-decoration: none; font-weight: 500;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+    transition: transform .25s ease, border-color .25s ease;
+  }
+  .tag-grid a:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
+  .n { color: var(--faint); font-weight: 400; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+</style>

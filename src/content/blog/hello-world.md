@@ -2,6 +2,7 @@
 title: Starting a notebook in public
 date: 2026-10-29
 summary: Why this site exists, and what I plan to write about here.
+lang: en
 tags: [meta]
 ---
 
