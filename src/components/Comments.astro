@@ -1,71 +1,60 @@
 ---
-// Reader comments via giscus: one GitHub Discussion per post, keyed by the post's id,
-// so comments survive title changes and a move to another domain or base path.
-import { comments } from '../site';
+// Author-only comments. Each one is a Markdown file in
+// src/content/comments/<post-id>/, so only someone who can push to the repo can add one.
+// Shows nothing when a post has no comments.
+import { render } from 'astro:content';
+import { site } from '../site';
+import { getComments, url } from '../lib';
 
-interface Props { term: string; lang: 'zh' | 'en' }
-const { term, lang } = Astro.props;
-const ready = Boolean(comments.repoId && comments.categoryId);
-const heading = lang === 'zh' ? '评论' : 'Comments';
-const note = lang === 'zh' ? '用 GitHub 账号登录即可留言，评论保存在本站仓库的 Discussions 里。' : 'Sign in with GitHub to leave a comment. Comments live in this site’s GitHub Discussions.';
+interface Props { postId: string; lang: 'zh' | 'en' }
+const { postId, lang } = Astro.props;
+const zh = lang === 'zh';
+const list = await Promise.all((await getComments(postId)).map(async (c) => ({ c, Content: (await render(c)).Content })));
+const fmt = (d: Date) => d.toLocaleDateString(zh ? 'zh-CN' : 'en-US', { year: 'numeric', month: zh ? 'long' : 'short', day: 'numeric', timeZone: 'UTC' });
 ---
-{ready ? (
+{list.length > 0 && (
   <section class="comments" aria-labelledby="comments-title">
-    <h2 id="comments-title">{heading}</h2>
-    <p class="note">{note}</p>
-    <div
-      class="giscus-host"
-      data-repo={comments.repo}
-      data-repo-id={comments.repoId}
-      data-category={comments.category}
-      data-category-id={comments.categoryId}
-      data-term={term}
-      data-lang={lang === 'zh' ? 'zh-CN' : 'en'}
-    ></div>
-  </section>
-) : import.meta.env.DEV && (
-  <section class="comments setup">
-    <h2>{heading}</h2>
-    <p class="note">Comments are off until <code>comments.categoryId</code> is set in <code>src/site.ts</code>. Only you see this note, in dev.</p>
+    <h2 id="comments-title">{zh ? '作者评论' : 'Author’s comments'} <span class="n">{list.length}</span></h2>
+    <ol>
+      {list.map(({ c, Content }) => (
+        <li id={`comment-${c.id.split('/').pop()}`}>
+          <span class="avatar" aria-hidden="true">
+            {site.avatar ? <img src={url(site.avatar)} alt="" width="28" height="28" /> : <span class="orb"></span>}
+          </span>
+          <div class="body">
+            <p class="who"><strong>{site.name}</strong> <time datetime={c.data.date.toISOString()}>{fmt(c.data.date)}</time></p>
+            {c.data.quote && <blockquote>{c.data.quote}</blockquote>}
+            <div class="text"><Content /></div>
+          </div>
+        </li>
+      ))}
+    </ol>
   </section>
 )}
 
-<script>
-  const host = document.querySelector<HTMLElement>('.giscus-host');
-  if (host) {
-    const root = document.documentElement;
-    const theme = () => {
-      const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-      return dark ? 'transparent_dark' : 'light';
-    };
-    const d = host.dataset;
-    const s = document.createElement('script');
-    s.src = 'https://giscus.app/client.js';
-    s.async = true;
-    s.crossOrigin = 'anonymous';
-    Object.entries({
-      repo: d.repo!, 'repo-id': d.repoId!, category: d.category!, 'category-id': d.categoryId!,
-      mapping: 'specific', term: d.term!, strict: '1', 'reactions-enabled': '1',
-      'emit-metadata': '0', 'input-position': 'top', theme: theme(), lang: d.lang!, loading: 'lazy',
-    }).forEach(([k, v]) => s.setAttribute(`data-${k}`, v));
-    host.append(s);
-
-    // Keep giscus in step with the site's light/dark toggle.
-    const sync = () => {
-      const frame = document.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
-      frame?.contentWindow?.postMessage({ giscus: { setConfig: { theme: theme() } } }, 'https://giscus.app');
-    };
-    new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', sync);
-  }
-</script>
-
 <style>
-  .comments { margin-top: 4rem; padding-top: 2rem; border-top: 1px solid var(--border); }
-  h2 { font-size: 1.15rem; letter-spacing: -0.02em; }
-  .note { margin: 0.4rem 0 1.5rem; color: var(--muted); font-size: 0.9rem; }
-  .giscus-host { min-height: 12rem; }
-  .setup { border: 1px dashed var(--border); border-radius: 14px; padding: 1.25rem; }
-  .setup .note { margin-bottom: 0; }
-  code { font-family: var(--mono); font-size: 0.85em; }
+  .comments { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+  h2 { font-size: 1.05rem; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 0.5rem; }
+  .n { color: var(--faint); font-weight: 400; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+  ol { list-style: none; margin: 1.25rem 0 0; padding: 0; display: grid; gap: 1rem; }
+  li { display: grid; grid-template-columns: 28px 1fr; gap: 0.8rem; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; margin-top: 0.1rem; box-shadow: 0 0 0 1px var(--border); }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .orb { display: block; width: 100%; height: 100%; background: radial-gradient(circle at 30% 30%, #ffc04d, #ff5b2e 55%, #ff9ec7); }
+  .body {
+    min-width: 0; padding: 0.8rem 1rem 0.9rem; border-radius: 4px 14px 14px 14px;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+  }
+  .who { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; font-size: 0.875rem; }
+  .who strong { font-weight: 600; }
+  .who time { color: var(--faint); font-size: 0.8rem; }
+  blockquote {
+    margin: 0.6rem 0 0; padding: 0.1rem 0 0.1rem 0.8rem; border-left: 2px solid var(--accent);
+    color: var(--muted); font-size: 0.9rem; line-height: 1.6;
+  }
+  .text { margin-top: 0.5rem; font-size: 0.95rem; line-height: 1.7; color: color-mix(in srgb, var(--text) 88%, var(--bg)); }
+  .text :global(p) { margin: 0 0 0.6em; }
+  .text :global(p:last-child) { margin-bottom: 0; }
+  .text :global(a) { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+  .text :global(code) { font-family: var(--mono); font-size: 0.85em; background: var(--code-bg); border: 1px solid var(--border); padding: 0.1em 0.35em; border-radius: 5px; }
 </style>

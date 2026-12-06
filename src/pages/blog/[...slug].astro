@@ -47,6 +47,7 @@ const interactive = post.data.interactive;
     {post.data.tags.length > 0 && (
       <ul class="tags" aria-label="Tags">{post.data.tags.map((t) => <li><a href={tagUrl(t)}>#{t}</a></li>)}</ul>
     )}
+    <Comments postId={post.id} lang={post.data.lang} />
   </article>
 
   {(older || newer) && (
@@ -55,8 +56,6 @@ const interactive = post.data.interactive;
       {newer && <a class="newer" href={url(`/blog/${newer.id}/`)} rel="next"><span>Newer</span>{newer.data.title}</a>}
     </nav>
   )}
-
-  {post.data.comments && <Comments term={post.id} lang={post.data.lang} />}
 </Base>
 
 <style>

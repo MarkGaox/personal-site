@@ -35,14 +35,14 @@ Each post sets `lang: en` or `lang: zh`. The Writing page has an All / 中文 / 
 
 ## Comments
 
-Posts end with a comments section powered by [giscus](https://giscus.app): each post maps to one GitHub Discussion in this repo (keyed by the post's file name), and readers sign in with GitHub to comment or react. To switch it on:
+Only you can comment. Comments are Markdown files in `src/content/comments/<post-id>/`, shown at the end of that post under "Author’s comments" (作者评论 on Chinese posts), oldest first. There is no public comment box and no sign-in, so readers can't add anything.
 
-1. Repo Settings → General → Features → tick **Discussions**.
-2. Install the giscus GitHub App on this repo: https://github.com/apps/giscus
-3. In Discussions, create an **Announcement**-type category named `Comments` (so only giscus and you can start threads).
-4. Open https://giscus.app, enter `MarkGaox/personal-site`, pick the `Comments` category, and copy the `data-category-id` value into `comments.categoryId` in `src/site.ts`.
+```sh
+npm run comment -- goodput-ml-system-efficiency "A follow-up thought on MFU."
+npm run comment -- goodput-ml-system-efficiency "This number has changed since." --quote "the passage you're replying to"
+```
 
-Until `categoryId` is set, no comments section is shown. Set `comments: false` in a post's frontmatter to turn it off for that post. You moderate (edit, hide, delete, lock) from the Discussion on GitHub.
+That writes a file with the current time; commit and push to publish. Edit or delete the file to change or remove a comment. A post with no comment files shows no comments section.
 
 ## Change the home page
 
