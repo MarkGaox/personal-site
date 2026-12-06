@@ -1,0 +1,11 @@
+---
+// Interactive knowledge article, English edition: How multimodal models understand images and video.
+// Translated from src/knowledge/multimodality; same interactions and numbers.
+// Bundle it standalone with: node scripts/build-standalone.mjs multimodality-en
+import html from '../../knowledge/multimodality-en/article.html?raw';
+import '../../knowledge/multimodality-en/article.css';
+---
+<Fragment set:html={html} />
+<script>
+  import '../../knowledge/multimodality-en/main.js';
+</script>

@@ -69,5 +69,11 @@ A blog post opts in with `interactive: <name>` in its frontmatter (see
 `src/content/blog/multimodality-vision-video.md`). To get a single self-contained HTML file:
 
 ```
-node scripts/build-standalone.mjs [multimodality|goodput] [output.html]   # default: standalone/<article>.html
+node scripts/build-standalone.mjs [multimodality|goodput|multimodality-en|goodput-en] [output.html]   # default: standalone/<article>.html
 ```
+
+English editions live in `src/knowledge/<name>-en/`: full copies of the Chinese article with every
+string translated (prose, animation labels, labs). SVG labels have fixed coordinates, so an English
+label that is wider than the Chinese one must be shortened; check the ≤640px view, where label fonts
+are bumped. Link the two posts with `translation: <other post id>` in each post's frontmatter; the
+post header then shows a "Read in English" / "阅读中文版" link.

@@ -18,7 +18,9 @@ const blog = defineCollection({
     comments: z.boolean().default(true),
     draft: z.boolean().default(false),
     // Render a custom interactive article instead of the Markdown body.
-    interactive: z.enum(['multimodality', 'goodput']).optional(),
+    interactive: z.enum(['multimodality', 'goodput', 'multimodality-en', 'goodput-en']).optional(),
+    // Id (file name without .md) of the same post in the other language, if there is one.
+    translation: z.string().optional(),
     // Override the estimated reading time (useful for non-English posts).
     minutes: z.number().optional(),
   }),
