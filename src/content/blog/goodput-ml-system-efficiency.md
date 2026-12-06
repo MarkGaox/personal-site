@@ -5,6 +5,7 @@ summary: 以 Google 2024 年的 ML Productivity Goodput 为主线，用 10 段�
 lang: zh
 tags: [interactive, ml-systems, efficiency, goodput]
 interactive: goodput
+translation: goodput-ml-system-efficiency-en
 minutes: 30
 ---
 

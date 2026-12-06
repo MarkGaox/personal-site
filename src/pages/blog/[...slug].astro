@@ -4,6 +4,8 @@ import Base from '../../layouts/Base.astro';
 import Icon from '../../components/Icon.astro';
 import Multimodality from '../../components/knowledge/Multimodality.astro';
 import Goodput from '../../components/knowledge/Goodput.astro';
+import MultimodalityEn from '../../components/knowledge/MultimodalityEn.astro';
+import GoodputEn from '../../components/knowledge/GoodputEn.astro';
 import Comments from '../../components/Comments.astro';
 import { getPosts, formatDate, readingMinutes, url, tagUrl, LANGS, type Post } from '../../lib';
 
@@ -20,6 +22,8 @@ const { post, newer, older } = Astro.props;
 const { Content } = await render(post);
 const minutes = post.data.minutes ?? readingMinutes(post.body);
 const interactive = post.data.interactive;
+const allPosts = await getPosts();
+const translation = post.data.translation ? allPosts.find((p) => p.id === post.data.translation) : undefined;
 ---
 <Base title={post.data.title} description={post.data.summary} lang={post.data.lang === 'zh' ? 'zh-CN' : 'en'}>
   <article>
@@ -34,11 +38,22 @@ const interactive = post.data.interactive;
         <a class="lang" href={url(`/blog/?lang=${post.data.lang}`)}>{LANGS[post.data.lang]}</a>
         {post.data.draft && <span class="draft">Draft</span>}
       </p>
+      {translation && (
+        <p class="translation" lang={translation.data.lang === 'zh' ? 'zh-CN' : 'en'}>
+          <a href={url(`/blog/${translation.id}/`)} hreflang={translation.data.lang === 'zh' ? 'zh-CN' : 'en'}>
+            {translation.data.lang === 'zh' ? '阅读中文版' : 'Read in English'} <span aria-hidden="true">→</span>
+          </a>
+        </p>
+      )}
     </header>
     {interactive === 'multimodality' ? (
       <Multimodality />
     ) : interactive === 'goodput' ? (
       <Goodput />
+    ) : interactive === 'multimodality-en' ? (
+      <MultimodalityEn />
+    ) : interactive === 'goodput-en' ? (
+      <GoodputEn />
     ) : (
       <div class="prose" data-reveal style="--i: 2">
         <Content />
@@ -78,6 +93,14 @@ const interactive = post.data.interactive;
   }
   .tags a:hover { color: var(--text); background: var(--hover); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
   .meta .lang { color: inherit; text-decoration: none; }
+  .meta:has(+ .translation) { margin-bottom: 1rem; }
+  .translation { margin: 0 0 2.75rem; font-size: 0.875rem; }
+  .translation a {
+    display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.8rem; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--muted); text-decoration: none; font-weight: 500;
+    transition: color .2s ease, background-color .2s ease, border-color .2s ease;
+  }
+  .translation a:hover { color: var(--text); background: var(--hover); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
   .meta .lang:hover { color: var(--text); }
   .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 4rem; }
   .pager a {

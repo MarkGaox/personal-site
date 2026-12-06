@@ -5,6 +5,7 @@ summary: 跟着 Stanford CS336 Lecture 17，用 13 段原理动画和 14 个动�
 lang: zh
 tags: [interactive, multimodal, cs336]
 interactive: multimodality
+translation: multimodality-vision-video-en
 minutes: 40
 ---
 

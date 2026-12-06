@@ -1,6 +1,6 @@
 // Bundle an interactive knowledge article into one self-contained HTML file.
 // Usage: node scripts/build-standalone.mjs [article] [output.html]
-//   article: multimodality (default) | goodput
+//   article: multimodality (default) | goodput | multimodality-en | goodput-en
 // The page uses the same article.html / article.css / *.js that the site uses.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -18,6 +18,18 @@ const ARTICLES = {
     title: 'Goodput与ML系统效率 从Google的三层指标到时间 成本和能耗',
     description: '以 Google 2024 年的 ML Productivity Goodput 为主线，用原理动画和动手区理解 Scheduling、Runtime、Program 三层与时间、成本、能耗。',
     meta: '交互式知识库文章 · 以 Google ML Productivity Goodput（2024-04-10）为主线',
+  },
+  'multimodality-en': {
+    lang: 'en',
+    title: 'How multimodal models understand images and video',
+    description: 'Follow Stanford CS336 Lecture 17 and learn how multimodal models work, with process animations and hands-on labs.',
+    meta: 'Interactive knowledge article · notes on Stanford CS336 Lecture 17',
+  },
+  'goodput-en': {
+    lang: 'en',
+    title: "Goodput and ML system efficiency: from Google's three-layer metric to time, cost and energy",
+    description: "Built around Google's 2024 ML Productivity Goodput: process animations and hands-on labs for the Scheduling, Runtime and Program layers, and for time, cost and energy.",
+    meta: 'Interactive knowledge article · built around Google ML Productivity Goodput (2024-04-10)',
   },
 };
 // Backwards compatible: a single argument ending in .html is the output path for multimodality.
@@ -58,7 +70,7 @@ svg { max-width:100%; display:block; }
 `;
 
 const page = `<!doctype html>
-<html lang="zh-CN">
+<html lang="${article.lang || 'zh-CN'}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
