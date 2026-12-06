@@ -35,14 +35,23 @@ Each post sets `lang: en` or `lang: zh`. The Writing page has an All / 中文 / 
 
 ## Comments
 
-Only you can comment. Comments are Markdown files in `src/content/comments/<post-id>/`, shown at the end of that post under "Author’s comments" (作者评论 on Chinese posts), oldest first. There is no public comment box and no sign-in, so readers can't add anything.
+Only you can comment. Comments show at the end of a post under "Author’s comments" (作者评论 on Chinese posts), oldest first, optionally quoting a passage. Readers never see a comment box.
+
+**Comment from the page.** One-time setup per browser:
+
+1. Create a fine-grained token at https://github.com/settings/personal-access-tokens/new: Repository access → Only select repositories → `personal-site`; Permissions → Repository → **Contents: Read and write**. Pick an expiry you're comfortable with.
+2. Open any post with `?author` on the end, e.g. `…/blog/hello-world/?author`, paste the token, and sign in. The token is kept only in that browser's local storage.
+
+After that, every post shows a comment box at the bottom. Select text in the post and click "Comment on this" to quote it. Posting commits a Markdown file to `main`, which redeploys the site; the comment is visible to everyone in about a minute (until then you see it with a dashed border). Each of your comments has a Delete link while you're signed in. "Sign out of author mode" removes the token from the browser.
+
+**Or from the terminal:**
 
 ```sh
 npm run comment -- goodput-ml-system-efficiency "A follow-up thought on MFU."
 npm run comment -- goodput-ml-system-efficiency "This number has changed since." --quote "the passage you're replying to"
 ```
 
-That writes a file with the current time; commit and push to publish. Edit or delete the file to change or remove a comment. A post with no comment files shows no comments section.
+Either way, each comment is a file in `src/content/comments/<post-id>/`; edit or delete the file to change or remove it.
 
 ## Change the home page
 

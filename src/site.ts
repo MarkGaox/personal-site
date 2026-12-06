@@ -23,3 +23,7 @@ export const site = {
   stack: ['Rust', 'Python', 'C++', 'CUDA', 'Metal', 'PyTorch', 'Kubernetes', 'DPDK'],
 };
 
+
+// Author-only comments are committed to this repo and branch from the in-page comment box.
+// Pushing to the branch redeploys the site, so a new comment goes live in about a minute.
+export const commentsRepo = { repo: 'MarkGaox/personal-site', branch: 'main', dir: 'src/content/comments' };

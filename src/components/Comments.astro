@@ -1,9 +1,10 @@
 ---
-// Author-only comments. Each one is a Markdown file in
-// src/content/comments/<post-id>/, so only someone who can push to the repo can add one.
-// Shows nothing when a post has no comments.
+// Author-only comments. Each one is a Markdown file in src/content/comments/<post-id>/.
+// The author can write them right on the page: open any post with ?author once, paste a
+// GitHub token that can write to this repo, and a comment box appears under every post.
+// The token stays in that browser only; readers never see the box.
 import { render } from 'astro:content';
-import { site } from '../site';
+import { site, commentsRepo } from '../site';
 import { getComments, url } from '../lib';
 
 interface Props { postId: string; lang: 'zh' | 'en' }
@@ -11,33 +12,222 @@ const { postId, lang } = Astro.props;
 const zh = lang === 'zh';
 const list = await Promise.all((await getComments(postId)).map(async (c) => ({ c, Content: (await render(c)).Content })));
 const fmt = (d: Date) => d.toLocaleDateString(zh ? 'zh-CN' : 'en-US', { year: 'numeric', month: zh ? 'long' : 'short', day: 'numeric', timeZone: 'UTC' });
+const t = zh
+  ? { title: '作者评论', placeholder: '写点什么…（支持 Markdown）', quote: '引用原文（可选）', post: '发布', cancel: '清空', publishing: '发布中…', live: '已提交，大约 1 分钟后对所有人可见', del: '删除', confirmDel: '删除这条评论？', you: '只有你能看到这个输入框' }
+  : { title: 'Author’s comments', placeholder: 'Write a comment… (Markdown works)', quote: 'Quote from the post (optional)', post: 'Post', cancel: 'Clear', publishing: 'Publishing…', live: 'Saved. Visible to everyone in about a minute', del: 'Delete', confirmDel: 'Delete this comment?', you: 'Only you can see this box' };
 ---
-{list.length > 0 && (
-  <section class="comments" aria-labelledby="comments-title">
-    <h2 id="comments-title">{zh ? '作者评论' : 'Author’s comments'} <span class="n">{list.length}</span></h2>
-    <ol>
-      {list.map(({ c, Content }) => (
-        <li id={`comment-${c.id.split('/').pop()}`}>
-          <span class="avatar" aria-hidden="true">
-            {site.avatar ? <img src={url(site.avatar)} alt="" width="28" height="28" /> : <span class="orb"></span>}
-          </span>
-          <div class="body">
-            <p class="who"><strong>{site.name}</strong> <time datetime={c.data.date.toISOString()}>{fmt(c.data.date)}</time></p>
-            {c.data.quote && <blockquote>{c.data.quote}</blockquote>}
-            <div class="text"><Content /></div>
-          </div>
-        </li>
-      ))}
-    </ol>
-  </section>
-)}
+<section
+  class="comments" aria-labelledby="comments-title" hidden={list.length === 0}
+  data-comments data-post={postId} data-lang={lang} data-repo={commentsRepo.repo} data-branch={commentsRepo.branch}
+  data-dir={commentsRepo.dir} data-name={site.name} data-t={JSON.stringify(t)}
+>
+  <h2 id="comments-title">{t.title} <span class="n">{list.length || ''}</span></h2>
+  <ol>
+    {list.map(({ c, Content }) => (
+      <li data-file={`${c.id.split('/').pop()}.md`}>
+        <span class="avatar" aria-hidden="true">
+          {site.avatar ? <img src={url(site.avatar)} alt="" width="28" height="28" /> : <span class="orb"></span>}
+        </span>
+        <div class="body">
+          <p class="who"><strong>{site.name}</strong> <time datetime={c.data.date.toISOString()}>{fmt(c.data.date)}</time></p>
+          {c.data.quote && <blockquote>{c.data.quote}</blockquote>}
+          <div class="text"><Content /></div>
+        </div>
+      </li>
+    ))}
+  </ol>
+
+  <form class="composer" hidden>
+    <blockquote class="q" hidden></blockquote>
+    <input type="hidden" name="quote" />
+    <textarea name="text" rows="3" placeholder={t.placeholder} required></textarea>
+    <div class="bar">
+      <span class="hint">{t.you}</span>
+      <span class="status" aria-live="polite"></span>
+      <button type="reset" class="ghost">{t.cancel}</button>
+      <button type="submit" class="primary">{t.post}</button>
+    </div>
+  </form>
+
+  <form class="signin" hidden>
+    <p><strong>Author sign-in.</strong> Paste a GitHub fine-grained token with <em>Contents: Read and write</em> on <code>{commentsRepo.repo}</code>. It is kept only in this browser.</p>
+    <div class="row">
+      <input type="password" name="token" placeholder="github_pat_…" autocomplete="off" required />
+      <button type="submit" class="primary">Sign in</button>
+    </div>
+    <p class="status" aria-live="polite"></p>
+  </form>
+  <p class="signout" hidden><button type="button" class="link">Sign out of author mode</button></p>
+</section>
+
+<button type="button" class="quote-pop" hidden>{zh ? '评论这段' : 'Comment on this'}</button>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-comments]');
+  if (root) {
+    const KEY = 'author-token';
+    const d = root.dataset;
+    const t = JSON.parse(d.t!);
+    const api = `https://api.github.com/repos/${d.repo}/contents`;
+    const $ = <T extends Element>(s: string) => root.querySelector<T>(s)!;
+    const list = $<HTMLOListElement>('ol');
+    const composer = $<HTMLFormElement>('.composer');
+    const signin = $<HTMLFormElement>('.signin');
+    const signout = $<HTMLElement>('.signout');
+    const pop = document.querySelector<HTMLButtonElement>('.quote-pop')!;
+    let token = '';
+    try { token = localStorage.getItem(KEY) ?? ''; } catch {}
+
+    const gh = (path: string, init: RequestInit = {}) => fetch(`${api}/${path}`, {
+      ...init,
+      headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', ...(init.headers || {}) },
+    });
+    const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
+    const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+    const count = () => { $<HTMLElement>('.n').textContent = String(list.children.length || ''); };
+    const pathOf = (file: string) => `${d.dir}/${d.post}/${file}`;
+
+    // Pending comments: committed but not in this build yet. Shown only to the author.
+    const PKEY = `pending-comments:${d.post}`;
+    const pending = (): { file: string; html: string; at: number }[] => { try { return JSON.parse(localStorage.getItem(PKEY) || '[]'); } catch { return []; } };
+    const savePending = (p: ReturnType<typeof pending>) => { try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch {} };
+
+    const addDelete = (li: HTMLElement) => {
+      if (li.querySelector('.del')) return;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'link del'; b.textContent = t.del;
+      b.addEventListener('click', async () => {
+        if (!confirm(t.confirmDel)) return;
+        const file = li.dataset.file!;
+        b.textContent = '…';
+        const r = await gh(`${pathOf(file)}?ref=${d.branch}`);
+        if (r.ok) {
+          const { sha } = await r.json();
+          const del = await gh(pathOf(file), { method: 'DELETE', body: JSON.stringify({ message: `Delete comment on ${d.post}`, sha, branch: d.branch }) });
+          if (del.ok) { li.remove(); savePending(pending().filter((p) => p.file !== file)); count(); return; }
+        }
+        b.textContent = t.del + ' ✕';
+      });
+      li.querySelector('.who')!.append(b);
+    };
+
+    const renderItem = (file: string, html: string, isPending: boolean) => {
+      const li = (list.firstElementChild?.cloneNode(true) as HTMLElement | null) ?? document.createElement('li');
+      li.innerHTML = `<span class="avatar" aria-hidden="true"><span class="orb"></span></span><div class="body"><p class="who"><strong>${esc(d.name!)}</strong> <time></time></p>${html}</div>`;
+      li.dataset.file = file;
+      li.querySelector('time')!.textContent = isPending ? t.live : '';
+      if (isPending) li.classList.add('pending');
+      // Copy the scoped-style attribute so the new item is styled like the built ones.
+      const scope = [...root.attributes].find((a) => a.name.startsWith('data-astro-cid'));
+      if (scope) li.querySelectorAll('*').forEach((el) => el.setAttribute(scope.name, ''));
+      if (scope) li.setAttribute(scope.name, '');
+      list.append(li);
+      return li;
+    };
+
+    const enterAuthorMode = () => {
+      root.hidden = false;
+      signin.hidden = true;
+      composer.hidden = false;
+      signout.hidden = false;
+      const built = new Set([...list.querySelectorAll<HTMLElement>('li')].map((l) => l.dataset.file));
+      const keep = pending().filter((p) => !built.has(p.file) && Date.now() - p.at < 30 * 60e3);
+      savePending(keep);
+      keep.forEach((p) => renderItem(p.file, p.html, true));
+      list.querySelectorAll<HTMLElement>('li').forEach(addDelete);
+      count();
+    };
+
+    const wantSignin = new URLSearchParams(location.search).has('author');
+    if (token) enterAuthorMode();
+    else if (wantSignin) { root.hidden = false; signin.hidden = false; signin.querySelector('input')!.focus(); }
+
+    signin.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const status = signin.querySelector<HTMLElement>('.status')!;
+      token = (new FormData(signin).get('token') as string).trim();
+      status.textContent = 'Checking…';
+      const r = await fetch(`https://api.github.com/repos/${d.repo}`, { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+      const ok = r?.ok && (await r.json()).permissions?.push;
+      if (!ok) { status.textContent = 'That token can’t write to the repo. Check its repository access and Contents permission.'; token = ''; return; }
+      try { localStorage.setItem(KEY, token); } catch {}
+      history.replaceState(null, '', location.pathname);
+      enterAuthorMode();
+    });
+
+    signout.querySelector('button')!.addEventListener('click', () => {
+      try { localStorage.removeItem(KEY); } catch {}
+      location.reload();
+    });
+
+    const setQuote = (q: string) => {
+      const bq = composer.querySelector<HTMLElement>('.q')!;
+      composer.querySelector<HTMLInputElement>('[name=quote]')!.value = q;
+      bq.textContent = q;
+      bq.hidden = !q;
+    };
+    composer.addEventListener('reset', () => { setQuote(''); composer.querySelector<HTMLElement>('.status')!.textContent = ''; });
+
+    composer.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const status = composer.querySelector<HTMLElement>('.status')!;
+      const btn = composer.querySelector<HTMLButtonElement>('[type=submit]')!;
+      const fd = new FormData(composer);
+      const text = (fd.get('text') as string).trim();
+      const quote = (fd.get('quote') as string).trim();
+      if (!text) return;
+      const now = new Date();
+      const file = `${now.toISOString().slice(0, 19).replace(/[:T]/g, '-')}.md`;
+      const md = `---\ndate: ${now.toISOString()}\n${quote ? `quote: ${JSON.stringify(quote)}\n` : ''}---\n\n${text}\n`;
+      btn.disabled = true; status.textContent = t.publishing;
+      const r = await gh(pathOf(file), { method: 'PUT', body: JSON.stringify({ message: `Comment on ${d.post}`, content: b64(md), branch: d.branch }) }).catch(() => null);
+      btn.disabled = false;
+      if (!r?.ok) {
+        status.textContent = r?.status === 401 ? 'Token expired or revoked. Sign out and sign in again.' : `Couldn’t save (${r?.status ?? 'network error'}).`;
+        return;
+      }
+      const html = (quote ? `<blockquote>${esc(quote)}</blockquote>` : '') +
+        `<div class="text">${text.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>`;
+      savePending([...pending(), { file, html, at: Date.now() }]);
+      addDelete(renderItem(file, html, true));
+      count();
+      composer.reset();
+      status.textContent = t.live;
+    });
+
+    // Select text in the post, then click "Comment on this" to quote it.
+    const article = document.querySelector('article');
+    document.addEventListener('selectionchange', () => {
+      if (composer.hidden) return;
+      const sel = getSelection();
+      const text = sel?.toString().trim() ?? '';
+      if (!sel || !text || text.length > 500 || !article?.contains(sel.anchorNode) || root.contains(sel.anchorNode)) { pop.hidden = true; return; }
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      pop.style.top = `${rect.bottom + scrollY + 8}px`;
+      pop.style.left = `${Math.min(innerWidth - 140, Math.max(8, rect.left + rect.width / 2 - 60)) + scrollX}px`;
+      pop.hidden = false;
+      pop.dataset.q = text;
+    });
+    pop.addEventListener('mousedown', (e) => e.preventDefault());
+    pop.addEventListener('click', () => {
+      setQuote(pop.dataset.q!.replace(/\s+/g, ' '));
+      pop.hidden = true;
+      getSelection()?.removeAllRanges();
+      composer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      composer.querySelector('textarea')!.focus({ preventScroll: true });
+    });
+  }
+</script>
 
 <style>
   .comments { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+  .comments[hidden], [hidden] { display: none !important; }
   h2 { font-size: 1.05rem; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 0.5rem; }
   .n { color: var(--faint); font-weight: 400; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
   ol { list-style: none; margin: 1.25rem 0 0; padding: 0; display: grid; gap: 1rem; }
+  ol:empty { display: none; }
   li { display: grid; grid-template-columns: 28px 1fr; gap: 0.8rem; }
+  li.pending .body { border-style: dashed; }
   .avatar { width: 28px; height: 28px; border-radius: 50%; overflow: hidden; margin-top: 0.1rem; box-shadow: 0 0 0 1px var(--border); }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
   .orb { display: block; width: 100%; height: 100%; background: radial-gradient(circle at 30% 30%, #ffc04d, #ff5b2e 55%, #ff9ec7); }
@@ -48,6 +238,7 @@ const fmt = (d: Date) => d.toLocaleDateString(zh ? 'zh-CN' : 'en-US', { year: 'n
   .who { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; font-size: 0.875rem; }
   .who strong { font-weight: 600; }
   .who time { color: var(--faint); font-size: 0.8rem; }
+  .who :global(.del) { margin-left: auto; font-size: 0.8rem; }
   blockquote {
     margin: 0.6rem 0 0; padding: 0.1rem 0 0.1rem 0.8rem; border-left: 2px solid var(--accent);
     color: var(--muted); font-size: 0.9rem; line-height: 1.6;
@@ -57,4 +248,43 @@ const fmt = (d: Date) => d.toLocaleDateString(zh ? 'zh-CN' : 'en-US', { year: 'n
   .text :global(p:last-child) { margin-bottom: 0; }
   .text :global(a) { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
   .text :global(code) { font-family: var(--mono); font-size: 0.85em; background: var(--code-bg); border: 1px solid var(--border); padding: 0.1em 0.35em; border-radius: 5px; }
+
+  .composer, .signin {
+    margin-top: 1.25rem; padding: 0.9rem 1rem; border-radius: 14px;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow);
+  }
+  .composer .q { margin: 0 0 0.6rem; }
+  textarea, input[type=password] {
+    width: 100%; font: inherit; font-size: 0.95rem; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 10px; padding: 0.6rem 0.75rem; resize: vertical;
+    transition: border-color .2s ease;
+  }
+  textarea:focus, input:focus { outline: none; border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
+  .hint { font-size: 0.8rem; color: var(--faint); margin-right: auto; }
+  .status { font-size: 0.8rem; color: var(--muted); }
+  .bar .status:empty { display: none; }
+  button.primary, button.ghost {
+    font: inherit; font-size: 0.85rem; font-weight: 500; border-radius: 999px; padding: 0.4rem 0.95rem; cursor: pointer;
+    border: 1px solid var(--border); white-space: nowrap; transition: opacity .2s ease, background-color .2s ease;
+  }
+  button.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  button.primary:disabled { opacity: 0.5; cursor: default; }
+  button.ghost { background: none; color: var(--muted); }
+  button.ghost:hover { background: var(--hover); }
+  .signin p { margin: 0 0 0.75rem; font-size: 0.875rem; color: var(--muted); }
+  .signin code { font-family: var(--mono); font-size: 0.85em; }
+  .signin .row { display: flex; gap: 0.5rem; }
+  .signin .status { margin: 0.6rem 0 0; }
+  .signout { margin: 0.75rem 0 0; text-align: right; font-size: 0.8rem; }
+  :global(.comments .link) {
+    font: inherit; color: var(--faint); background: none; border: 0; padding: 0; cursor: pointer;
+    text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px;
+  }
+  :global(.comments .link:hover) { color: var(--text); }
+  .quote-pop {
+    position: absolute; z-index: 50; font: inherit; font-size: 0.8rem; font-weight: 500;
+    padding: 0.35rem 0.8rem; border-radius: 999px; cursor: pointer;
+    background: var(--text); color: var(--bg); border: 0; box-shadow: 0 6px 20px -6px rgba(0,0,0,.35);
+  }
 </style>
