@@ -13,8 +13,8 @@ const zh = lang === 'zh';
 const list = await Promise.all((await getComments(postId)).map(async (c) => ({ c, Content: (await render(c)).Content })));
 const fmt = (d: Date) => d.toLocaleDateString(zh ? 'zh-CN' : 'en-US', { year: 'numeric', month: zh ? 'long' : 'short', day: 'numeric', timeZone: 'UTC' });
 const t = zh
-  ? { title: '作者评论', placeholder: '写点什么…（支持 Markdown）', quote: '引用原文（可选）', post: '发布', cancel: '清空', publishing: '发布中…', live: '已提交，大约 1 分钟后对所有人可见', del: '删除', confirmDel: '删除这条评论？', you: '只有你能看到这个输入框' }
-  : { title: 'Author’s comments', placeholder: 'Write a comment… (Markdown works)', quote: 'Quote from the post (optional)', post: 'Post', cancel: 'Clear', publishing: 'Publishing…', live: 'Saved. Visible to everyone in about a minute', del: 'Delete', confirmDel: 'Delete this comment?', you: 'Only you can see this box' };
+  ? { title: '作者评论', placeholder: '写点什么…（支持 Markdown）', quote: '引用原文（可选）', post: '发布', cancel: '清空', publishing: '发布中…', live: '已提交，大约 1 分钟后对所有人可见', pending: '发布中…', del: '删除', confirmDel: '删除这条评论？', you: '只有你能看到 · 先选中正文，评论会显示在那段旁边' }
+  : { title: 'Author’s comments', placeholder: 'Write a comment… (Markdown works)', quote: 'Quote from the post (optional)', post: 'Post', cancel: 'Clear', publishing: 'Publishing…', live: 'Saved. Visible to everyone in about a minute', pending: 'Publishing…', del: 'Delete', confirmDel: 'Delete this comment?', you: 'Only you see this · select text first to pin the note beside it' };
 ---
 <section
   class="comments" aria-labelledby="comments-title" hidden={list.length === 0}
@@ -24,7 +24,7 @@ const t = zh
   <h2 id="comments-title">{t.title} <span class="n">{list.length || ''}</span></h2>
   <ol>
     {list.map(({ c, Content }) => (
-      <li data-file={`${c.id.split('/').pop()}.md`}>
+      <li data-file={`${c.id.split('/').pop()}.md`} id={`c-${c.id.split('/').pop()}`} data-quote={c.data.quote}>
         <span class="avatar" aria-hidden="true">
           {site.avatar ? <img src={url(site.avatar)} alt="" width="28" height="28" /> : <span class="orb"></span>}
         </span>
@@ -63,6 +63,7 @@ const t = zh
 <button type="button" class="quote-pop" hidden>{zh ? '评论这段' : 'Comment on this'}</button>
 
 <script>
+  import { setupMarginNotes } from './margin-notes';
   const root = document.querySelector<HTMLElement>('[data-comments]');
   if (root) {
     const KEY = 'author-token';
@@ -77,6 +78,7 @@ const t = zh
     const pop = document.querySelector<HTMLButtonElement>('.quote-pop')!;
     let token = '';
     try { token = localStorage.getItem(KEY) ?? ''; } catch {}
+    const notes = setupMarginNotes(root, list, () => Boolean(token));
 
     const gh = (path: string, init: RequestInit = {}) => fetch(`${api}/${path}`, {
       ...init,
@@ -84,12 +86,13 @@ const t = zh
     });
     const b64 = (s: string) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-    const count = () => { $<HTMLElement>('.n').textContent = String(list.children.length || ''); };
+    const allItems = () => [...document.querySelectorAll<HTMLElement>('[data-comments] ol > li, .anno-rail > li')];
+    const count = () => { $<HTMLElement>('.n').textContent = String(allItems().length || ''); };
     const pathOf = (file: string) => `${d.dir}/${d.post}/${file}`;
 
     // Pending comments: committed but not in this build yet. Shown only to the author.
     const PKEY = `pending-comments:${d.post}`;
-    const pending = (): { file: string; html: string; at: number }[] => { try { return JSON.parse(localStorage.getItem(PKEY) || '[]'); } catch { return []; } };
+    const pending = (): { file: string; html: string; at: number; quote?: string }[] => { try { return JSON.parse(localStorage.getItem(PKEY) || '[]'); } catch { return []; } };
     const savePending = (p: ReturnType<typeof pending>) => { try { localStorage.setItem(PKEY, JSON.stringify(p)); } catch {} };
 
     const addDelete = (li: HTMLElement) => {
@@ -104,18 +107,22 @@ const t = zh
         if (r.ok) {
           const { sha } = await r.json();
           const del = await gh(pathOf(file), { method: 'DELETE', body: JSON.stringify({ message: `Delete comment on ${d.post}`, sha, branch: d.branch }) });
-          if (del.ok) { li.remove(); savePending(pending().filter((p) => p.file !== file)); count(); return; }
+          if (del.ok) { li.remove(); savePending(pending().filter((p) => p.file !== file)); count(); notes.refresh(); return; }
         }
         b.textContent = t.del + ' ✕';
       });
       li.querySelector('.who')!.append(b);
     };
 
-    const renderItem = (file: string, html: string, isPending: boolean) => {
-      const li = (list.firstElementChild?.cloneNode(true) as HTMLElement | null) ?? document.createElement('li');
+    const renderItem = (file: string, html: string, isPending: boolean, quote = '') => {
+      const li = document.createElement('li');
       li.innerHTML = `<span class="avatar" aria-hidden="true"><span class="orb"></span></span><div class="body"><p class="who"><strong>${esc(d.name!)}</strong> <time></time></p>${html}</div>`;
       li.dataset.file = file;
-      li.querySelector('time')!.textContent = isPending ? t.live : '';
+      li.id = `c-${file.replace(/\.md$/, '')}`;
+      if (quote) li.dataset.quote = quote; else delete li.dataset.quote;
+      li.classList.remove('anchored', 'active');
+      delete li.dataset.i;
+      li.querySelector('time')!.textContent = isPending ? t.pending : '';
       if (isPending) li.classList.add('pending');
       // Copy the scoped-style attribute so the new item is styled like the built ones.
       const scope = [...root.attributes].find((a) => a.name.startsWith('data-astro-cid'));
@@ -130,12 +137,13 @@ const t = zh
       signin.hidden = true;
       composer.hidden = false;
       signout.hidden = false;
-      const built = new Set([...list.querySelectorAll<HTMLElement>('li')].map((l) => l.dataset.file));
+      const built = new Set(allItems().map((l) => l.dataset.file));
       const keep = pending().filter((p) => !built.has(p.file) && Date.now() - p.at < 30 * 60e3);
       savePending(keep);
-      keep.forEach((p) => renderItem(p.file, p.html, true));
-      list.querySelectorAll<HTMLElement>('li').forEach(addDelete);
+      keep.forEach((p) => renderItem(p.file, p.html, true, p.quote));
+      document.querySelectorAll<HTMLElement>('[data-comments] li, .anno-rail li').forEach(addDelete);
       count();
+      notes.refresh();
     };
 
     const wantSignin = new URLSearchParams(location.search).has('author');
@@ -188,9 +196,10 @@ const t = zh
       }
       const html = (quote ? `<blockquote>${esc(quote)}</blockquote>` : '') +
         `<div class="text">${text.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('')}</div>`;
-      savePending([...pending(), { file, html, at: Date.now() }]);
-      addDelete(renderItem(file, html, true));
+      savePending([...pending(), { file, html, at: Date.now(), quote }]);
+      addDelete(renderItem(file, html, true, quote));
       count();
+      notes.refresh();
       composer.reset();
       status.textContent = t.live;
     });
@@ -277,11 +286,38 @@ const t = zh
   .signin .row { display: flex; gap: 0.5rem; }
   .signin .status { margin: 0.6rem 0 0; }
   .signout { margin: 0.75rem 0 0; text-align: right; font-size: 0.8rem; }
-  :global(.comments .link) {
+  :global(.comments .link), :global(.anno-rail .link) {
     font: inherit; color: var(--faint); background: none; border: 0; padding: 0; cursor: pointer;
     text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px;
   }
-  :global(.comments .link:hover) { color: var(--text); }
+  :global(.comments .link:hover), :global(.anno-rail .link:hover) { color: var(--text); }
+  /* Margin notes */
+  :global(mark.anno) {
+    background: color-mix(in srgb, var(--accent) 14%, transparent); color: inherit;
+    border-bottom: 1.5px solid color-mix(in srgb, var(--accent) 55%, transparent);
+    border-radius: 2px; padding: 0 1px; cursor: pointer; transition: background-color .2s ease;
+  }
+  :global(mark.anno.active), :global(mark.anno.flash) { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+  :global(li.anchored blockquote) { cursor: pointer; }
+  :global(li.anchored blockquote:hover) { color: var(--text); }
+  .anno-rail { position: absolute; top: 0; z-index: 5; }
+  .anno-rail > li { position: absolute; left: 0; right: 0; display: block; transition: top .25s ease; }
+  .anno-rail .avatar { display: none; }
+  .anno-rail .body {
+    padding: 0.6rem 0.8rem 0.7rem; border-radius: 12px; box-shadow: var(--shadow);
+    border-left: 2px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+    transition: border-color .2s ease, transform .2s ease;
+  }
+  .anno-rail blockquote { display: none; }
+  .anno-rail .who { font-size: 0.8rem; }
+  .anno-rail .text { font-size: 0.875rem; line-height: 1.6; margin-top: 0.3rem; }
+  .anno-rail li.active .body { border-color: var(--accent); border-left-color: var(--accent); }
+  li.flash .body { animation: flash 1.2s ease; }
+  @keyframes flash { 0%, 40% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); } 100% { box-shadow: var(--shadow); } }
+  :global(mark.anno.flash) { animation: markflash 1.2s ease; }
+  @keyframes markflash { 0%, 40% { background: color-mix(in srgb, var(--accent) 40%, transparent); } }
+  @media (prefers-reduced-motion: reduce) { .anno-rail > li { transition: none; } }
+
   .quote-pop {
     position: absolute; z-index: 50; font: inherit; font-size: 0.8rem; font-weight: 500;
     padding: 0.35rem 0.8rem; border-radius: 999px; cursor: pointer;
