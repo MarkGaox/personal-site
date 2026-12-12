@@ -31,7 +31,7 @@ export function url(path = '/') {
   return base + (path.startsWith('/') ? path : '/' + path);
 }
 
-export const LANGS = { zh: '中文', en: 'English' } as const;
+export const LANGS = { en: 'English', zh: '中文' } as const;
 export type Lang = keyof typeof LANGS;
 
 // URL for a tag's page. Tags may contain non-ASCII characters.

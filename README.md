@@ -40,7 +40,7 @@ Only you can comment; readers never see a comment box. A comment that quotes a p
 **Comment from the page.** One-time setup per browser:
 
 1. Create a fine-grained token at https://github.com/settings/personal-access-tokens/new: Repository access → Only select repositories → `personal-site`; Permissions → Repository → **Contents: Read and write**. Pick an expiry you're comfortable with.
-2. Open any post with `?author` on the end, e.g. `…/blog/hello-world/?author`, paste the token, and sign in. The token is kept only in that browser's local storage.
+2. Open any post with `?author` on the end, e.g. `…/blog/goodput-ml-system-efficiency/?author`, paste the token, and sign in. The token is kept only in that browser's local storage.
 
 After that, every post shows a comment box at the bottom. Select text in the post and click "Comment on this" to quote it. Posting commits a Markdown file to `main`, which redeploys the site; the comment is visible to everyone in about a minute (until then you see it with a dashed border). Each of your comments has a Delete link while you're signed in. "Sign out of author mode" removes the token from the browser.
 
