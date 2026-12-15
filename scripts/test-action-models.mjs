@@ -99,6 +99,32 @@ eq('I07 identical rewards → flat, A all 0', [flat.flat, flat.A], [true, [0, 0,
 const g2 = C.groupAdvantages([0, 0.5, 1.5, 2]);
 eq('I07 advantages sum to 0', g2.A.reduce((a, b) => a + b, 0), 0, 1e-12);
 
+// I08: full-table posterior and physical execution are separate clocks.
+const trace = C.chunkTrace(4);
+eq('four updates give five drafts', trace.length, 5);
+eq('row one is still negative after two calls', trace[2].turns[0], -0.0786544099);
+eq('row one reverses on call three', trace[3].turns[0], 0.4604344444);
+for (const n of [1, 2, 4, 8]) {
+  for (const sign of [-1, 0, 1]) {
+    const chunk = C.chunkTrace(n, sign).at(-1);
+    const path = C.chunkPath(chunk, 1);
+    eq('six seconds of controls', path.length, 7);
+    eq('restore units', chunk.speed[2] * Math.PI / 2, 1);
+    if (n === 1 || !sign) {
+      eq('no turn from noise alone or balanced evidence', Math.max(...chunk.turns.map(Math.abs)), 0);
+      eq('mean controls pass through box', path[2].x, Math.PI);
+      eq('mean control endpoint', path[6].x, 2 * Math.PI + 2);
+    } else if (n >= 4) {
+      eq('second three x', path[3].x, 3);
+      eq('mirror turns across centre line', path[3].y, 2 * sign);
+      eq('both demonstrations reach the goal', path[6].x, 6);
+      eq('return to centre line', path[6].y, 0);
+    } else {
+      eq('two steps partially resolve the choice', chunk.turns[0], sign * Math.tanh(2.4));
+    }
+  }
+}
+
 // I08
 eq('I08 N=4', [C.cacheCounts(4).none, C.cacheCounts(4).cached], [32, 14]);
 eq('I08 N=1', [C.cacheCounts(1).none, C.cacheCounts(1).cached], [8, 8]);

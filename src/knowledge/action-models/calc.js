@@ -181,3 +181,43 @@ export function predict(scene, rep, action, steps) {
   };
 }
 export const RGB_ELEMS = 64 * 64 * 3;
+
+// C05 / I08. The two equally likely demonstrations share a speed column and
+// have opposite turn columns. This is a discrete target, unlike I05's mixture.
+const upper = [1, -1, 0, 0, -1, 1];
+const speeds = [1, 1, 2 / Math.PI, 2 / Math.PI, 1, 1];
+export function chunkTrace(steps, sign = 1) {
+  let turns = [-0.6, -1, 0.5, -0.2, -1.2, 0.8].map(x => sign * x);
+  let speed = [0.2, -0.3, 0.1, 0.8, -0.2, 0.4];
+  const frames = [{ turns, speed }];
+  for (let k = 0; k < steps; k++) {
+    const tau = k / steps;
+    // 2 P(upper | draft) − 1, computed from the WHOLE previous draft.
+    const dot = turns.reduce((sum, x, i) => sum + x * upper[i], 0);
+    const m = Math.tanh(tau * dot / (1 - tau) ** 2);
+    const update = (x, target) => x + (target - x) / ((1 - tau) * steps);
+    turns = turns.map((x, i) => update(x, m * upper[i]));
+    speed = speed.map((x, i) => update(x, speeds[i]));
+    frames.push({ turns, speed });
+  }
+  return frames;
+}
+
+// Each row lasts one second. Rotate the local constant-twist arc into world
+// coordinates. Sample within each arc for plotting, without Euler drift.
+export function chunkPath({ turns, speed }, subdivisions = 20) {
+  const path = [{ x: 0, y: 0, th: 0 }];
+  for (let i = 0; i < turns.length; i++) {
+    const pose = path.at(-1);
+    const c = Math.cos(pose.th), s = Math.sin(pose.th);
+    for (let j = 1; j <= subdivisions; j++) {
+      const arc = exactState(speed[i] * Math.PI / 2, turns[i] * Math.PI / 2, j / subdivisions);
+      path.push({
+        x: pose.x + arc.x * c - arc.y * s,
+        y: pose.y + arc.x * s + arc.y * c,
+        th: pose.th + arc.th,
+      });
+    }
+  }
+  return path;
+}

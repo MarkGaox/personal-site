@@ -32,13 +32,19 @@ const tx = (zh, en) => (isEn ? en : zh);
     ok(`section #${id} exists`, await page.locator('#' + id).count() === 1);
   const rungs = await page.locator('.rung').allInnerTexts();
   ok('five Rungs labelled', [1, 2, 3, 4, 5].every((n) => rungs.some((r) => r.includes(`Rung ${n}`))));
-  for (let i = 1; i <= 16; i++) ok(`source S${String(i).padStart(2, '0')} listed with a link`, await page.locator(`#S${String(i).padStart(2, '0')} a`).count() >= 1);
+  for (let i = 1; i <= 18; i++) ok(`source S${String(i).padStart(2, '0')} listed with a link`, await page.locator(`#S${String(i).padStart(2, '0')} a`).count() >= 1);
   ok('10 animations', await page.locator('figure.anim[data-anim]').count() === 10);
   ok('10 quizzes', await page.locator('.quiz').count() === 10);
   for (let i = 0; i <= 9; i++) {
     const n = await page.locator(`#A0${i} svg.stage *`).count();
     ok(`A0${i} draws real SVG content`, n > 30, `${n} nodes`);
   }
+
+  await click('#s1 a.term');
+  ok('glossary opens from a term link', await page.locator('#g-vlm').isVisible());
+  await click('#g-vlm .term-back');
+  ok('glossary returns focus to the link', await page.locator('#s1 a.term').evaluate(el => el === document.activeElement));
+  await click('#s2 summary');
 
   // ---------- concept map ----------
   const edges = await page.$$eval('#cmap .cm-edge', (es) => es.map((e) => `${e.dataset.from}>${e.dataset.to}:${e.dataset.kind}`));
@@ -151,21 +157,35 @@ const tx = (zh, en) => (isEn ? en : zh);
   await click('#I07 .i07-reset');
 
   // ---------- I08 ----------
-  t = await out('I08');
+  const order = await page.locator('#s4 .kb-sub').evaluateAll(nodes => nodes.map(n => n.id).join(','));
+  ok('follow the action model before the optional topics', order === 'c01,c03,c04,c02,c05,c08,c06,c07,c09');
+  const result = () => page.locator('#I08 .chunk-result').innerText();
+  ok('I08 upper route', has(await result(), '1.571 rad/s'));
+  await slide('#I08 .chunk-step', '2');
+  ok('I08 partial draft, no commands yet', has(await result(), '(0,0)') && has(await page.locator('#I08 tbody').innerText(), '−0.079'));
+  await page.selectOption('#I08 .chunk-count', '1');
+  ok('one update cancels all turn noise', has(await result(), tx('经过箱子', 'hits the box')));
+  await page.selectOption('#I08 .chunk-count', '4');
+  await page.selectOption('#I08 .chunk-noise', '-1');
+  ok('reversing noise changes the route', has(await result(), '−1.571 rad/s'));
+  await page.selectOption('#I08 .chunk-noise', '0');
+  ok('balanced draft stays on the centre line', has(await result(), '0 rad/s'));
+  await click('#c08 details:has(#cache-lab) summary');
+  t = await out('cache-lab');
   ok('I08 default 32 vs 14', has(t, '= 32') && has(t, '= 14'));
-  await click('#I08 .i08-n button[data-v="1"]');
-  t = await out('I08');
+  await click('#cache-lab .i08-n button[data-v="1"]');
+  t = await out('cache-lab');
   ok('I08 N=1 → 8 vs 8', has(t, '= 8') && /6 \+ 1×2 = 8/.test(t));
-  await click('#I08 .i08-n button[data-v="4"]');
-  await page.locator('#I08 .i08-leak').check();
-  t = await out('I08');
+  await click('#cache-lab .i08-n button[data-v="4"]');
+  await page.locator('#cache-lab .i08-leak').check();
+  t = await out('cache-lab');
   ok('I08 prefix reads action → cache not applicable, 32/32', has(t, tx('不适用', 'Does not apply')) && has(t, tx('计数回到 32', 'goes back to 32')));
-  await page.locator('#I08 .i08-leak').uncheck();
-  await click('#I08 .i08-obs');
-  ok('I08 new observation invalidates cache', has(await out('I08'), tx('失效', 'Invalid')));
-  await click('#I08 .i08-rebuild');
-  ok('I08 rebuild restores valid cache', has(await out('I08'), tx('重建完成', 'Rebuilt')));
-  await click('#I08 .i08-reset');
+  await page.locator('#cache-lab .i08-leak').uncheck();
+  await click('#cache-lab .i08-obs');
+  ok('I08 new observation invalidates cache', has(await out('cache-lab'), tx('失效', 'Invalid')));
+  await click('#cache-lab .i08-rebuild');
+  ok('I08 rebuild restores valid cache', has(await out('cache-lab'), tx('重建完成', 'Rebuilt')));
+  await click('#cache-lab .i08-reset');
 
   // ---------- I09 ----------
   t = await out('I09');

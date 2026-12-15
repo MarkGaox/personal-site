@@ -1,7 +1,8 @@
 <div class="kb am" lang="en">
 <div class="progress" aria-hidden="true"></div>
-<p class="kb-dek">A robot is told: “go around the box and get to the other side.” It has to pull information out of images and language, work out which actions are reasonable, produce an action within a time budget, improve its behaviour from feedback, and sometimes predict what its actions will lead to. This lesson uses that one example to connect deep learning, generative action models, VLAs and world models into a single path you can actually walk.</p>
-<p class="kb-src">General course notes, sources checked on 2026-12-14. <strong>Every number not attributed to a paper is a self-built teaching example</strong>; the values in the animations and labs are computed locally in your browser. No model was trained and no model service is called. Public papers are cited only as examples of a mechanism; see <a href="#s6">S01–S16</a> at the end.</p>
+<p class="kb-dek">Two drivers steer a robot around a box, one above it on the map and one below. Both reach the goal. Where will the robot go if we average their controls at every second?</p>
+<p>Straight into the box. Those controls even minimise the mean squared error. We’ll work out why, then take the same table inside π₀ to see how an image and a sentence can change the first turn.</p>
+<p class="kb-src">The driving example uses constructed data and runs locally. Paper configurations and measurements are identified separately. <a href="#s6">S01–S18</a></p>
 
 <nav class="kb-toc" aria-label="Contents">
   <details class="kb-toc-d">
@@ -13,13 +14,13 @@
       <li><a href="#s4">4 Deep dive</a>
         <ol>
           <li><a href="#c01">C01 Prediction targets, loss and supervision</a></li>
-          <li><a href="#c02">C02 Attention, VLMs, KV cache</a></li>
           <li><a href="#c03">C03 Behaviour cloning and multimodal outputs</a></li>
           <li><a href="#c04">C04 Integrating actions into motion</a></li>
+          <li><a href="#c02">C02 Attention, VLMs</a></li>
           <li><a href="#c05">C05 Flow Matching</a></li>
+          <li><a href="#c08">C08 VLAs and action experts</a></li>
           <li><a href="#c06">C06 Distillation and KL</a></li>
           <li><a href="#c07">C07 Policy gradients and GRPO</a></li>
-          <li><a href="#c08">C08 VLAs and action experts</a></li>
           <li><a href="#c09">C09 Representations and latent world models</a></li>
         </ol>
       </li>
@@ -33,17 +34,18 @@
 <!-- ============ 1 SUMMARY ============ -->
 <section id="s1" class="kb-sec">
 <h2><span class="sec-no">1</span>Summary</h2>
-<p>To “go around the box and get to the other side”, a robot has to solve at least five different kinds of problem. This lesson arranges them as five rungs of a ladder, and each rung answers one question:</p>
+<p>Follow five questions through C08. Start with two demonstrations and end with the first command sent to a controller.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>Stage</th><th>Core question</th><th>Chapters</th></tr></thead>
   <tbody>
-    <tr><th>Rung 1: training basics</th><td>What exactly is the network predicting, and how do we measure a wrong prediction?</td><td><a href="#c01">C01</a>; a quick review if you have trained networks before</td></tr>
-    <tr><th>Rung 2: Transformers and VLMs</th><td>How does information at different positions and from different modalities reach each other?</td><td><a href="#c02">C02</a></td></tr>
-    <tr><th>Rung 3: imitation and many-answer actions</th><td>Why can one scene have several good answers, and how does an action become motion?</td><td><a href="#c03">C03</a>, <a href="#c04">C04</a></td></tr>
-    <tr><th>Rung 4: Flow Matching and distillation</th><td>How do we generate different answers, and how do we cut the number of generation steps?</td><td><a href="#c05">C05</a>, <a href="#c06">C06</a></td></tr>
-    <tr><th>Rung 5: system assembly and learning branches</th><td>What do rewards, action experts and world models each add?</td><td><a href="#c07">C07</a>, <a href="#c08">C08</a>, <a href="#c09">C09</a></td></tr>
+    <tr><th>1 · Demonstrations and loss</th><td>Why does a lower loss steer us into the box?</td><td><a href="#c01">C01</a> · <a href="#c03">C03</a></td></tr>
+    <tr><th>2 · Controls and motion</th><td>Where do six rows of controls take us?</td><td><a href="#c04">C04</a></td></tr>
+    <tr><th>3 · Vision, language and attention</th><td>How do words affect the first turn?</td><td><a href="#c02">C02</a></td></tr>
+    <tr><th>4 · Generating a chunk</th><td>How can turns one and five agree?</td><td><a href="#c05">C05</a></td></tr>
+    <tr><th>5 · Inside a π₀ inference cycle</th><td>Which numbers can the controller use?</td><td><a href="#c08">C08</a></td></tr>
   </tbody>
 </table></div>
+<p>After the first inference cycle, choose a question. For speed see <a href="#c06">C06 distillation</a>, for feedback see <a href="#c07">C07 policy optimisation</a>, and for comparing consequences see <a href="#c09">C09 world models</a>.</p>
 <p class="callout">Two kinds of “multi” are easy to confuse. <strong>Multimodal input</strong> means different types of information, such as images and text. A <strong>multimodal (multi-peaked) output distribution</strong> means that for the same input there are several separate reasonable answers, such as going around on the left or on the right. A <a class="term" href="#g-vlm">VLM</a> mainly helps organise the former; a generative model can express the latter.</p>
 
 <div class="legend" aria-label="Legend">
@@ -61,16 +63,16 @@
 <h3 class="h-plain">Scope and learning goals</h3>
 <ul>
   <li><strong>Who it is for:</strong> readers who know that “neural networks are trained on data” but have not studied generative action models systematically. It assumes only coordinates, weighted averages and probability; derivatives are explained as rates of change.</li>
-  <li><strong>Time:</strong> about 75–90 minutes when taught with the demos, or read in five sittings. This is a teaching plan, not a precise reading time. If you have trained neural networks before, you can <a href="#c02">skip Rung 1 and go straight to C02</a>.</li>
+  <li>Allow 75–90 minutes for the main lesson with demos. The three extensions can be read independently.</li>
   <li><strong>Learning goal:</strong> be able to draw a general data-flow diagram showing where the input, prediction target, loss, sampling, action execution and feedback sit; explain the difference between generating several possible actions and predicting the environment’s future; and read the architecture diagrams and core objectives of related papers.</li>
-  <li><strong>Covered:</strong> the essential formulas, short pseudo-code and nine hands-on labs.</li>
+  <li><strong>Covered:</strong> worked calculations, pseudocode, nine core labs and an optional cache experiment.</li>
   <li><strong>Not covered in depth:</strong> classic DDPM/SDE derivations, a full PPO implementation, robot dynamics and controller design, and training infrastructure. The course does not depend on any product or private repository, and it does not claim every module is required in every system.</li>
 </ul>
 
 <figure class="anim" id="A00" data-anim="A00">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A00-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A00-cap"><span class="fig-no">Opening animation A00 · 18 s</span>How many different “predictions” happen in one action? The camera frame is cut into blue image patches and the instruction into teal word tokens; both become vectors tagged with their source and merge into a condition representation c. A random noise line gradually turns into two candidate actions, around the left and around the right, and the chosen action chunk is integrated into robot motion. Two optional branches are drawn dashed beside it: the reward after execution feeding back into training (C07), and a prediction of future states (C09). The final frame keeps the main chain “understand input → generate action → execute” and three prediction targets: <strong>action</strong> (what to do), <strong>future state</strong> (what will happen) and <strong>reward</strong> (was the outcome good). <span class="flag">Conceptual system sketch · no robot model was run</span></figcaption>
+  <figcaption id="A00-cap"><span class="fig-no">Opening animation A00 · 18 s</span>Watch the observation become a control sequence. The alternatives illustrate separate draws. A single sample can produce just one chunk. Ranking candidates requires an additional mechanism.<span class="flag">Conceptual system sketch · no robot model was run</span></figcaption>
 </figure>
 
 <h3 class="h-plain" id="map">Dependency graph and reading guide</h3>
@@ -97,7 +99,7 @@
 <!-- ============ 2 GLOSSARY ============ -->
 <section id="s2" class="kb-sec">
 <h2><span class="sec-no">2</span>Glossary</h2>
-<p>Meet each term in one sentence first; you do not need to memorise them all at once. Terms with a dotted underline in the text link here, and “Back to text” takes you back.</p>
+<details class="aside"><summary>Look up the 28 terms as needed</summary>
 <div class="gl-tools">
   <label for="glossary-search">Search terms</label>
   <input id="glossary-search" type="search" placeholder="e.g. KL, Token, Euler" autocomplete="off">
@@ -116,7 +118,7 @@
     <tr id="g-token"><th>Token</th><td>One position in the model’s sequence; it can hold the vector for a word id or a continuous feature</td><td><a href="#c02">C02</a></td></tr>
     <tr id="g-qkv"><th>Q / K / V</th><td>Query, key used for matching, value that gets weighted and read out</td><td><a href="#c02">C02</a></td></tr>
     <tr id="g-mask"><th>Attention mask</th><td>Specifies which positions are allowed to read each other</td><td><a href="#c02">C02</a>, <a href="#c08">C08</a></td></tr>
-    <tr id="g-kv"><th>KV cache</th><td>Stores reusable keys and values to avoid recomputation</td><td><a href="#c02">C02</a>, <a href="#c08">C08</a></td></tr>
+    <tr id="g-kv"><th>KV cache</th><td>Stores reusable keys and values to avoid recomputation</td><td><a href="#c08">C08</a></td></tr>
     <tr id="g-vlm"><th>VLM / VLA</th><td>Vision-language model / vision-language-action model</td><td><a href="#c02">C02</a>, <a href="#c08">C08</a></td></tr>
     <tr id="g-bc"><th>Behaviour cloning</th><td>Learning a policy from the observations and actions in demonstrations</td><td><a href="#c03">C03</a></td></tr>
     <tr id="g-multi"><th>Multimodality (of outputs)</th><td>Several separate regions of reasonable outputs under the same condition</td><td><a href="#c03">C03</a></td></tr>
@@ -138,6 +140,7 @@
   </tbody>
 </table>
 </div>
+</details>
 </section>
 
 <!-- ============ 3 TLDR ============ -->
@@ -146,7 +149,7 @@
 <p class="small">These are things you should be able to do after the lesson; unfamiliar words are explained in their chapters.</p>
 <ul class="tldr">
   <li>I can answer “what is predicted”, “where the target comes from” and “which loss” separately, and I don’t treat self-supervision as an alternative to MSE. <a href="#c01">C01</a></li>
-  <li>I can compute one attention step by hand and explain why caching only works under conditions. <a href="#c02">C02</a>, <a href="#c08">C08</a></li>
+  <li>I can trace an instruction into an action position and draw the inputs, output and next draft of one call. <a href="#c02">C02</a> · <a href="#c08">C08</a></li>
   <li>I can derive the averaged prediction from squared error, and explain why a generative model trained with MSE can still produce several answers. <a href="#c03">C03</a>, <a href="#c05">C05</a></li>
   <li>I can tell real motion time from the generation algorithm’s time and write both integration processes correctly. <a href="#c04">C04</a>, <a href="#c05">C05</a></li>
   <li>I can explain the difference between multi-step generation, one-step distillation, per-sample fitting and distribution matching. <a href="#c06">C06</a></li>
@@ -159,14 +162,36 @@
 <!-- ============ 4 DEEP DIVE ============ -->
 <section id="s4" class="kb-sec">
 <h2><span class="sec-no">4</span>Deep dive</h2>
-<p>The nine chapters follow the dependency graph. Each one starts with the text, then shows the mechanism in an animation, and ends with a lab where you change parameters and a check question. Each animation plays once, silently, when it scrolls into view; you can pause it, scrub, step through it or change the speed. When you change a lab’s parameters, the matching animation pauses and your choices are kept.</p>
+<p>Start at (0,0) facing right. The goal is (6,0) and a disc of radius 0.5 m at (3,0) represents the box. Both drivers hear “Go around the box and get to the other side.”</p>
+<p>Freeze the first frame of a driving demonstration. A camera frame I₀ shows the box straight ahead, the instruction ℓ leaves the side open and the state reading q₀ gives position and heading. Call that snapshot c. Look forward six seconds in the demonstration log and take one pair of controls per second. Call that table A. A training record is the pair (c, A).</p>
+<p>We scale each column separately. A speed of 1 means π/2 metres per second. A turn rate of +1 means π/2 radians per second anticlockwise. Negative values turn clockwise. Write s = 2/π ≈ 0.637 for a physical speed of 1 m/s.</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr><th>Second</th><th>Speed, both</th><th>Upper turn</th><th>Lower turn</th><th>Mean turn</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>1</td><td>+1</td><td>−1</td><td>0</td></tr>
+<tr><td>2</td><td>1</td><td>−1</td><td>+1</td><td>0</td></tr>
+<tr><td>3</td><td>s</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>4</td><td>s</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>5</td><td>1</td><td>−1</td><td>+1</td><td>0</td></tr>
+<tr><td>6</td><td>1</td><td>+1</td><td>−1</td><td>0</td></tr>
+</tbody>
+</table></div>
+<p>The upper driver turns left, then right to face forwards again. Rows five and six undo the sideways displacement. The first turn constrains the fifth. Sampling a perfectly familiar turn independently at every second can splice together a route neither driver took. <strong>The six rows have to agree with one another.</strong></p>
 
-<!-- C01 -->
-<p class="rung">Rung 1 · Training basics</p>
+<p class="rung">Rung 1 · Demonstrations and loss</p>
 <section id="c01" class="kb-sub">
 <h3><span class="sec-no">C01</span>What does the network actually learn?</h3>
-<p class="oneline">In one sentence: first fix what is predicted, then where the training target comes from, and finally how errors are measured.</p>
-<p class="skip">Trained neural networks before? You can <a href="#c02">jump straight to C02</a> and come back when needed.</p>
+<p class="oneline">First fix what is predicted, then where the training target comes from, and finally how errors are measured.</p>
+<p>Start with the first turn. Suppose the network’s last operation multiplies a fixed feature h = 2 by a trainable weight w. Both drivers saw the same scene, so the network returns the same a = 2w for both. The two targets are +1 and −1, equally often.</p>
+<pre class="trace-code"><code class="language-text">L(a) = ½(a−1)² + ½(a+1)² = a² + 1
+L(w) = 4w² + 1
+</code></pre>
+<p>At w = 0.25 it predicts 0.5. The two errors have magnitudes 0.5 and 1.5. Their mean square is (0.25 + 2.25)/2 = 1.25. Copying the upper driver perfectly gives a worse score of (0 + 4)/2 = 2.</p>
+<p>The gradient measures how fast the loss increases as we nudge the weight up. Here dL/dw = 8w = 2. With a learning rate of 0.125 we get w′ = 0.25 − 0.125 × 2 = 0. Run the network again. It predicts zero turn and the loss has fallen to 1. Every disputed turn in the table feels the same pressure. The optimiser has just taught the robot to drive straight at the box.</p>
+<p>We could ask for the probability of each route. Equal scores give (0.5, 0.5) after softmax and a cross-entropy of −ln 0.5 ≈ 0.693 for either label. Draw a route <strong>once</strong>, then take its entire table. That works when we can enumerate the routes. What if the obstacle, starting pose and feasible curves all vary? C05 will generate the continuous table directly.</p>
+<h4>What changes when we change targets?</h4>
 <p>Say we want to predict the robot’s velocity at the next moment. This is a <a class="term" href="#g-reg">regression</a> problem: the output is one continuous number. The true velocity is 3 and the model predicts 1. The squared error of a single scalar is <code>(1−3)²=4</code>; the closer the prediction gets to 3, the smaller the error. With several outputs or samples we usually also average, which gives the <a class="term" href="#g-mse">mean squared error (MSE)</a>; check whether an implementation sums or averages (its “reduction”). <a href="https://docs.pytorch.org/docs/2.15/generated/torch.nn.MSELoss.html">S01: MSELoss</a></p>
 <p>If the target becomes “left or right around the box”, it is a <a class="term" href="#g-cls">classification</a> problem. The network first outputs two unnormalised scores, called <a class="term" href="#g-logits">logits</a>; softmax turns them into probabilities that sum to 1. When the correct class gets probability 0.8, the negative log loss is <code>−ln(0.8)≈0.2231</code>; at only 0.2 it is <code>1.6094</code>. This loss is called <a class="term" href="#g-ce">cross-entropy</a>, and it penalises giving the correct class too little probability. (Implementation detail: PyTorch’s <code>CrossEntropyLoss</code> takes logits directly.) <a href="https://docs.pytorch.org/docs/2.15/generated/torch.nn.modules.loss.CrossEntropyLoss.html">S02: CrossEntropyLoss</a></p>
 <p>Network parameters are updated with gradients. Intuitively, the gradient tells us “if I nudge this parameter a little in some direction, how much does the loss change”: the rate of change of the loss with respect to the parameter. It is passed backwards through the computation graph, which is backpropagation. For teaching we can first treat “the prediction itself” as the adjustable parameter; in a real model the optimiser updates the weights that produce the prediction.</p>
@@ -177,7 +202,7 @@
 <figure class="anim" id="A01" data-anim="A01">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A01-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A01-cap"><span class="fig-no">Animation A01 · 16 s</span>How one prediction becomes one update. Left: prediction ŷ=1 and target y=3 differ by −2, and that gap becomes a square of area 4; the gradient 2(ŷ−3)=−4 times learning rate 0.25 pushes ŷ from 1 to 2, the square shrinks to area 1, and the point on the loss curve slides down with it. Right: logits [ln4, 0] go through softmax to probabilities [0.8, 0.2], the correct class’s probability goes into the −ln curve, and the loss is 0.2231. The final frame lists the three axes side by side: prediction target, target source, loss. <span class="flag">Self-built toy optimisation · not full neural-network training</span></figcaption>
+  <figcaption id="A01-cap"><span class="fig-no">Animation A01 · 16 s</span>Moving a prediction from 1 to 2 with target 3 cuts the squared error from 4 to 1. In classification a correct-class probability of 0.8 gives loss 0.2231.<span class="flag">Self-built toy optimisation · not full neural-network training</span></figcaption>
 </figure>
 
 <div class="lab" id="I01">
@@ -214,80 +239,24 @@
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
-<p class="bridge">This chapter only fixed how to learn. The next problem: when the input is many image patches, words and state readings, how does the model pull the relevant information together?</p>
+<p class="bridge">We have explained the average turn. Where does the lowest-error prediction land on the map?</p>
 </section>
 
-<!-- C02 -->
-<p class="rung">Rung 2 · Transformers and VLMs</p>
-<section id="c02" class="kb-sub">
-<h3><span class="sec-no">C02</span>How attention lets information find each other</h3>
-<p class="oneline">In one sentence: use Q and K to score relevance, then sum V weighted by those scores.</p>
-<p class="bridge">C01 explained how to learn; here we ask how, while learning, the model gathers the relevant information from image patches, text and state.</p>
-<p>Each position in the sequence is a <a class="term" href="#g-token">token</a>. It can hold the vector for a word id, or the continuous features of an image patch. A vector can issue a query Q while other positions supply K and V (<a class="term" href="#g-qkv">Q / K / V</a>). The dot product measures how well they match; after scaling it goes through softmax to give weights, and the result is a weighted sum of V:</p>
-<p class="formula">Attention(<var>Q</var>, <var>K</var>, <var>V</var>) = softmax(<var>QK</var><sup>T</sup> / √<var>d</var><sub>k</sub> + <var>M</var>) <var>V</var></p>
-<p>d<sub>k</sub> is the length (dimension) of the Q and K vectors. Dividing by √d<sub>k</sub> keeps dot products from getting too large when the dimension is big, which would make softmax too sharp; K<sup>T</sup> is K transposed, so that every Q is dotted with every K.</p>
-<p>M is the <a class="term" href="#g-mask">attention mask</a>: 0 where access is allowed, minus infinity where it is forbidden, so the weight there is 0 after softmax. Q, K and V are usually produced from features by learnable linear projections; they are not hand-written keyword tables. In self-attention all three come from the same sequence; in cross-attention Q comes from one sequence and K/V from another. Multi-head attention runs similar computations in parallel in different projection spaces. <a href="https://arxiv.org/html/1706.03762v7">S03: Transformer §3.2</a></p>
-<p>A <a class="term" href="#g-vlm">VLM</a> (vision-language model) usually encodes the image into features first and then combines them with the text. The combination can be concatenation followed by self-attention, or a structure such as cross-attention; having both vision and text does not automatically mean there is a separate cross-attention layer. <a href="https://arxiv.org/html/2410.24164v1">S10: VLM input example in Pi-0 §IV</a></p>
-<p><strong>A <a class="term" href="#g-kv">KV cache</a> is a cache of intermediate results.</strong> The positions at the front of the sequence that have already been processed (such as image patches and instruction words) are called the <strong>prefix</strong>. As long as the prefix does not change, and what comes after it cannot change it in turn, the prefix’s K/V at every layer can be stored and reused. A concrete example and the exact conditions are in <a href="#c08">C08</a>.</p>
-
-<figure class="anim" id="A02" data-anim="A02">
-  <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A02-cap"></svg></div>
-  <div class="anim-controls"></div>
-  <figcaption id="A02-cap"><span class="fig-no">Animation A02 · 16 s</span>From matching scores to weighted information. Left: the query Q=√2(1,0) is dotted with K1=(1,0) and K2=(0,1); dividing by √2 gives scaled scores 1 and 0. Right: softmax turns the scores into weights 0.7311 and 0.2689; V1=0 and V2=10 become contributions 0 and 2.6894 and add up to the output 2.6894 (line thickness shows the weight). Finally a mask blocks position 2: its score becomes −∞, the weights become 1 and 0, and the output really becomes 0. <span class="flag">2-D single-head example</span></figcaption>
-</figure>
-
-<div class="lab" id="I02">
-  <h4 class="lab-h"><span class="lab-no">Lab I02</span>When the query changes, how does the information change?<span class="flag">Formula computation · does not interpret real attention heads</span></h4>
-  <p class="small">Fixed K1=(1,0), K2=(0,1), V1=0, V2=10, d<sub>k</sub>=2; Q=√2(cos φ, sin φ).</p>
-  <label class="slider">Query direction φ <input type="range" min="0" max="90" step="1" value="0" aria-label="Query direction φ in degrees, 0 to 90"><output>0°</output></label>
-  <div class="lab-bar">
-    <div class="seg-ctl i02-preset" role="group" aria-label="Preset angles">
-      <button type="button" data-v="0" aria-pressed="true">φ = 0</button>
-      <button type="button" data-v="q" aria-pressed="false">φ = π/4</button>
-      <button type="button" data-v="h" aria-pressed="false">φ = π/2</button>
-    </div>
-    <label><input type="checkbox" class="i02-mask"> Mask position 2 (position 1 always stays visible, so not everything is masked)</label>
-  </div>
-  <div class="seg-ctl i02-src" role="group" aria-label="Where Q and K/V come from">
-    <button type="button" data-v="self" aria-pressed="true">Self: Q, K, V from the same sequence</button>
-    <button type="button" data-v="cross" aria-pressed="false">Cross: Q from the action sequence, K/V from the image-text sequence</button>
-  </div>
-  <div class="lab-bar"><button type="button" class="btn i02-reset">Restore default example</button><span class="lab-mode">Default values</span></div>
-  <svg class="lab-viz i02-viz" role="img" aria-label="I02 diagram: query vector, scores, weights and output"></svg>
-  <div class="lab-panel i02-out" aria-live="polite"></div>
-  <p class="try">Drag φ from 0° to 90° and watch the output go from about 2.69 to about 7.31; tick the mask and drag again: the output stays 0.</p>
-  <p class="lab-note">The Self/Cross switch only changes the illustration of where Q and K/V come from. Same tensors, same numbers: the page never changes the result out of thin air. This lab checks the mechanism only; it does not explain what any real attention head means.</p>
-</div>
-
-<div class="quiz" data-explain="Not necessarily. It depends on where Q and K/V each come from and how things are wired. Many VLMs concatenate image features and text into one sequence and run self-attention; multimodal does not imply a separate cross-attention.">
-  <p class="quiz-q">Q02: If image and text are both input, is it always cross-attention?</p>
-  <div class="quiz-opts" role="group" aria-label="Options">
-    <button type="button" data-why="The two modalities can be concatenated into one sequence and then use self-attention.">Always: different modalities can only exchange information through cross-attention</button>
-    <button type="button" data-why="An image encoder only turns the image into features; those can then be concatenated with text for self-attention. Whether it is cross-attention depends on where Q and K/V come from.">Not necessarily, but if the model has an image encoder it uses cross-attention</button>
-    <button type="button" data-correct>Not necessarily: it depends on where Q and K/V come from and how they are connected</button>
-  </div>
-  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
-  <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
-</div>
-<p class="bridge">At this point the model can use context. But if it outputs a single vector, can that express every reasonable behaviour?</p>
-</section>
-
-<!-- C03 -->
-<p class="rung">Rung 3 · Imitation and many-answer actions</p>
 <section id="c03" class="kb-sub">
 <h3><span class="sec-no">C03</span>Why behaviour cloning has to handle several reasonable answers</h3>
-<p class="oneline">In one sentence: imitating demonstrations can teach a robot to act, but one observation does not always have exactly one right action.</p>
-<p class="bridge">C01 gave us a loss and C02 a way to gather information. Now we apply them to “imitate how a person drives”.</p>
+<p class="oneline">Imitating demonstrations can teach a robot to act, but one observation does not always have exactly one right action.</p>
+<p>Add “take the upper route” and the two inputs become distinguishable. Leave the instruction open and the same observation really does have two valid continuations.</p>
 <p><a class="term" href="#g-bc">Behaviour cloning</a> splits demonstrations into observations o and actions a, and learns a policy <code>π<sub>θ</sub>(a|o)</code> (a probability distribution over actions given the observation) or a deterministic mapping <code>f<sub>θ</sub>(o)</code>. Demonstrations give a direct training signal; but at deployment the model’s own actions change the next observation, so offline prediction error is not the whole story. Small deviations can carry the robot into states that rarely appear in the demonstrations; this is called <a class="term" href="#g-shift">distribution shift</a>. The classic DAgger work studies exactly this action-induced distribution shift. <a href="https://proceedings.mlr.press/v15/ross11a.html">S04: Ross et al., 2011</a></p>
 <p>A separate problem is having several answers, that is, <a class="term" href="#g-multi">multimodality</a>. Suppose that in the same scene, half the demonstrations pass the obstacle at lateral position −2 m and half at +2 m. If the model can output only one number a, the expected squared error is:</p>
 <p class="formula"><var>L</var>(<var>a</var>) = ½(<var>a</var> + 2)² + ½(<var>a</var> − 2)² = <var>a</var>² + 4</p>
 <p>The best output is 0. This is a direct algebraic result in this lesson: it minimises the loss, yet it may point straight at the obstacle between the two safe lanes. So we must tell “good on average over the data” apart from “a good concrete plan you can execute”. <strong>This conclusion is about a single deterministic output with squared error</strong>; it does not mean every regression method, or every generative model trained with MSE, will crash.</p>
 <p>There is more than one fix: predict the mode first and then regress; use a mixture distribution; output several candidates; or learn a conditional generative model. Flow Matching is one of these routes. More candidates do not automatically solve closed-loop drift, and they do not guarantee the candidates are safe.</p>
+<p class="small">The lab uses sine curves to isolate the slice at x=3. Next we will integrate the original controls to recover the actual paths.</p>
 
 <figure class="anim" id="A03" data-anim="A03">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A03-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A03-cap"><span class="fig-no">Animation A03 · 15 s</span>The average of two good answers can be bad. In top-view coordinates the start is (0,0), the goal (6,0), and the box is centred at (3,0) with radius 0.5 m. Two demonstration curves x=6s, y=±2sin(πs) grow from start to goal; points with the same s are paired and their midpoints form a straight line through the centre of the box. At the slice x=3 the targets are −2 and +2, and the squared-error curve a²+4 on the right is lowest at a=0, which is exactly inside the box. <span class="flag">Teaching geometry · no vehicle dynamics or planning guarantees</span></figcaption>
+  <figcaption id="A03-cap"><span class="fig-no">Animation A03 · 15 s</span>At x=3 both demonstrations clear the centre by two metres. The least-squares prediction lies inside the box.<span class="flag">Teaching geometry · no vehicle dynamics or planning guarantees</span></figcaption>
 </figure>
 
 <div class="lab" id="I03">
@@ -323,9 +292,10 @@
 </section>
 
 <!-- C04 -->
+<p class="rung">Rung 2 · Controls and motion</p>
 <section id="c04" class="kb-sub">
 <h3><span class="sec-no">C04</span>How an action sequence becomes a trajectory</h3>
-<p class="oneline">In one sentence: velocity and angular velocity say how to move; integration tells you where you end up.</p>
+<p class="oneline">Velocity and angular velocity say how to move; integration tells you where you end up.</p>
 <p>We use a planar robot to show minimal <a class="term" href="#g-kin">kinematics</a>. The state is <code>(x, y, θ)</code>: position and heading. The action is forward velocity v and yaw rate ω:</p>
 <p class="formula"><var>ẋ</var> = <var>v</var> cos <var>θ</var>,　<var>ẏ</var> = <var>v</var> sin <var>θ</var>,　<var>θ̇</var> = <var>ω</var></p>
 <p>ẋ is read “x-dot” and means the rate of change of x over time (how much it changes per second); ẏ and θ̇ likewise. v is in metres per second and ω in radians per second. ω is not a steering angle; a vehicle that takes a steering angle as input needs its own geometry and control model. Here we use the no-slip planar simplification. <a href="https://www.roboticsbook.org/S52_diffdrive_actions.html">S05: Roboticsbook §5.2</a></p>
@@ -334,12 +304,28 @@
 <p>For example, with heading 0 the robot first moves along x and only then updates its heading; with a large step this drifts visibly away from the true arc. That is not a problem with the prediction network; it is discrete integration error. With constant v and ω there is an exact solution to compare against:</p>
 <p class="formula"><var>x</var> = <var>v</var> sin(<var>ωT</var>)/<var>ω</var>,　<var>y</var> = <var>v</var>(1 − cos(<var>ωT</var>))/<var>ω</var>,　<var>θ</var> = <var>ωT</var>; when <var>ω</var> = 0 it goes straight to (<var>vT</var>, 0, 0)</p>
 <p>An <a class="term" href="#g-chunk">action chunk</a> can be written <code>[(v₀,ω₀), …, (v<sub>H−1</sub>,ω<sub>H−1</sub>)]</code>, where H is the number of future time steps in the chunk. A generative model outputting a whole chunk does not mean the real robot must execute all of it; it can execute the first part, observe again and replan. Whether a chunk can be executed also depends on acceleration limits, actuators, obstacles and so on; kinematics handles only part of that.</p>
-<p class="callout">The next chapter also talks about “integration”. Keep one distinction in mind: <strong>the time t here is real motion time</strong>; the time τ in a generative model is how far the algorithm has got in turning noise into a sample. The animation’s playback position is a third quantity that only says how far the picture has played.</p>
+<p>Take the upper driver’s first second. Restoring units gives v = π/2 m/s and ω = π/2 rad/s. The robot travels π/2 metres while turning 90°. The radius v/ω is one metre, so the robot traces a quarter circle to (1,1). Taking one Euler step with the initial heading instead puts it at (1.571,0).</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr><th>Time (s)</th><th>Upper pose (x,y,heading)</th><th>Lower (x,y)</th><th>Mean controls, ignoring contact</th></tr>
+</thead>
+<tbody>
+<tr><td>1</td><td>(1,1,90°)</td><td>(1,−1)</td><td>(1.571,0)</td></tr>
+<tr><td>2</td><td>(2,2,0°)</td><td>(2,−2)</td><td>(3.142,0)</td></tr>
+<tr><td>3</td><td>(3,2,0°)</td><td>(3,−2)</td><td>(4.142,0)</td></tr>
+<tr><td>4</td><td>(4,2,0°)</td><td>(4,−2)</td><td>(5.142,0)</td></tr>
+<tr><td>5</td><td>(5,1,−90°)</td><td>(5,−1)</td><td>(6.712,0)</td></tr>
+<tr><td>6</td><td>(6,0,0°)</td><td>(6,0)</td><td>(8.283,0)</td></tr>
+</tbody>
+</table></div>
+<p>Average the two endpoints and you get (6,0). Average the controls first and all the forward motion points right. That gives (2π+2,0) if we continue through the obstacle. Contact already occurs between seconds one and two, at x = 2.5. <strong>Averaging trajectories and integrating average controls can give different answers.</strong></p>
+<p>Now suppose the robot picks the upper route but turns just 80° in its first second. With the same speed it reaches about (1.108,0.930). The next camera frame comes from a pose missing from both logs. Drawing more initial routes supplies no recovery label there. <a href="https://proceedings.mlr.press/v15/ross11a.html">DAgger</a> asks the expert to label states the learner visits and adds those examples to the training set.</p>
+<p class="small">For the lab, set speed to 1 m/s and hold the turn rate fixed to isolate the effect of the integration step.</p>
 
 <figure class="anim" id="A04" data-anim="A04">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A04-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A04-cap"><span class="fig-no">Animation A04 · 16 s</span>One control input, two integrated trajectories. Initial state (0,0,0), control fixed at v=1 m/s and ω=π/2 rad/s, for 1 second. As the physical clock t runs from 0 to 1 s, the green exact arc and the purple Euler polyline advance together. With Δt=0.5 there are only two straight segments, and the first one goes straight along the old heading 0; it ends at (0.8536, 0.3536), about 0.357 m from the exact end (0.6366, 0.6366). Run it again with Δt=0.1 and the polyline hugs the arc; the end-point error drops to about 0.071 m. The control input did not change; the integration accuracy did. <span class="flag">Ideal kinematics · not a real-vehicle experiment</span></figcaption>
+  <figcaption id="A04-cap"><span class="fig-no">Animation A04 · 16 s</span>With the same controls, reducing the Euler step from 0.5 s to 0.1 s cuts endpoint error from about 0.357 m to 0.071 m.<span class="flag">Ideal kinematics · not a real-vehicle experiment</span></figcaption>
 </figure>
 
 <div class="lab" id="I04">
@@ -380,29 +366,134 @@
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
-<p class="bridge">C03 left a question open: how can a model generate several reasonable answers instead of their average? The next chapter starts from noise.</p>
+<p>Now change just the instruction to “go around the upper side”. Both routes are still geometrically possible. Where can those words enter the prediction of the first turn?</p>
+</section>
+
+<p class="rung">Rung 3 · Vision, language and attention</p>
+<section id="c02" class="kb-sub">
+<h3><span class="sec-no">C02</span>How the first turn reads an instruction</h3>
+<p class="oneline">Use Q and K to score relevance, then sum V weighted by those scores.</p>
+<p>The camera image becomes a sequence of spatial features. The instruction is split into tokens and each gets an embedding. Give each row of the provisional control table a position as well. Follow the first row as it looks for evidence about “take the upper route”.</p>
+<p>Each position in the sequence is a <a class="term" href="#g-token">token</a>. It can hold the vector for a word id, or the continuous features of an image patch. A vector can issue a query Q while other positions supply K and V (<a class="term" href="#g-qkv">Q / K / V</a>). The dot product measures how well they match; after scaling it goes through softmax to give weights, and the result is a weighted sum of V:</p>
+<p class="formula">Attention(<var>Q</var>, <var>K</var>, <var>V</var>) = softmax(<var>QK</var><sup>T</sup> / √<var>d</var><sub>k</sub> + <var>M</var>) <var>V</var></p>
+<p>d<sub>k</sub> is the length (dimension) of the Q and K vectors. Dividing by √d<sub>k</sub> keeps dot products from getting too large when the dimension is big, which would make softmax too sharp; K<sup>T</sup> is K transposed, so that every Q is dotted with every K.</p>
+<p>M is the <a class="term" href="#g-mask">attention mask</a>: 0 where access is allowed, minus infinity where it is forbidden, so the weight there is 0 after softmax. Q, K and V are usually produced from features by learnable linear projections; they are not hand-written keyword tables. In self-attention all three come from the same sequence; in cross-attention Q comes from one sequence and K/V from another. Multi-head attention runs similar computations in parallel in different projection spaces. <a href="https://arxiv.org/html/1706.03762v7">S03: Transformer §3.2</a></p>
+<p>A <a class="term" href="#g-vlm">VLM</a> (vision-language model) usually encodes the image into features first and then combines them with the text. The combination can be concatenation followed by self-attention, or a structure such as cross-attention; having both vision and text does not automatically mean there is a separate cross-attention layer. <a href="https://arxiv.org/html/2410.24164v1">S10: VLM input example in Pi-0 §IV</a></p>
+<p>For a hand calculation, allow this row to read just two positions. Their scaled scores are 1 and 0, and the values carried on one channel are 0 and 10. The weights are e/(e+1) ≈ 0.731 and 0.269. The result is 2.689. The position with the largest weight contributes exactly zero on this channel. A heat map of attention weights alone would miss that.</p>
+<p>Where does 2.689 go? The heads are combined and projected, and the residual connection adds the result to the incoming representation. With an identity projection and a starting value of 1 on this channel we get 3.689. Other layers keep processing it. Only the output projection will turn the hidden row into two numbers. The value 3.689 has no units of metres per second.</p>
+<p>Mask the second position by giving it a score of negative infinity before softmax. The readout falls to zero. Keep this experiment in mind. In C08 we will check whether information can still reach the action indirectly through another position.</p>
+
+<figure class="anim" id="A02" data-anim="A02">
+  <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A02-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A02-cap"><span class="fig-no">Animation A02 · 16 s</span>The second position has just 27% of the weight yet supplies the entire nonzero output. Mask it and the readout falls from 2.6894 to zero.<span class="flag">2-D single-head example</span></figcaption>
+</figure>
+
+<div class="lab" id="I02">
+  <h4 class="lab-h"><span class="lab-no">Lab I02</span>When the query changes, how does the information change?<span class="flag">Formula computation · does not interpret real attention heads</span></h4>
+  <p class="small">Fixed K1=(1,0), K2=(0,1), V1=0, V2=10, d<sub>k</sub>=2; Q=√2(cos φ, sin φ).</p>
+  <label class="slider">Query direction φ <input type="range" min="0" max="90" step="1" value="0" aria-label="Query direction φ in degrees, 0 to 90"><output>0°</output></label>
+  <div class="lab-bar">
+    <div class="seg-ctl i02-preset" role="group" aria-label="Preset angles">
+      <button type="button" data-v="0" aria-pressed="true">φ = 0</button>
+      <button type="button" data-v="q" aria-pressed="false">φ = π/4</button>
+      <button type="button" data-v="h" aria-pressed="false">φ = π/2</button>
+    </div>
+    <label><input type="checkbox" class="i02-mask"> Mask position 2 (position 1 always stays visible, so not everything is masked)</label>
+  </div>
+  <div class="seg-ctl i02-src" role="group" aria-label="Where Q and K/V come from">
+    <button type="button" data-v="self" aria-pressed="true">Self: Q, K, V from the same sequence</button>
+    <button type="button" data-v="cross" aria-pressed="false">Cross: Q from the action sequence, K/V from the image-text sequence</button>
+  </div>
+  <div class="lab-bar"><button type="button" class="btn i02-reset">Restore default example</button><span class="lab-mode">Default values</span></div>
+  <svg class="lab-viz i02-viz" role="img" aria-label="I02 diagram: query vector, scores, weights and output"></svg>
+  <div class="lab-panel i02-out" aria-live="polite"></div>
+  <p class="try">Drag φ from 0° to 90° and watch the output go from about 2.69 to about 7.31; tick the mask and drag again: the output stays 0.</p>
+  <p class="lab-note">The Self/Cross switch only changes the illustration of where Q and K/V come from. Same tensors, same numbers: the page never changes the result out of thin air. This lab checks the mechanism only; it does not explain what any real attention head means.</p>
+</div>
+
+<div class="quiz" data-explain="Not necessarily. It depends on where Q and K/V each come from and how things are wired. Many VLMs concatenate image features and text into one sequence and run self-attention; multimodal does not imply a separate cross-attention.">
+  <p class="quiz-q">Q02: If image and text are both input, is it always cross-attention?</p>
+  <div class="quiz-opts" role="group" aria-label="Options">
+    <button type="button" data-why="The two modalities can be concatenated into one sequence and then use self-attention.">Always: different modalities can only exchange information through cross-attention</button>
+    <button type="button" data-why="An image encoder only turns the image into features; those can then be concatenated with text for self-attention. Whether it is cross-attention depends on where Q and K/V come from.">Not necessarily, but if the model has an image encoder it uses cross-attention</button>
+    <button type="button" data-correct>Not necessarily: it depends on where Q and K/V come from and how they are connected</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
+</div>
+<p>What if the instruction only says “go around”? Reading the same image more carefully cannot reveal a preference that nobody supplied. How can we generate different, internally consistent tables for exactly the same scene?</p>
 </section>
 
 <!-- C05 -->
-<p class="rung">Rung 4 · Flow Matching and distillation</p>
+
+<p class="rung">Rung 4 · Generating a chunk</p>
 <section id="c05" class="kb-sub">
 <h3><span class="sec-no">C05</span>How Flow Matching turns noise into one answer</h3>
-<p class="oneline">In one sentence: in training, learn how to move; in generation, start from a random point and apply that moving rule again and again.</p>
-<p>This lesson always uses <strong>τ=0 for noise and τ=1 for data</strong>. Let a be a clean action chunk and z noise drawn from a standard Gaussian, and build an interpolated point and a target velocity:</p>
-<p class="formula"><var>x</var><sub>τ</sub> = (1 − <var>τ</var>) <var>z</var> + <var>τ a</var>,　<var>u</var> = <var>a</var> − <var>z</var></p>
-<p>The network takes the noisy action x<sub>τ</sub>, the generation time τ and the scene condition c, predicts a <a class="term" href="#g-field">velocity field</a> <code>v<sub>θ</sub>(x<sub>τ</sub>, τ, c)</code>, and squared error pulls it towards u. “Velocity” here means how much the action chunk changes per unit of τ during generation; it has the same units as the action and is not the robot’s metres per second from C04. Training can simply draw a pair of endpoints and a time at random to build the target, without running a full sampling chain first. This is <a class="term" href="#g-fm">Flow Matching</a>. <a href="https://arxiv.org/abs/2210.02747v2">S06: Flow Matching</a></p>
-<p>At sampling time there is no real a. We start from a fresh z and repeat Euler steps:</p>
-<p class="formula"><var>x</var><sub>τ+Δτ</sub> = <var>x</var><sub>τ</sub> + Δ<var>τ</var> · <var>v</var><sub>θ</sub>(<var>x</var><sub>τ</sub>, <var>τ</var>, <var>c</var>)</p>
-<p>Different random starting points can give different action chunks. Note that a generation iteration usually <strong>updates the whole action chunk at once</strong>; it is not the robot driving one physical moment at a time.</p>
-<p>The velocity a−z of each training pair’s line segment is constant, but many pairs pass through nearby points. At each (x<sub>τ</sub>, τ, c) the network learns the <strong>conditional mean velocity</strong>, so the paths it traces at generation time can usually curve. Don’t mistake “training interpolation is straight” for “every inference trajectory is naturally straight”. The Rectified Flow authors’ tutorial explains this rewiring in detail. <a href="https://rectifiedflow.github.io/blog/2024/intro/">S07: Rectified Flow</a></p>
-<p class="callout">Here is the intuition. The network is asked a different question every time. When τ is close to 0, x<sub>τ</sub> is almost pure noise and gives no hint which group it belongs to, so the mean velocity points roughly between the two peaks. As τ grows, x<sub>τ</sub> already leans to one side, almost every pair passing through that point comes from the same peak, and the mean velocity points to that peak. So each step only averages over pairs near the current position, and the whole path gradually commits to one peak instead of stopping between them. In the right half of A05, the path starting at z=−1 first moves slowly and then turns towards −2: that is this process.</p>
-<p>This also resolves the puzzle from C03: when predicting a directly, the condition may be only c; when predicting velocity, the condition also includes the random state and the time. Both can use MSE, but they fit different things. Generative models can still miss modes or produce bad samples, so they need real evaluation; you cannot judge them by the name of the loss.</p>
-<p>Fewer steps usually means fewer network calls, but numerical error and model error can affect the samples. 4, 8 and 32 steps are comparable sampling settings, not a universal recipe that guarantees results. When you need more speed, consider distillation.</p>
+<p>Give each run a different random draft Z with six rows and two columns. The network looks at the current draft X, progress τ and the scene c. It returns a table of directions of change, also six by two. The robot stays still while τ advances from 0 to 1. How do we teach the network to supply those directions?</p>
+<h4>Building a training question with a known answer</h4>
+<p>We want a function <code>V = vθ(Xτ, τ, c)</code>. V gives the rate of change of the whole draft per unit of generation progress. In C04, v measured the robot’s forward speed in metres per second. The first quantity tells us how to revise the second.</p>
+<p>Take the upper demonstration A. Draw a table Z of independent standard Gaussian numbers and a progress value τ. Mix the tables to get Xτ = (1−τ)Z + τA. Along this line the change per unit of progress is U = A−Z. Regress the network’s output onto U with mean squared error. <a href="https://arxiv.org/abs/2210.02747v2">Flow Matching</a> · <a href="https://rectifiedflow.github.io/blog/2024/intro/">Rectified Flow tutorial</a></p>
+<p>Take the first row A₁ = (1,1), Z₁ = (0.2,−0.6) and τ = 0.25.</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr><th>Quantity</th><th>Calculation</th><th>First row</th></tr>
+</thead>
+<tbody>
+<tr><td>Draft the network sees</td><td>0.75 Z₁ + 0.25 A₁</td><td>(0.4,−0.2)</td></tr>
+<tr><td>Training target</td><td>A₁−Z₁</td><td>(0.8,1.6)</td></tr>
+<tr><td>Example prediction</td><td>Illustrative forward pass</td><td>(0.6,1.2)</td></tr>
+<tr><td>Row loss</td><td>(0.2²+0.4²)/2</td><td>0.10</td></tr>
+</tbody>
+</table></div>
+<p>Repeat for the other five rows, average over all twelve components and backpropagate. We can build a training question at any progress value without first running a sampler to that point.</p>
+<h4>Who supplies the answer at inference?</h4>
+<p>Nobody. We have the observation and fresh noise. Call the same network N times, changing all twelve entries before each subsequent call.</p>
+<pre class="trace-code"><code class="language-text">X = fresh_noise(6, 2)
+for k = 0, …, N−1:
+    τ = k / N
+    V = network(X, τ, c)
+    X = X + V / N
+return X
+</code></pre>
+<p>Each training pair lies on a straight line. Why ask again after every update? The network sees a draft, without the endpoints that made it. Many training pairs can pass nearby with different directions. Squared error favours the conditional mean direction at this draft, time and scene. After a step, a different collection of pairs is plausible.</p>
+<p>Compare C01. Given only c, the optimal fixed answer is E[A | c]. Given (Xτ, τ, c) we learn E[A−Z | Xτ, τ, c]. Different drafts can get different answers. Even the first turn can use evidence from rows five and six.</p>
+<h4>Work through all four calls</h4>
+<p>Suppose the two tables are equally likely. We can calculate the optimal conditional mean exactly in this toy case. Fix the initial turn noise at (−0.6,−1,0.5,−0.2,−1.2,0.8). Both routes have identical speeds, so only the turns carry evidence about the route.</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr><th>τ</th><th>First turn</th><th>Upper probability given all turns</th><th>Direction</th><th>Updated turn</th></tr>
+</thead>
+<tbody>
+<tr><td>0</td><td>−0.6000</td><td>0.5000</td><td>+0.6000</td><td>−0.4500</td></tr>
+<tr><td>0.25</td><td>−0.4500</td><td>0.8320</td><td>+1.4854</td><td>−0.0787</td></tr>
+<tr><td>0.50</td><td>−0.0787</td><td>0.9998</td><td>+2.1564</td><td>+0.4604</td></tr>
+<tr><td>0.75</td><td>+0.4604</td><td>≈ 1</td><td>+2.1583</td><td>+1.0000</td></tr>
+</tbody>
+</table></div>
+<p>Why favour the upper route when row one still points down? Rows two and five are negative and row six is positive. All three favour the upper route. Together they outweigh the first turn. After four updates we get the upper table. Reverse all the turn noise to get the lower one.</p>
+<p>With a single step, the initial independent noise reveals nothing about the target. The optimal direction is the average table minus the noise. A full step cancels the noise exactly and leaves the straight route from C01. Even an exact field can fail with a coarse solver. Perfectly balanced evidence can also stay on the centre line.</p>
+<details class="aside"><summary>Derive the conditional mean for all four calls</summary>
+<p>Let b = (1,−1,0,0,−1,1). The turns are b or −b with equal probability. Each noise coordinate is an independent standard normal. At τ the two conditional means are ±τb and both coordinate variances are (1−τ)². Subtracting the squared distances to the two means gives the log odds of the upper route.</p>
+<pre class="trace-code"><code class="language-text">log(P(upper|x)/P(lower|x)) = 2τ (b·x) / (1−τ)²
+p = sigmoid(2τ (b·x) / (1−τ)²)
+E[turns|x] = (2p−1)b
+</code></pre>
+<p>Rearrange Xτ = (1−τ)Z + τA to get A−Z = (A−Xτ)/(1−τ). Substitute the conditional mean for A. The speed column f = (1,1,2/π,2/π,1,1) is shared by both routes.</p>
+<pre class="trace-code"><code class="language-text">for k = 0 … N−1:
+    τ = k/N
+    m = tanh(τ * dot(b,x) / (1−τ)²)
+    x = x + (m*b−x) / ((1−τ)*N)   # turns
+    y = y + (f−y) / ((1−τ)*N)     # speeds
+</code></pre>
+<p>The last evaluation occurs at (N−1)/N, avoiding division by zero. This two-table example has discrete endpoints. The separate one-dimensional lab I05 uses two Gaussian components, so its endpoints differ.</p>
+</details>
+<p>The next lab isolates step size using a one-dimensional Gaussian mixture. In <a href="#I08">I08</a> you can change the noise in the six-row example and test both routes.</p>
 
 <figure class="anim" id="A05" data-anim="A05">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A05-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A05-cap"><span class="fig-no">Animation A05 · 20 s</span>Training and sampling must be shown side by side. Left (green frame, endpoints known): z=−1 and a=2 are joined by a straight line; as τ slides, x<sub>τ</sub>=−1+3τ, and the target arrow is always a−z=3. Then a few more pairs are overlaid; near the same point their velocities differ, and their average becomes the background velocity field. Right (purple dashed frame, only noise known): seven fixed representative starting points take 32 Euler steps along the analytic velocity field from τ=0 to τ=1; the paths curve and split towards the two peaks at −2 and +2 (each peak is about ±0.5 wide; the further out a path starts, the further out it ends). The centre start 0 is the exactly symmetric balance point and stays at 0; a random start is exactly 0 with probability zero, and any small offset sends it to one peak. The horizontal axis is the action value x and the vertical axis is generation time τ. The small action chunk at the bottom changes all four entries in every generation step, showing that an iteration updates the whole chunk, not the robot taking one step in physical time. <span class="flag">1-D analytic toy field · no trained network</span></figcaption>
+  <figcaption id="A05-cap"><span class="fig-no">Animation A05 · 20 s</span>The training pair z=−1, a=2 gives a constant direction of 3. Sampling recomputes the conditional mean at every step, so paths can curve. The perfectly symmetric start at zero stays there.<span class="flag">1-D analytic toy field · no trained network</span></figcaption>
 </figure>
 
 <div class="lab" id="I05">
@@ -456,17 +547,174 @@
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
-<p class="bridge">Multi-step sampling can produce good samples, but every step costs a network call. Can a model take fewer steps?</p>
+<p>We can now run the outer loop on paper. But what happens inside network(X, τ, c)? How can the image change row five, and how does the model know which iteration it is on?</p>
+</section>
+
+<!-- C08 -->
+<p class="rung">Rung 5 · Inside a π₀ inference cycle</p>
+<section id="c08" class="kb-sub">
+<h3><span class="sec-no">C08</span>Inside π₀, from camera to controller</h3>
+<p>Can the first number from a network call go straight to a motor? Follow the three interfaces.</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr><th>Stage</th><th>Input</th><th>Output</th></tr>
+</thead>
+<tbody>
+<tr><td>One π₀ forward pass</td><td>Images, instruction, state, noisy actions and progress</td><td>A vector field with the same shape as the actions</td></tr>
+<tr><td>Complete sampler</td><td>Observation, initial noise, step count</td><td>A refined action chunk</td></tr>
+<tr><td>Our controller</td><td>Selected rows in physical units</td><td>One v and ω per control cycle</td></tr>
+</tbody>
+</table></div>
+<p>A vision-language-action model uses vision and language to decide how to act. The name leaves the representation open. Original <a href="https://arxiv.org/html/2406.09246v1">OpenVLA</a> predicts discrete action tokens. <a href="https://arxiv.org/html/2410.24164v1">π₀, Fig. 3, §IV and Appendix B</a> puts the continuous field from C05 inside a transformer.</p>
+<details class="aside"><summary>Compare discrete actions in OpenVLA</summary>
+<p>Follow a continuous control value through each design.</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr><th>Stage</th><th>Original OpenVLA</th><th>π₀</th></tr>
+</thead>
+<tbody>
+<tr><td>Vision</td><td>Concatenate DINOv2 and SigLIP features and project them into the language model</td><td>A PaliGemma backbone reads images and text</td></tr>
+<tr><td>Actions</td><td>Predict tokens for quantised components one at a time</td><td>Read a noisy chunk and predict changes to all rows together</td></tr>
+<tr><td>Target</td><td>Cross-entropy on action tokens</td><td>Squared error on directions</td></tr>
+<tr><td>Decoding</td><td>Convert bins back to continuous values and restore units</td><td>Integrate to the endpoint and restore units</td></tr>
+</tbody>
+</table></div>
+<p>Cut a hypothetical [−1,1] range into 256 bins. Each bin is about 0.0078 wide. Two distinct turn rates in one bin have identical labels. OpenVLA uses each component’s 1st to 99th percentile range in the training data, so actual widths vary. A continuous field avoids that discretisation but requires repeated network calls and numerical integration. The representation alone cannot tell us which robot will finish more tasks. <a href="https://arxiv.org/html/2406.09246v1">OpenVLA Fig. 2 and §3.2</a></p>
+</details>
+<h4>1 · Give each input a position</h4>
+<p>In the paper two or three cameras provide images, a prompt gives the task and proprioceptive readings include joint angles. Keep the six-row robot for a paper calculation. We will switch back to the paper’s 50 rows shortly.</p>
+<pre class="trace-code"><code class="language-text">Images → vision encoder and projection ┐
+Words  → token embeddings              ┴→ vision-language positions
+State  → linear projection              → one state position
+Draft  → per-row projection            ┐
+τ      → sinusoidal encoding           ┴→ MLP → H action positions
+</code></pre>
+<p>Take row one, currently (0.4,−0.2). A linear projection turns the pair into a feature vector. Concatenate an encoding of τ, then mix the two with a small multilayer perceptron. Repeat for each row. All six share the same progress value but refer to different future control cycles.</p>
+<p>Why include τ? A turn of −0.2 near pure noise is weak evidence about the final route. Near completion, that same number is evidence of a disagreement with the demonstration. Progress tells the network how much noise to expect.</p>
+<h4>2 · Two sets of weights, three visibility groups</h4>
+<p>One transformer routes image and language positions through weights initialised from PaliGemma. A smaller action expert processes the state and action positions. The hidden widths in the paper are 2048 and 1024 respectively. Their projections make the attention dimensions compatible. Information crosses groups through attention. The backbone need never produce a sentence describing the next move.</p>
+<p>Which weights process a position? Which other positions can it read? These are different decisions. Read the matrix by row, with queries down the left and sources across the top.</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr><th>Query</th><th>Images + text</th><th>State</th><th>Noisy actions</th></tr>
+</thead>
+<tbody>
+<tr><td>Images + text</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td>State</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+<tr><td>Any action row</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+</tbody>
+</table></div>
+<p>Row one can read “take the upper route”, check the current heading and consult row five’s planned return turn. The calculation in C05 shows how other rows can help. It does not establish what any particular learned attention head represents.</p>
+<p>Is that peeking at the future? Row one sees <strong>the current draft of row six</strong>. The model has neither the camera frame six seconds from now nor a correct sixth action at inference. All drafts exist together and can be revised together.</p>
+<p>What if we block the action rows from reading image and language positions directly? The instruction can still pass through a state position in one layer and reach an action in the next. Removing visual and language influence requires cutting that route too, or removing the inputs.</p>
+<h4>3 · Read out only the action positions</h4>
+<p>After the final layer, keep the last H rows and apply a shared linear projection to each one. Combining the paper’s expert width with our two-control robot gives [6,1024] → [6,2]. The paper uses H = 50 and action dimensions depend on the robot interface.</p>
+<p>Each output row says how to change the current draft. We computed a route probability explicitly to make the arithmetic in C05 tractable. π₀ can learn the field directly without a route classifier.</p>
+<p>Return to the illustrative training row (0.4,−0.2). Suppose the predicted direction is (0.6,1.2). A step of 0.25 writes back (0.4,−0.2) + 0.25 × (0.6,1.2) = (0.55,0.10). The other five rows change simultaneously. Progress advances from 0.25 to 0.50. The robot has not moved. This example uses a different draft from the four-call table.</p>
+<p>During training that output goes to the loss, where we know the target. During sampling it goes to the integrator, which writes a new draft for the next call. <strong>The two paths split immediately after the action projection.</strong></p>
+
+<figure class="anim" id="A08" data-anim="A08">
+  <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A08-cap"></svg></div>
+  <div class="anim-controls"></div>
+  <figcaption id="A08-cap"><span class="fig-no">Animation A08 · 20 s</span>Follow six action rows as they read context and state. Each pass revises the draft. Only after four passes do we execute two rows and observe again. Values come from the C05 analytic example, without running π₀.</figcaption>
+</figure>
+<h4>4 · When does the robot actually move?</h4>
+<p>At the endpoint, restore the physical units. The first upper row (1,1) becomes (π/2 m/s, π/2 rad/s). Execute two rows and the next camera frame comes from near (2,2). The remaining four rows can be replaced by a fresh prediction. Executing longer prefixes buys more time between calls at the cost of longer waits to correct an error.</p>
+<p>In one configuration in <a href="https://arxiv.org/html/2410.24164v1">Appendix D</a>, <strong>50, 10 and 25</strong> all describe the same inference cycle.</p>
+<ul>
+<li>50 future action rows cover one second at 50 Hz.</li>
+<li>10 integration steps update the same 50 rows ten times.</li>
+<li>25 rows actually run before the next inference, covering 25/50 = 0.5 seconds. The 20 Hz UR5e and Franka setups execute 16 rows, or 0.8 seconds.</li>
+</ul>
+<p>Completing ten updates therefore says nothing about how many actions from the new table have run. Actual deployments must also account for sensor, computation and communication delays.</p>
+<div class="lab chunk-lab" id="I08">
+  <h4 class="lab-h"><span class="lab-no">Lab I08</span>From noise to the first command</h4>
+  <p class="small">Keep the scene fixed. Change the turn noise from C05 and the number of calls. Each column tracks the normalised turn in one of six future actions.</p>
+  <div class="lab-bar">
+    <label>Turn noise <select class="chunk-noise"><option value="1">Original</option><option value="-1">Reversed</option><option value="0">All zero</option></select></label>
+    <label>Calls N <select class="chunk-count"><option>1</option><option>2</option><option selected>4</option><option>8</option></select></label>
+  </div>
+  <label class="slider">Completed <input class="chunk-step" type="range" min="0" max="4" value="4"><output>4 / 4</output></label>
+  <div class="table-wrap"><table class="data"><thead><tr><th>Action</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr></thead><tbody></tbody></table></div>
+  <svg class="chunk-map" viewBox="0 0 346 158" role="img" aria-label="Projected route. The robot stays at the start during generation."></svg>
+  <p class="chunk-result" aria-live="polite"></p>
+  <p class="try">Inspect rows one and five after two calls, then compare N=1 and N=4. The map previews the final controls, extrapolating through any contact.</p>
+</div>
+
+<div class="quiz" data-explain="State supplies context. The final 50 positions yield update directions. Integration writes the next draft.">
+  <p class="quiz-q">Q08 · The suffix holds one state and 50 action positions. What comes out of one forward pass?</p>
+  <div class="quiz-opts" role="group" aria-label="Options">
+    <button type="button" data-why="The state row is excluded from readout.">51 rows of controls</button>
+    <button type="button" data-correct>50 rows of update directions</button>
+    <button type="button" data-why="Integration and unit conversion still have to happen.">One ready-to-execute motor command</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
+</div>
+<details class="aside"><summary>Read the code from inputs to sampler</summary>
+<p>Open <a href="https://github.com/Physical-Intelligence/openpi/blob/215abfb217dbac7d5f1273282331b9b1866c0479/src/openpi/models/pi0.py#L105-L279">pi0.py</a> beside Fig. 3. Follow the original π₀ branch with pi05 off. B counts examples, P counts image and word positions, H counts actions and d counts components per action.</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr><th>Function and lines</th><th>Operation</th><th>Check</th></tr>
+</thead>
+<tbody>
+<tr><td><code>embed_prefix</code>, 106–137</td><td>Join image and language embeddings along the sequence</td><td>B × P positions, no actions</td></tr>
+<tr><td><code>embed_suffix</code>, 140–186</td><td>Project state, then fuse each draft row with time</td><td>B × (1+H) positions in two visibility groups</td></tr>
+<tr><td><code>compute_loss</code>, 189–214</td><td>Keep the last H positions, project to [B,H,d] and average squared errors over d</td><td>The result still has shape [B,H]</td></tr>
+<tr><td><code>sample_actions</code>, 217–279</td><td>Start from noise and repeatedly write back updates</td><td>No demonstration is read</td></tr>
+</tbody>
+</table></div>
+<p>A common mistake is counting every suffix position as an action. With H = 50 the suffix has 51 positions, but the state is an input. Only the final 50 positions are projected into updates.</p>
+<p>Watch the signs. We go from noise at τ=0 to data at τ=1 and target A−Z. <a href="https://github.com/Physical-Intelligence/openpi/blob/215abfb217dbac7d5f1273282331b9b1866c0479/src/openpi/models/pi0.py#L188-L231">This implementation</a> uses t=1−τ, targets Z−A and takes negative steps. Reversing both signs gives the same direction. The target printed in §IV of v1 is inconsistent with the interpolation and positive step there. Here we differentiate the interpolant and check it against the code’s reversed clock.</p>
+</details>
+<details class="aside"><summary>Performance · Which keys and values can be reused?</summary>
+<p>The visibility matrix explains which work repeats. Images and words stay fixed and cannot read the changing draft. Their keys and values can therefore be computed once per layer. Fresh action queries still have to read and combine them.</p>
+<p>The paper’s mask also allows reusing the state computation. This <a href="https://github.com/Physical-Intelligence/openpi/blob/215abfb217dbac7d5f1273282331b9b1866c0479/src/openpi/models/pi0.py#L217-L279">JAX implementation</a> caches the image and language prefix and rebuilds the suffix with state and actions. Check the actual cache boundary before estimating any saving. A new frame changes the observation.</p>
+<div class="lab" id="cache-lab">
+  <h4 class="lab-h"><span class="lab-no">Extra</span>Which repeated work does the cache save?<span class="flag">Teaching count</span></h4>
+  <p class="small">Prefix P=6 positions, action H=2 positions. The count is the <strong>number of positions recomputed per layer (a teaching simplification)</strong>, not FLOPs, GPU time or a speed-up.</p>
+  <div class="lab-bar"><span class="small">Generation iterations N</span>
+    <div class="seg-ctl i08-n" role="group" aria-label="Number of generation iterations N">
+      <button type="button" data-v="1">1</button><button type="button" data-v="4" aria-pressed="true">4</button><button type="button" data-v="8">8</button>
+    </div>
+  </div>
+  <label><input type="checkbox" class="i08-leak"> Let the prefix read the changing action (change the attention mask)</label>
+  <div class="lab-bar">
+    <button type="button" class="btn i08-obs">New observation (new camera frame)</button>
+    <button type="button" class="btn i08-rebuild">Rebuild prefix cache</button>
+    <button type="button" class="btn i08-reset">Restore default example</button><span class="lab-mode">Default values</span>
+  </div>
+  <svg class="lab-viz i08-viz" role="img" aria-label="Cache diagram: prefix cache state, action positions and recompute count"></svg>
+  <div class="lab-panel i08-out" aria-live="polite"></div>
+  <ol class="small i08-log" aria-label="Cache event log"></ol>
+  <p class="lab-note">Cache events are shown step by step as logic; real hardware latency is not simulated. QK reads, other operators, memory traffic and hardware are not counted.</p>
+</div>
+</details>
+<p>Would cutting ten calls to one make the system ten times faster? <a href="https://arxiv.org/html/2410.24164v1">Table I</a> reports 14 ms for image encoding, 32 ms for observation processing and 27 ms for all ten action passes on an RTX 4090 with three cameras. Total on-board time was 73 ms. Even if action time fell to a tenth with everything else fixed, that would give 14 + 32 + 2.7 = 48.7 ms, about 1.50× faster. This is a budget estimate, not a measured student result.</p>
+<p class="bridge">We have a complete policy. Three optional questions follow. Can we reduce the number of calls? How do rewards change choices? Can we anticipate a collision?</p>
 </section>
 
 <!-- C06 -->
+<p class="rung">Optional · Speed, feedback and prediction</p>
 <section id="c06" class="kb-sub">
 <h3><span class="sec-no">C06</span>Distillation and KL: what exactly is being imitated?</h3>
-<p class="oneline">In one sentence: a student can imitate the teacher’s answer for each input, or try to match the overall distribution the teacher produces.</p>
+<p>Recall the four calls that produced the upper route. Taking one large step instead drove straight into the box. The original network answers “which direction should I move here?” A one-step student must answer “where would the teacher end up from here?” A tangent at the start of a curve generally does not tell us its endpoint.</p>
+<p>Freeze the teacher and save triples of (c, Z, final teacher table). Give the student the same c and Z. If we hide Z we again have two conflicting labels for the same input. If the teacher has other randomness, ask whether the student can observe it too.</p>
 <p>The basic idea of <a class="term" href="#g-distill">distillation</a> is to transfer one model’s ability to another model that is more convenient to use. A student does not only get faster by having fewer parameters; in generation tasks it can also cut inference cost by needing fewer iterations. <a href="https://www.cs.toronto.edu/~hinton/absps/distillation.pdf">S08: Knowledge distillation</a></p>
 <p>Say the teacher solves in many steps to get T(z, c), and the student outputs G(z, c) in one step. One direct objective is:</p>
 <p class="formula">E ‖ <var>G</var>(<var>z</var>, <var>c</var>) − <var>T</var>(<var>z</var>, <var>c</var>) ‖²</p>
 <p>You might worry: if we train a one-step student with L2, won’t C03’s averaging problem come back? As long as both use matching random inputs, every z has exactly one corresponding target, so nothing gets averaged. Averaging and similar problems can appear only if the training target still has randomness the student’s input does not explain, or if the student lacks capacity. Note that a one-step student has to <strong>be trained into a new mapping</strong>; simply setting the multi-step Euler step to 1 does not do that learning (the N=1 result in I05 is the counterexample).</p>
+<p>Try swapping two equally likely seeds. Look only at the first normalised turn.</p>
+<div class="table-wrap"><table class="data">
+<thead>
+<tr><th>Seed</th><th>Teacher</th><th>Student A</th><th>Student B</th></tr>
+</thead>
+<tbody>
+<tr><td>z₁</td><td>+1</td><td>+1</td><td>−1</td></tr>
+<tr><td>z₂</td><td>−1</td><td>−1</td><td>+1</td></tr>
+</tbody>
+</table></div>
+<p>Student A has zero paired error. B is off by 2 every time, giving MSE 4. Hide the seed labels and both match the teacher’s 50/50 distribution exactly. Both KL directions give zero. A test that only counts routes cannot detect a failure to reproduce a particular seed.</p>
 <p>Another route compares distributions. Write p for the target distribution and q for the student’s. <a class="term" href="#g-kl">KL divergence</a> has two directions:</p>
 <p class="formula"><var>D</var><sub>KL</sub>(<var>p</var>‖<var>q</var>) = Σ<sub><var>i</var></sub> <var>p<sub>i</sub></var> ln(<var>p<sub>i</sub></var>/<var>q<sub>i</sub></var>),　<var>D</var><sub>KL</sub>(<var>q</var>‖<var>p</var>) = Σ<sub><var>i</var></sub> <var>q<sub>i</sub></var> ln(<var>q<sub>i</sub></var>/<var>p<sub>i</sub></var>)</p>
 <p>Forward KL heavily penalises regions where p is common but q gives almost no probability; Reverse KL heavily penalises regions where q often produces samples but p rarely does. With a restricted student family, the former often tends to cover, while the latter may lean towards one peak. If q can represent p exactly, the optimum of both objectives can be q=p. So “Forward = outputs the mean, Reverse = always sharp” is an oversimplification: the tendency depends on the distribution family and its constraints.</p>
@@ -475,7 +723,7 @@
 <figure class="anim" id="A06" data-anim="A06">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A06-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A06-cap"><span class="fig-no">Animation A06 · 16 s</span>Pairing on the same input versus matching the whole distribution. Left: the teacher turns numbered inputs z₁, z₂, z₃ into three outputs over many steps; the student takes the same numbered z and answers in one step, and each answer is lined up with the teacher’s answer for the same z. Right: the outputs are aggregated into three-bin distributions: the target p=[0.49, 0.02, 0.49] (left peak / valley / right peak), and two restricted candidates qA=[0.25, 0.50, 0.25] (fills the valley) and qB=[0.98, 0.01, 0.01] (misses the right peak). Then the Forward and Reverse contributions are computed bin by bin (they can be negative) and summed: qA gives 0.5951 / 1.2730 and qB gives 1.5812 / 0.6334 nats. Forward picks qA, Reverse picks qB; if qC=p is allowed, both are 0. <span class="flag">Restricted candidate set · not a recording of DMD training</span></figcaption>
+  <figcaption id="A06-cap"><span class="fig-no">Animation A06 · 16 s</span>First match outputs by seed. Then hide the seeds and compare frequencies. With restricted candidates, reversing KL changes the winner.<span class="flag">Restricted candidate set · not a recording of DMD training</span></figcaption>
 </figure>
 
 <div class="lab" id="I06">
@@ -517,16 +765,16 @@
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
-<p class="bridge">Distillation speeds up generation. The next branch asks something else: if we have a reward saying which answer is better, how do we use it to adjust the policy?</p>
+<p class="bridge">The student can imitate its teacher. Both routes reach the goal, but one is flooded. Where could a new preference come from?</p>
 </section>
 
 <!-- C07 -->
-<p class="rung">Rung 5 · System assembly and learning branches (three parallel branches: reward, architecture, prediction)</p>
+
 <section id="c07" class="kb-sub">
 <h3><span class="sec-no">C07</span>Reward branch: from policy gradients to GRPO</h3>
-<p class="oneline">In one sentence: get feedback on the model’s own samples and raise the probability of the behaviour that did relatively better.</p>
-<p class="bridge">This is Rung 5’s reward branch and only needs C01; it is not a prerequisite for C08’s VLAs or C09’s world models.</p>
-<p>A <a class="term" href="#g-policy">policy</a> is a probability distribution over behaviour given a situation. For the same question a language model can generate several answers; in robotics, “the same question” is the same scene: sample 4 action chunks, score 1 for reaching the goal and 0 for hitting the box. If all we get is an outcome score (a <a class="term" href="#g-policy">reward</a>), we usually cannot differentiate through discrete sampling with respect to the text itself, but we can differentiate the log-probability of that text. The core form of the policy gradient is:</p>
+<p class="oneline">Get feedback on the model’s own samples and raise the probability of the behaviour that did relatively better.</p>
+<p>Water has collected on the lower route. Keep the generator fixed and train a separate policy that chooses between two complete routes. This makes the probability of a choice explicit.</p>
+<p>Call the selector policy π. Draw G choices oᵢ in scene c and score each with reward rᵢ. We can differentiate the log probability of the selected option even though the discrete choice itself blocks direct differentiation.</p>
 <p class="formula">∇<sub>θ</sub><var>J</var> ≈ (1/<var>G</var>) Σ<sub><var>i</var></sub> (<var>r<sub>i</sub></var> − <var>b</var>) ∇<sub>θ</sub> log π<sub>θ</sub>(<var>o<sub>i</sub></var> | <var>c</var>)</p>
 <p>Intuition: for a sample whose reward beats the baseline (r−b&gt;0), raise its probability a little; for one below the baseline, lower it a little. ∇ log π says “how to change the parameters to make this sample more likely”, and (r−b) decides whether to push up or down, and by how much.</p>
 <p>This is the REINFORCE-style intuition. b is the baseline used to measure “how much better than expected”, and r−b is the seed of the <a class="term" href="#g-policy">advantage</a>. RL is not only for discrete text; it also works for continuous actions. Discrete sampling is just one of the motivations here.</p>
@@ -534,12 +782,16 @@
 <p>This lesson uses the group mean and the population standard deviation:</p>
 <p class="formula"><var>A<sub>i</sub></var> = (<var>r<sub>i</sub></var> − mean(<var>r</var>)) / std(<var>r</var>),　<var>s</var> = min(<var>ρA</var>, clip(<var>ρ</var>, 1−ε, 1+ε) <var>A</var>)</p>
 <p>s is called the surrogate (objective): the expression actually maximised during training. Real implementations have to handle zero variance, normalisation and aggregation over tokens. The original GRPO also combines this surrogate with a reference-policy KL term. The <strong>old policy</strong> is used for the probability ratio and the <strong>reference policy</strong> for limiting drift; they play different roles. This KL is exactly the quantity defined in C06, used for a different purpose: C06 uses it to pull a student towards a target distribution, here it penalises the current policy for moving too far from the reference policy.</p>
+<p>The old policy chooses each side with probability 0.5. Four draws give lower, lower, upper, upper. Award one point for avoiding the water. The mean and population standard deviation are both 0.5, so the standardised advantages are −1, −1, +1, +1. If all rewards are equal there is no within-group ranking and we must handle the zero denominator.</p>
+<p>Take draw three. The new probability of upper is 0.7. The ratio is 0.7/0.5 = 1.4 and the advantage is +1. With ε = 0.2 the clipped objective gives min(1.4,1.2) = 1.2. Increasing that probability further earns no additional credit on this term. For an action with negative advantage −1 and ratio 1.4, the term is min(−1.4,−1.2) = −1.4. The penalty remains.</p>
+<p><a href="https://arxiv.org/html/2402.03300v3">DeepSeekMath §4.1</a> compares language responses within a group and uses token-level policy ratios and a reference policy. The old policy explains how we collected the samples. The reference policy supplies a baseline for limiting drift.</p>
+<p>Remove the route selector. Which cell in the [6,2] update from C08 gives the probability of the whole route? None. To train the continuous generator with rewards we would need to define a policy objective and a way to estimate it. Simply picking the highest-scoring sample at deployment leaves the weights unchanged.</p>
 <p>The KL regulariser penalises moving too far from the reference policy, but it does not guarantee correct reasoning, a reliable reward or safe behaviour. If the reward only checks some surface pattern, optimisation may simply make the model better at satisfying that check. Also keep apart generating candidates, scoring candidates and updating parameters with the scores: picking the high-scoring answer at inference time is not yet RL training.</p>
 
 <figure class="anim" id="A07" data-anim="A07">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A07-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A07-cap"><span class="fig-no">Animation A07 · 17 s</span>How a group of answers becomes a training signal. Left: four preset answer cards for the same prompt, with rewards 0, 0, 1, 1; the mean line 0.5 and standard deviation 0.5 appear, and the numbers on the cards turn into advantages −1, −1, +1, +1. Right: the probability ratio ρ sweeps from 0.5 to 1.5; with a positive advantage (green line) the value is clipped flat after ρ>1.2 and stays at 1.2; with a negative advantage (orange line) the min at ρ=1.5 is still −1.5 and is not cut. Finally the KL distance between the reference policy π<sub>ref</sub> (grey bars) and the current policy π<sub>θ</sub> (purple bars) is drawn on its own; the KL is computed from these two illustrative distributions and the value is only illustrative. It sits in a separate box from “the old policy π<sub>old</sub> is only used for the ratio”. <span class="flag">Formula teaching · preset answers · no LLM called</span></figcaption>
+  <figcaption id="A07-cap"><span class="fig-no">Animation A07 · 17 s</span>Rewards 0, 0, 1, 1 become advantages −1, −1, +1, +1. Watch which curve flattens once the ratio exceeds 1.2.<span class="flag">Formula teaching · preset answers · no LLM called</span></figcaption>
 </figure>
 
 <div class="lab" id="I07">
@@ -576,68 +828,20 @@
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
-<p class="bridge">That is the end of the reward branch. The architecture branch below does not depend on GRPO: it goes back to C02, C04 and C05 to discuss how to connect vision-language understanding to action generation.</p>
-</section>
-
-<!-- C08 -->
-<section id="c08" class="kb-sub">
-<h3><span class="sec-no">C08</span>Architecture branch: connecting vision-language understanding to an action expert</h3>
-<p class="oneline">In one sentence: make scene information the condition for action generation, while keeping the action’s own representation and training method.</p>
-<p class="bridge">The prerequisites are C02 (attention and caching), C04 (action representation) and C05 (generating actions).</p>
-<p>A <a class="term" href="#g-vlm">VLA</a> (vision-language-action model) can take images, language and proprioceptive state (the robot’s own readings, such as joint angles and gripper opening) as input and output actions. It may discretise actions into tokens or generate continuous actions; calling something a VLA does not settle its output representation.</p>
-<p>Pi-0 offers a concrete continuous-action case: a vision-language backbone processes images and text, while the tokens for actions and state use dedicated parameters, called the <a class="term" href="#g-expert">action expert</a>; the action distribution is learned with Flow Matching. The two parameter branches exchange information through attention. The idea helps in understanding Transformer designs that organise parameters by modality, but it differs from a sparse MoE where a gating network picks experts for each token: here, which tokens use which parameters is fixed in advance. <a href="https://arxiv.org/html/2410.24164v1">S10: Pi-0 §IV</a></p>
-<p>The general teaching data flow is:</p>
-<p class="keyline">observation and instruction → condition representation → conditional velocity field → action chunk → actuator or kinematic model</p>
-<p>This summarises an architectural pattern; it is not a copy of every detail of any one model.</p>
-<p>Multi-step action generation reuses the scene information over and over. If the attention structure keeps the prefix independent of the actions that change every iteration, the prefix’s K/V at each layer can be computed once and then used by the action part. Action tokens change every iteration, so their old K/V cannot be cached unconditionally. Changing the camera observation, the instruction, the model weights, the position handling or the access pattern can all invalidate the old cache, and the prefix must be recomputed. The cache stores each layer’s feature projections, not just the raw text; and it does not remove the work of new queries reading the old K/V.</p>
-<p>An action expert makes continuous action modelling convenient, but it still needs suitable data, action scaling, frequency and closed-loop evaluation. Attaching different action representations to the same vision-language backbone does not automatically yield transferable control.</p>
-
-<figure class="anim" id="A08" data-anim="A08">
-  <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A08-cap"></svg></div>
-  <div class="anim-controls"></div>
-  <figcaption id="A08-cap"><span class="fig-no">Animation A08 · 17 s</span>A fixed condition and a changing action. Left: 6 prefix positions (4 illustrative image patches and 2 word tokens) pass through two illustrative layers in turn; each layer produces K/V labelled with its layer number and stores them in green cache cells. Right: 2 action positions go through 4 generation iterations, and the action values change every time; every iteration reads the same prefix cache (flashing orange outline), while the action’s own K/V are recomputed each time (purple). The counter keeps pace: positions recomputed per layer are 6+2k with the cache and 8k without, so 14 versus 32 after the 4th iteration. Then the instruction changes from “go left” to “go right”, every prefix cache cell is marked invalid (orange dashes), and 6 positions are recomputed (the cache row gains another 6, 20 in total) before generation can continue with the new instruction. <span class="flag">Two layers and 6+2 positions are self-built illustrations · the count is not FLOPs or latency</span></figcaption>
-</figure>
-
-<div class="lab" id="I08">
-  <h4 class="lab-h"><span class="lab-no">Lab I08</span>Which repeated work does the cache save?<span class="flag">Teaching count</span></h4>
-  <p class="small">Prefix P=6 positions, action H=2 positions. The count is the <strong>number of positions recomputed per layer (a teaching simplification)</strong>, not FLOPs, GPU time or a speed-up.</p>
-  <div class="lab-bar"><span class="small">Generation iterations N</span>
-    <div class="seg-ctl i08-n" role="group" aria-label="Number of generation iterations N">
-      <button type="button" data-v="1">1</button><button type="button" data-v="4" aria-pressed="true">4</button><button type="button" data-v="8">8</button>
-    </div>
-  </div>
-  <label><input type="checkbox" class="i08-leak"> Let the prefix read the changing action (change the attention mask)</label>
-  <div class="lab-bar">
-    <button type="button" class="btn i08-obs">New observation (new camera frame)</button>
-    <button type="button" class="btn i08-rebuild">Rebuild prefix cache</button>
-    <button type="button" class="btn i08-reset">Restore default example</button><span class="lab-mode">Default values</span>
-  </div>
-  <svg class="lab-viz i08-viz" role="img" aria-label="I08 diagram: prefix cache state, action positions and recompute count"></svg>
-  <div class="lab-panel i08-out" aria-live="polite"></div>
-  <ol class="small i08-log" aria-label="Cache event log"></ol>
-  <p class="lab-note">Cache events are shown step by step as logic; real hardware latency is not simulated. QK reads, other operators, memory traffic and hardware are not counted.</p>
-</div>
-
-<div class="quiz" data-explain="It is still needed. The cache only saves regenerating the reusable prefix representation (each layer’s K/V); in every iteration, the new action’s Q still has to read the prefix’s old K/V to do attention.">
-  <p class="quiz-q">Q08: Once the prefix K/V are cached, do we no longer need to compute the new action’s attention to the prefix?</p>
-  <div class="quiz-opts" role="group" aria-label="Options">
-    <button type="button" data-why="It’s the other way round: what is saved is the prefix’s K/V; the action’s K/V are recomputed every iteration, and the new Q still reads the prefix’s K/V.">Wrong: the cache only saves computing the action tokens’ K/V</button>
-    <button type="button" data-why="The action K/V change every time, so the action part cannot reuse an old cache.">Wrong, but the action’s own K/V can be cached too</button>
-    <button type="button" data-correct>Wrong: the new Q still has to read the old K/V for attention</button>
-  </div>
-  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
-  <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
-</div>
-<p class="bridge">A VLA answers “what to do”. The last branch asks a different question: what happens after we do it?</p>
+<p class="bridge">Rewards can score a route after a trial. If the box just moved, can we compare the consequences before driving?</p>
 </section>
 
 <!-- C09 -->
 <section id="c09" class="kb-sub">
 <h3><span class="sec-no">C09</span>Prediction branch: what does a latent world model actually predict?</h3>
-<p class="oneline">In one sentence: turn observations into a useful internal representation, then predict how that representation changes over time and with actions.</p>
-<p class="bridge">The prerequisites are C01 (targets and losses) and C04 (consequences of actions). C08 can optionally connect to it, but does not have to.</p>
+<p class="oneline">Turn observations into a useful internal representation, then predict how that representation changes over time and with actions.</p>
+<p>Move the box from (3,0) to (3,2). Keep both control tables. The upper route reaches (3,2) at second three, the lower one (3,−2). The robot’s position on the upper route is identical across scenes. The collision label has changed.</p>
+<p>Take a different training record from the same video. Keep the current frame oₜ, the action aₜ and the following frame oₜ₊₁. An encoder E maps the frame into a latent state zₜ. A predictor F takes zₜ and aₜ and predicts the next state. Compare it with E(oₜ₊₁). To imagine three steps, feed predictions back in after the first step. Errors can accumulate. This example assumes a useful fixed encoder. If both networks learn together, we must prevent the trivial solution of encoding every scene identically.</p>
+<p>One hand-written encoder stores pose and box centre. A second stores only pose. With the second encoder the two scenes present identical inputs, so the predictor cannot recover the fact that the box moved. It can predict the robot’s next position perfectly and still miss the collision.</p>
+<p><a href="https://arxiv.org/html/2301.04104v2">DreamerV3, equation 1</a> also keeps a recurrent history. When a real image arrives the encoder updates the state estimate. During imagined steps the dynamics model predicts from history and actions, and heads such as the reward predictor evaluate the result. A visual feature extractor alone leaves both jobs open.</p>
 <p>An <a class="term" href="#g-ae">autoencoder</a> first encodes <code>z=E(o)</code> and then decodes <code>ô=D(z)</code>. z is a kind of <a class="term" href="#g-latent">latent representation</a>. The training objective decides which information it must keep: if it reconstructs RGB, colour and texture may matter a lot; if it predicts some visual feature, the target is closer to whatever that feature space keeps. Compression does not automatically give you “semantics”, and it does not guarantee that the details needed for control survive.</p>
 <p>A <a class="term" href="#g-wm">world model</a> adds one more thing: predicting the future. A simplified form is <code>ẑ<sub>t+1</sub>=F(z<sub>t</sub>, a<sub>t</sub>)</code>; complex systems may also depend on history, random latent variables and other conditions. Conditioning on the action says “what happens if I take this action”; video prediction without action conditioning can also model the future, but it cannot be used directly as a reliable simulator under arbitrary interventions. Dreamer is a representative case of using a latent environment model to imagine the future and learn behaviour. <a href="https://arxiv.org/html/2301.04104v2">S14: DreamerV3</a></p>
+<details class="aside"><summary>Further reading · DINO, JEPA and DeltaTok</summary>
 <p>Three common names play different roles (<a class="term" href="#g-dino">DINO / JEPA / DeltaTok</a>). They are not the same kind of autoencoder, and not all of them can predict the consequences of actions on their own. You can skip this table; just remember: an encoder ≠ a world model.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>Method</th><th>What it helps explain here</th><th>What it should not be mistaken for</th></tr></thead>
@@ -648,13 +852,15 @@
   </tbody>
 </table></div>
 <p>Sources: <a href="https://arxiv.org/abs/2304.07193v2">S15: DINOv2</a>, <a href="https://arxiv.org/html/2301.08243v3">S12: I-JEPA</a>, <a href="https://deltatok.github.io/">S16: DeltaTok project page</a>. A DeltaTok token is a continuous vector; it is kept here as an advanced example, and you do not need its full training recipe first.</p>
+</details>
 <p>Predicting features may reduce the burden of modelling pixel detail, but whether it is cheaper depends on the encoder, sequence length, feature dimension and decoding needs. If the representation misses the obstacle, no predictor downstream, however strong, can recover information that is not in this observation. If the encoder and predictor are learned together, you also have to prevent representation collapse, where every input is encoded to the same vector; the specific remedies depend on the training design.</p>
 <p>A VLA answers “what to do” and a world model answers “what will happen”. They can be combined to evaluate candidates, and a policy can also be learned without an explicit world model. Predicting several possible futures runs into C03’s many-answer problem too; compression only changes the representation and does not by itself resolve uncertainty.</p>
+<p class="small">The lab reduces the map to two steps to isolate what the predictor can still answer without the box coordinates.</p>
 
 <figure class="anim" id="A09" data-anim="A09">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A09-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A09-cap"><span class="fig-no">Animation A09 · 18 s</span>Which judgement does a dropped detail affect? In both scenes the robot starts at (0,0); in scene A the box is at (2,0), in scene B at (2,2); the full features keep four coordinates [x, y, ox, oy]. After dropping the obstacle features, both scenes compress to the same vector [0, 0]. After the same two steps to the right, the robot is at (2,0) in both: position is predictable. But in A it overlaps the box at step 2 and in B it does not, and a predictor that only sees [x, y] cannot tell them apart, so the collision row says “not enough info”. The real outcome is revealed only in the separate “ground truth” row below, which the predictor cannot read. <span class="flag">Thought experiment with hand-written state encodings · not real DINO, JEPA or DeltaTok output</span></figcaption>
+  <figcaption id="A09-cap"><span class="fig-no">Animation A09 · 18 s</span>Both scenes end at (2,0), but only one produces a collision. Removing obstacle coordinates makes the scenes indistinguishable.<span class="flag">Thought experiment with hand-written state encodings · not real DINO, JEPA or DeltaTok output</span></figcaption>
 </figure>
 
 <div class="lab" id="I09">
@@ -696,6 +902,11 @@
 <!-- ============ 5 PUTTING IT TOGETHER ============ -->
 <section id="s5" class="kb-sec">
 <h2><span class="sec-no">5</span>Putting it together: what to look for when reading an action-model paper</h2>
+<p>Cover the model name. The inputs are two images, an instruction and joint readings. The network returns [50,d] ten times for one observation. The controller runs at 20 Hz and requests a new frame every eight rows. How long until the next observation? What reaches the controller? If the robot misses a moved box, where would you check first?</p>
+<details class="aside"><summary>Check your reasoning</summary>
+<p>Eight actions cover 8/20 = 0.4 seconds, before communication and scheduling overhead. Check whether the tensor feeds an integrator or a direct decoder. In the π₀ example, finish the loop, restore the units and take the execution prefix. Check that the next call received a fresh frame, that old context was discarded and that the representation retained the box. Investigate a future predictor only if the system actually uses one.</p>
+</details>
+<p>Now read <a href="https://arxiv.org/html/2410.24164v1">π₀ Fig. 9</a>. Compare an overall instruction to bag groceries with a human specifying each item. The robot still has to decide how to grasp and move it. The authors report gains from human guidance and smaller gains from high-level model guidance. Model size and initialisation both change when comparing π₀ with π₀-small. The figure cannot isolate the effect of pretraining alone.</p>
 <p><strong>First draw the inputs and outputs.</strong> Does the input include images, language, robot state and history? Is the output text, actions, future observations, or several heads at once? Don’t guess from the model’s name.</p>
 <p><strong>Then find the prediction target.</strong> Is the action a coordinate, a velocity, joint values or a discrete id? Does the network predict the action directly, or noise, or a velocity field? This is where <a href="#c01">C01</a>, <a href="#c04">C04</a> and <a href="#c05">C05</a> explain why the losses and sampling differ.</p>
 <p><strong>Next, look at the dependencies.</strong> Who can attend to whom? Which conditions stay fixed during sampling? Are the conditions for caching met? These decide the computation in <a href="#c02">C02</a> and <a href="#c08">C08</a>.</p>
@@ -731,13 +942,15 @@
     <tr id="S07"><th>S07</th><td><a href="https://rectifiedflow.github.io/blog/2024/intro/">Rectified Flow authors’ tutorial</a>, 2024; <a href="https://arxiv.org/abs/2209.03003">original paper</a>, 2022/ICLR 2023</td><td>C05, interpolation versus ODE paths; direct teaching value</td><td>This lesson fixes its time convention explicitly; the toy does not reproduce a real network</td></tr>
     <tr id="S08"><th>S08</th><td><a href="https://www.cs.toronto.edu/~hinton/absps/distillation.pdf">Distilling the Knowledge in a Neural Network</a>, 2015</td><td>C06, the teacher-student idea; basic background</td><td>The generative-distillation mapping here is a teaching summary</td></tr>
     <tr id="S09"><th>S09</th><td><a href="https://arxiv.org/html/2311.18828v2">One-step Diffusion with Distribution Matching Distillation</a>, read 2023 v2, later at CVPR 2024</td><td>C06, §3 combining distribution matching with regression; a concrete later mechanism</td><td>Image research; not extrapolated to action results</td></tr>
-    <tr id="S10"><th>S10</th><td><a href="https://arxiv.org/html/2410.24164v1">Pi-0</a>, 2024 v1</td><td>C02/C08, §IV VLM + action expert, prefix K/V cache; a concrete architecture case</td><td>Only the mechanism description is used; the paper’s specific sampling counts are not treated as a general setting</td></tr>
+    <tr id="S10"><th>S10</th><td><a href="https://arxiv.org/html/2410.24164v1">Pi-0</a>, 2024 v1</td><td>§IV · Fig. 3, 9 · App. B, D · Table I</td><td>Architecture, trials and timings for the reported configurations</td></tr>
     <tr id="S11"><th>S11</th><td><a href="https://arxiv.org/abs/1707.06347v2">Proximal Policy Optimization Algorithms</a>, 2017</td><td>C07, the PPO objective; background for GRPO</td><td>The lesson does not give a full PPO implementation</td></tr>
     <tr id="S12"><th>S12</th><td><a href="https://arxiv.org/html/2301.08243v3">I-JEPA</a>, 2023 v3</td><td>C01/C09, prediction in representation space, target encoder; contrast with pixel reconstruction</td><td>Image representation learning, not the same as an action-conditioned future model</td></tr>
     <tr id="S13"><th>S13</th><td><a href="https://arxiv.org/html/2402.03300v3">DeepSeekMath</a>, 2024 v3</td><td>C07, §4.1 the original GRPO; primary source for the method</td><td>The single teaching term for group advantage is not full training; no claim that every later GRPO recipe is the same</td></tr>
     <tr id="S14"><th>S14</th><td><a href="https://arxiv.org/html/2301.04104v2">DreamerV3</a>, read 2024 v2</td><td>C09, latent dynamics and learning behaviour in imagination; a concrete combination case</td><td>Its task scores are not used and no reproduction is claimed</td></tr>
     <tr id="S15"><th>S15</th><td><a href="https://arxiv.org/abs/2304.07193v2">DINOv2</a>, read 2024 v2</td><td>C09, the role of visual representations; to separate encoders from world models</td><td>The abstract is not used to infer it is sufficient for every control task</td></tr>
     <tr id="S16"><th>S16</th><td><a href="https://deltatok.github.io/">DeltaTok/DeltaWorld project page</a>, CVPR 2026; <a href="https://arxiv.org/abs/2604.04913">paper</a></td><td>C09, compressing feature changes between frames; a later engineering idea for representations</td><td>Project page read; unreproduced benchmarks are not used as performance guarantees</td></tr>
+    <tr id="S17"><th>S17</th><td><a href="https://arxiv.org/html/2406.09246v1">OpenVLA</a></td><td>C08 · Fig. 2, §3.2</td><td>Original action quantisation</td></tr>
+    <tr id="S18"><th>S18</th><td><a href="https://github.com/Physical-Intelligence/openpi/blob/215abfb217dbac7d5f1273282331b9b1866c0479/src/openpi/models/pi0.py#L105-L279">openpi · 215abfb</a></td><td>C08 · pi0.py, 105–279</td><td>Static reading of the π₀ branch</td></tr>
   </tbody>
 </table></div>
 
@@ -752,7 +965,7 @@
     <tr><th>C05</th><td>C01/C03</td><td>S06/S07; the Gaussian-mixture interaction is an analytic derivation</td></tr>
     <tr><th>C06</th><td>C05</td><td>S08/S09; the discrete KL comparison is a self-built example</td></tr>
     <tr><th>C07</th><td>C01</td><td>S11/S13; KL can be used straight from this chapter’s definition, with C06 for cross-reading</td></tr>
-    <tr><th>C08</th><td>C02/C04/C05</td><td>S10; the position-recompute count is an explicit simplification</td></tr>
+    <tr><th>C08</th><td>C02/C04/C05</td><td>S10/S17/S18; the position-recompute count is an explicit simplification</td></tr>
     <tr><th>C09</th><td>C01/C04</td><td>S12/S14/S15/S16; the information-removal example is a self-built thought experiment</td></tr>
   </tbody>
 </table></div>
@@ -776,7 +989,7 @@
       <tr><td>C05</td><td><a href="#A05">A05</a></td><td><a href="#I05">I05</a></td><td>Q05, Q05b</td><td>Interpolation targets and integrated sampling side by side</td></tr>
       <tr><td>C06</td><td><a href="#A06">A06</a></td><td><a href="#I06">I06</a></td><td>Q06</td><td>Paired targets kept apart from distribution differences</td></tr>
       <tr><td>C07</td><td><a href="#A07">A07</a></td><td><a href="#I07">I07</a></td><td>Q07</td><td>Rewards become relative advantages and enter the surrogate</td></tr>
-      <tr><td>C08</td><td><a href="#A08">A08</a></td><td><a href="#I08">I08</a></td><td>Q08</td><td>Fixed K/V are reused and become invalid when the condition changes</td></tr>
+      <tr><td>C08</td><td><a href="#A08">A08</a></td><td><a href="#I08">I08</a></td><td>Q08</td><td>Read out updates, finish sampling, then execute</td></tr>
       <tr><td>C09</td><td><a href="#A09">A09</a></td><td><a href="#I09">I09</a></td><td>Q09</td><td>Removing features changes which questions can be answered</td></tr>
     </tbody>
   </table></div>
