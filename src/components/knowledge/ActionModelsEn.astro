@@ -1,0 +1,12 @@
+---
+// Interactive course, English edition: From prediction to action (deep learning, Flow Matching, VLAs and world models).
+// Translated from src/knowledge/action-models. It reuses that folder's calc.js and article.css, so numbers and
+// layout stay identical; only text lives here. Bundle it standalone with: node scripts/build-standalone.mjs action-models-en
+import html from '../../knowledge/action-models-en/article.html?raw';
+import '../../knowledge/action-models/article.css';
+import '../../knowledge/action-models-en/article.css';
+---
+<Fragment set:html={html} />
+<script>
+  import '../../knowledge/action-models-en/main.js';
+</script>

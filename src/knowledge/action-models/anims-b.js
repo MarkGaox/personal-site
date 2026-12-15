@@ -58,7 +58,7 @@ export const A05 = {
     const f1 = fieldArrows(g1, sx, sy);
     const main = s('path', { class: 'ln ln-tgt' }, g1);
     const z0 = s('circle', { cx: sx(-1), cy: sy(0), r: 6, class: 'f-mut' }, g1);
-    const z0t = T(g1, sx(-1), sy(0) + 30, 'z=−1', 'lbl-s', 'middle');
+    const z0t = T(g1, sx(-1) - 10, sy(0) - 8, 'z=−1', 'lbl-s', 'end');
     const a0 = diamond(g1, sx(2), sy(1), 8, 'f-tgt');
     const a0t = T(g1, sx(2) + 12, sy(1) + 18, 'a=2', 'lbl-s t-tgt');
     const xt = s('circle', { r: 6.5, class: 'f-act' }, g1);

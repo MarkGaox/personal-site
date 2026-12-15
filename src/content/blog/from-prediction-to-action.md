@@ -5,6 +5,7 @@ summary: 以“机器人绕过箱子到对面”为贯穿案例，用 10 段原�
 lang: zh
 tags: [interactive, robotics, generative-models, world-models]
 interactive: action-models
+translation: from-prediction-to-action-en
 timeNote: 建议 75–90 分钟（含演示）
 ---
 

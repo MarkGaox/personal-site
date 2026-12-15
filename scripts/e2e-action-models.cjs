@@ -1,13 +1,17 @@
-// Browser checks for the 《从预测到行动》 article (labs, boundaries, player timeline, a11y basics).
+// Browser checks for the 《从预测到行动》 article and its English edition (labs, boundaries, player timeline, a11y basics).
+// The page language is read from the article root, and text needles switch with tx(zh, en); numbers are shared.
 // Needs Playwright (not a site dependency) and a running build:
 //   npx astro build && npx astro preview --port 4321 &
 //   node scripts/e2e-action-models.cjs [http://localhost:4321/blog/from-prediction-to-action/]
+//   node scripts/e2e-action-models.cjs http://localhost:4321/blog/from-prediction-to-action-en/
 const { chromium } = require('playwright');
 const URL = process.argv[2] || 'http://localhost:4321/blog/from-prediction-to-action/';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); };
 const has = (txt, s) => txt.includes(s);
+let isEn = false;
+const tx = (zh, en) => (isEn ? en : zh);
 
 (async () => {
   const browser = await chromium.launch();
@@ -17,6 +21,8 @@ const has = (txt, s) => txt.includes(s);
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(URL, { waitUntil: 'networkidle' });
+  isEn = (await page.locator('.kb.am').getAttribute('lang')) === 'en';
+  console.log(`page language: ${isEn ? 'en' : 'zh'}`);
   const out = (id) => page.locator(`#${id} .lab-panel`).first().innerText();
   const click = (sel) => page.locator(sel).first().click();
   const slide = (sel, v) => page.locator(sel).first().evaluate((el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }, v);
@@ -42,31 +48,31 @@ const has = (txt, s) => txt.includes(s);
   await page.locator('#cmap .cm-node[data-id="C08"]').focus();
   await page.keyboard.press('Enter');
   const cm = await page.locator('#cmap .cmap-panel').innerText();
-  ok('keyboard: Enter on C08 shows its prerequisites', has(cm, 'C02') && has(cm, 'C04') && has(cm, 'C05') && !/必要前置[^\n]*C07/.test(cm));
+  ok('keyboard: Enter on C08 shows its prerequisites', has(cm, 'C02') && has(cm, 'C04') && has(cm, 'C05') && !(isEn ? /Prerequisites[^\n]*C07/ : /必要前置[^\n]*C07/).test(cm));
   await page.locator('#cmap .cmap-go').click();
   ok('jump link goes to #c08', (await page.evaluate(() => location.hash)) === '#c08');
 
   // ---------- I01 ----------
   let t = await out('I01');
-  ok('I01 default ŷ=1, L=4', has(t, '预测 ŷ\n1') && has(t, '损失 L\n4'));
+  ok('I01 default ŷ=1, L=4', has(t, tx('预测 ŷ\n1', 'Prediction ŷ\n1')) && has(t, tx('损失 L\n4', 'Loss L\n4')));
   await click('#I01 .i01-step');
   t = await out('I01');
-  ok('I01 one step 1→2, loss 4→1', has(t, '2（由 1 更新而来）') && has(t, '1（更新前 4）'));
+  ok('I01 one step 1→2, loss 4→1', has(t, tx('2（由 1 更新而来）', '2 (updated from 1)')) && has(t, tx('1（更新前 4）', '1 (before: 4)')));
   await click('#I01 .i01-src button[data-v="self"]');
   const t2 = await out('I01');
-  ok('I01 source switch keeps numbers', has(t2, '2（由 1 更新而来）') && has(t2, '自监督'));
+  ok('I01 source switch keeps numbers', has(t2, tx('2（由 1 更新而来）', '2 (updated from 1)')) && has(t2, tx('自监督', 'self-supervised')));
   await click('#I01 .i01-task button[data-v="cls"]');
   t = await out('I01');
   ok('I01 classification default p=0.8, L=0.22314355', has(t, '0.8') && has(t, '0.22314355'), t.split('\n').slice(0, 6).join(' | '));
-  ok('I01 mode badge shows exploring', has(await page.locator('#I01 .lab-mode').innerText(), '探索中'));
+  ok('I01 mode badge shows exploring', has(await page.locator('#I01 .lab-mode').innerText(), tx('探索中', 'Exploring')));
   await click('#I01 .i01-reset');
-  ok('I01 reset restores default badge', (await page.locator('#I01 .lab-mode').innerText()) === '当前为默认值');
+  ok('I01 reset restores default badge', (await page.locator('#I01 .lab-mode').innerText()) === tx('当前为默认值', 'Default values'));
 
   // ---------- I02 ----------
   t = await out('I02');
   ok('I02 φ=0 output 2.68941421', has(t, '2.68941421'));
   await click('#I02 .i02-preset button[data-v="q"]');
-  ok('I02 φ=π/4 output 5', /输出\n10·w2 = 5\b/.test(await out('I02')));
+  ok('I02 φ=π/4 output 5', (isEn ? /Output\n10·w2 = 5\b/ : /输出\n10·w2 = 5\b/).test(await out('I02')));
   await click('#I02 .i02-preset button[data-v="0"]');
   await page.locator('#I02 .i02-mask').check();
   t = await out('I02');
@@ -77,10 +83,10 @@ const has = (txt, s) => txt.includes(s);
 
   // ---------- I03 ----------
   t = await out('I03');
-  ok('I03 default a*=0, L=4, hits section', has(t, 'a* = 2 − 4p = 0') && has(t, '= 4') && has(t, '落在障碍截面内'));
+  ok('I03 default a*=0, L=4, hits section', has(t, 'a* = 2 − 4p = 0') && has(t, '= 4') && has(t, tx('落在障碍截面内', 'inside the box slice')));
   await click('#I03 .i03-preset button[data-v="0.75"]');
   t = await out('I03');
-  ok('I03 p=0.75 → a*=−1, L=3, not in section', has(t, '= −1') && has(t, 'L(a*) = 3') && has(t, '不在障碍截面内'));
+  ok('I03 p=0.75 → a*=−1, L=3, not in section', has(t, '= −1') && has(t, 'L(a*) = 3') && has(t, tx('不在障碍截面内', 'outside the box slice')));
   await click('#I03 .i03-reset');
 
   // ---------- I04 ----------
@@ -89,32 +95,32 @@ const has = (txt, s) => txt.includes(s);
   ok('I04 default exact (0.63661977, 0.63661977)', has(t, '0.63661977'));
   await click('#I04 .i04-preset button[data-v="w0"]');
   t = await out('I04');
-  ok('I04 ω=0 straight line, zero error', has(t, '(1, 0)') && has(t, 'ω=0') && /端点误差\n0 m/.test(t));
+  ok('I04 ω=0 straight line, zero error', has(t, '(1, 0)') && has(t, 'ω=0') && (isEn ? /End-point error\n0 m/ : /端点误差\n0 m/).test(t));
   await click('#I04 .i04-reset');
   await click('#I04 .i04-preset button[data-v="v0"]');
   t = await out('I04');
-  ok('I04 v=0 rotates in place', has(t, '(0, 0)') && has(t, '原地转动'));
+  ok('I04 v=0 rotates in place', has(t, '(0, 0)') && has(t, tx('原地转动', 'turns on the spot')));
   await click('#I04 .i04-reset');
   await click('#I04 .i04-play');
   await page.waitForTimeout(1200);
   const mid = await page.locator('#I04 .i04-viz').innerHTML();
-  const mTime = mid.match(/物理时间 t = ([\d.]+) s/);
-  ok('I04 playback shows physical time separately from playhead', mTime && +mTime[1] > 0 && +mTime[1] < 1 && /播放进度 \d+%/.test(mid), mTime && mTime[1]);
+  const mTime = mid.match((isEn ? /physical time t = ([\d.]+) s/ : /物理时间 t = ([\d.]+) s/));
+  ok('I04 playback shows physical time separately from playhead', mTime && +mTime[1] > 0 && +mTime[1] < 1 && (isEn ? /playback \d+%/ : /播放进度 \d+%/).test(mid), mTime && mTime[1]);
   await page.waitForTimeout(2600);
 
   // ---------- I05 ----------
   t = await out('I05');
   ok('I05 default z=−1, N=8 → −2.080879402', has(t, '−2.080879402'));
-  ok('I05 256 reference −2.232533839 labelled as reference', has(t, '−2.232533839') && has(t, '不是精确真解'));
+  ok('I05 256 reference −2.232533839 labelled as reference', has(t, '−2.232533839') && has(t, tx('不是精确真解', 'not the exact solution')));
   const svgTxt = await page.locator('#I05 .i05-viz').innerHTML();
   ok('I05 all step counts listed: 0, −1.928886, −2.197361', has(svgTxt, '>0<') && has(svgTxt, '−1.928886') && has(svgTxt, '−2.197361'));
   await click('#I05 .i05-n button[data-v="1"]');
   t = await out('I05');
-  ok('I05 N=1 → 0, not a distilled model', /N=1 终点\n0\b/.test(t) && has(t, '不是一步蒸馏'));
+  ok('I05 N=1 → 0, not a distilled model', (isEn ? /N=1 end\n0\b/ : /N=1 终点\n0\b/).test(t) && has(t, tx('不是一步蒸馏', 'not what a one-step distilled model')));
   await click('#I05 .i05-z button[data-v="0"]');
   await click('#I05 .i05-n button[data-v="32"]');
   t = await out('I05');
-  ok('I05 z=0 stays 0 (symmetric case)', /N=32 终点\n0\b/.test(t) && has(t, '对称特例'));
+  ok('I05 z=0 stays 0 (symmetric case)', (isEn ? /N=32 end\n0\b/ : /N=32 终点\n0\b/).test(t) && has(t, tx('对称特例', 'symmetric special case')));
   await click('#I05 .i05-mode button[data-v="train"]');
   t = await out('I05');
   ok('I05 training τ=0.5 → x=0.5, u=3', has(t, '= 0.5') && has(t, 'u = a − z = 3'));
@@ -123,12 +129,12 @@ const has = (txt, s) => txt.includes(s);
   // ---------- I06 ----------
   t = await out('I06');
   for (const v of ['0.595108067', '1.272965676', '1.581212771', '0.633434562']) ok(`I06 table shows ${v}`, has(t, v));
-  ok('I06 negative term kept', has(t, '−0.064378') && has(t, '未裁剪'));
-  ok('I06 only A/B: Forward→qA, Reverse→qB', has(t, 'Forward 选 qA') && has(t, 'Reverse 选 qB'));
+  ok('I06 negative term kept', has(t, '−0.064378') && has(t, tx('未裁剪', 'not clipped')));
+  ok('I06 only A/B: Forward→qA, Reverse→qB', has(t, tx('Forward 选 qA', 'Forward picks qA')) && has(t, tx('Reverse 选 qB', 'Reverse picks qB')));
   await click('#I06 .i06-allow button[data-v="ABC"]');
   await click('#I06 .i06-q button[data-v="C"]');
   t = await out('I06');
-  ok('I06 p=q gives 0 and both pick qC', /= 0 nats/.test(t) && has(t, '都选 qC'));
+  ok('I06 p=q gives 0 and both pick qC', /= 0 nats/.test(t) && has(t, tx('都选 qC', 'both directions pick qC')));
   await click('#I06 .i06-reset');
 
   // ---------- I07 ----------
@@ -140,8 +146,8 @@ const has = (txt, s) => txt.includes(s);
   ok('I07 A=−1, ρ=1.5 → −1.5 (not clipped)', /s = min\(…\) = −1\.5/.test(await out('I07')));
   await click('#I07 .i07-preset button[data-v="same"]');
   t = await out('I07');
-  ok('I07 identical rewards → A all 0, no relative signal', has(t, '[0, 0, 0, 0]') && has(t, '没有相对优势信号'));
-  ok('I07 never shows a fake success rate', !(await page.locator('#I07').innerText()).match(/成功率\s*\d/));
+  ok('I07 identical rewards → A all 0, no relative signal', has(t, '[0, 0, 0, 0]') && has(t, tx('没有相对优势信号', 'no relative signal')));
+  ok('I07 never shows a fake success rate', !(await page.locator('#I07').innerText()).match((isEn ? /success rate\s*\d/i : /成功率\s*\d/)));
   await click('#I07 .i07-reset');
 
   // ---------- I08 ----------
@@ -153,26 +159,26 @@ const has = (txt, s) => txt.includes(s);
   await click('#I08 .i08-n button[data-v="4"]');
   await page.locator('#I08 .i08-leak').check();
   t = await out('I08');
-  ok('I08 prefix reads action → cache not applicable, 32/32', has(t, '不适用') && has(t, '计数回到 32'));
+  ok('I08 prefix reads action → cache not applicable, 32/32', has(t, tx('不适用', 'Does not apply')) && has(t, tx('计数回到 32', 'goes back to 32')));
   await page.locator('#I08 .i08-leak').uncheck();
   await click('#I08 .i08-obs');
-  ok('I08 new observation invalidates cache', has(await out('I08'), '失效'));
+  ok('I08 new observation invalidates cache', has(await out('I08'), tx('失效', 'Invalid')));
   await click('#I08 .i08-rebuild');
-  ok('I08 rebuild restores valid cache', has(await out('I08'), '重建完成'));
+  ok('I08 rebuild restores valid cache', has(await out('I08'), tx('重建完成', 'Rebuilt')));
   await click('#I08 .i08-reset');
 
   // ---------- I09 ----------
   t = await out('I09');
-  ok('I09 A full right×2 hits at step 2', has(t, '第 2 步'));
+  ok('I09 A full right×2 hits at step 2', has(t, tx('第 2 步', 'at step 2')));
   await click('#I09 .i09-scene button[data-v="B"]');
-  ok('I09 B full right×2 no hit', has(await out('I09'), '都 > 0.25'));
+  ok('I09 B full right×2 no hit', has(await out('I09'), tx('都 > 0.25', 'is > 0.25')));
   await click('#I09 .i09-rep button[data-v="pos"]');
   t = await out('I09');
-  ok('I09 position rep: position computed, collision unknown', has(t, '(2, 0)') && has(t, '信息不足'));
-  ok('I09 truth hidden until revealed', has(await page.locator('#I09 .i09-viz').innerHTML(), '已遮住'));
+  ok('I09 position rep: position computed, collision unknown', has(t, '(2, 0)') && has(t, tx('信息不足', 'Not enough information')));
+  ok('I09 truth hidden until revealed', has(await page.locator('#I09 .i09-viz').innerHTML(), tx('已遮住', 'hidden')));
   await page.locator('#I09 .i09-reveal').check();
   const v9 = await page.locator('#I09 .i09-viz').innerHTML();
-  ok('I09 reveal shows truth separately; predictor still unknown', has(v9, '真实结果') && has(await out('I09'), '信息不足'));
+  ok('I09 reveal shows truth separately; predictor still unknown', has(v9, tx('真实结果', 'Real outcome')) && has(await out('I09'), tx('信息不足', 'Not enough information')));
   ok('I09 element counts 4/2 and 12,288', has(t, '12,288'));
   await click('#I09 .i09-reset');
 
@@ -186,12 +192,12 @@ const has = (txt, s) => txt.includes(s);
     await q.locator('.quiz-retry').click();
     await q.locator('.quiz-opts button[data-correct]').click();
     const fb2 = await q.locator('.quiz-fb').innerText();
-    ok(`quiz ${i + 1} wrong → reason + retry; right → answer`, has(fb, '还差一点') && retryVisible && has(fb2, '答对了'));
+    ok(`quiz ${i + 1} wrong → reason + retry; right → answer`, has(fb, tx('还差一点', 'Not quite')) && retryVisible && has(fb2, tx('答对了', 'Correct')));
   }
   await page.locator('#final input[value="C01"]').check();
   for (const c of ['C02', 'C03', 'C04', 'C05', 'C08']) await page.locator(`#final input[value="${c}"]`).check();
   await click('#final .final-go');
-  ok('closing exercise accepts the minimal set', has(await page.locator('#final .final-out').innerText(), '正好是最小集合'));
+  ok('closing exercise accepts the minimal set', has(await page.locator('#final .final-out').innerText(), tx('正好是最小集合', 'Exactly the minimal set')));
 
   ok('no console errors (labs)', errors.length === 0, errors.join(' | '));
 
@@ -261,7 +267,7 @@ const has = (txt, s) => txt.includes(s);
   await pr.goto(URL, { waitUntil: 'networkidle' });
   await pr.locator('#A05').scrollIntoViewIfNeeded(); await pr.waitForTimeout(800);
   const rmState = await pr.evaluate(() => { const p = window.__kb.players.find((x) => x.fig.id === 'A05'); return { playing: p.playing, t: p.t, d: p.duration, mode: p.modeEl.textContent }; });
-  ok('reduced motion: no autoplay, final keyframe shown, step mode explained', !rmState.playing && rmState.t === rmState.d && rmState.mode.includes('逐步'));
+  ok('reduced motion: no autoplay, final keyframe shown, step mode explained', !rmState.playing && rmState.t === rmState.d && rmState.mode.includes(tx('逐步', 'step')));
   await rm.close();
 
   // ---------- narrow ----------

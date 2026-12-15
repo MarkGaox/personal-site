@@ -1,6 +1,6 @@
 // Bundle an interactive knowledge article into one self-contained HTML file.
 // Usage: node scripts/build-standalone.mjs [article] [output.html]
-//   article: multimodality (default) | goodput | multimodality-en | goodput-en | action-models
+//   article: multimodality (default) | goodput | multimodality-en | goodput-en | action-models | action-models-en
 // The page uses the same article.html / article.css / *.js that the site uses.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -23,6 +23,14 @@ const ARTICLES = {
     title: '从预测到行动：深度学习、Flow Matching、VLA 与世界模型',
     description: '以“机器人绕过箱子到对面”为贯穿案例，用 10 段原理动画和 9 个动手区，从损失与 Attention 走到 Flow Matching、蒸馏、GRPO、VLA 与潜在世界模型。',
     meta: '交互式通用课程 · 资料核对 2026-12-14 · 所有数值为本地计算的教学算例',
+  },
+  'action-models-en': {
+    lang: 'en',
+    title: 'From prediction to action: deep learning, Flow Matching, VLAs and world models',
+    description: 'One running example, a robot going around a box, with 10 process animations and 9 hands-on labs: from loss and attention to Flow Matching, distillation, GRPO, VLAs and latent world models.',
+    meta: 'Interactive course · sources checked 2026-12-14 · every number is a teaching example computed locally',
+    // Shares the Chinese edition's stylesheet; its own article.css only overrides the CSS-generated labels.
+    css: ['../action-models/article.css', 'article.css'],
   },
   'multimodality-en': {
     lang: 'en',
@@ -52,10 +60,11 @@ const bundle = await build({
   output: { format: 'iife', minify: false },
 });
 const js = bundle.output[0].code;
-const [html, css] = await Promise.all([
+const [html, ...cssParts] = await Promise.all([
   readFile(resolve(dir, 'article.html'), 'utf8'),
-  readFile(resolve(dir, 'article.css'), 'utf8'),
+  ...(article.css || ['article.css']).map((f) => readFile(resolve(dir, f), 'utf8')),
 ]);
+const css = cssParts.join('\n');
 
 // Minimal copy of the site's design tokens so the page looks the same on its own.
 const base = `

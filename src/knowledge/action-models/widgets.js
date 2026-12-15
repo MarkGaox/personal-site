@@ -659,7 +659,7 @@ export function initI05() {
       T(g2, 14, 216, '在 (xτ, τ) 处的条件平均。', 'lbl-s');
       T(g2, 14, 254, '推理时没有 a：切到“采样”看看。', 'lbl-s t-act');
       out.innerHTML = `<dl><dt>插值点</dt><dd>x<sub>τ</sub> = −1 + 3τ = <b>${fmt(x, 6)}</b></dd><dt>监督速度</dt><dd>u = a − z = <b>${fmt(u, 6)}</b>（与 τ 无关）</dd>
-        <dt>注意</dt><dd>这是固定配对的训练监督，不是整个人群的推理场。</dd></dl>`;
+        <dt>注意</dt><dd>这是固定配对的训练监督，不是整个数据分布上的推理速度场。</dd></dl>`;
       return;
     }
     const states = C.fmSample(st.z, st.N), ref = C.fmSample(st.z, C.FM_REF);
@@ -936,7 +936,7 @@ export function initI09() {
     out.innerHTML = `<dl><dt>表示</dt><dd>${st.rep === 'full' ? `完整 [x, y, ox, oy] = [${feat.join(', ')}]，<b>4</b> 个标量` : `位置 [x, y] = [${feat.join(', ')}]，<b>2</b> 个标量；场景 A 与 B 的表示完全相同`}</dd>
       <dt>预测位置</dt><dd>r<sub>next</sub> = r + a，${st.k} 步后 = (<b>${pr.end.x}</b>, <b>${pr.end.y}</b>)${st.rep === 'pos' ? ' <span class="ok">位置仍可计算</span>' : ''}</dd>
       <dt>预测碰撞</dt><dd>${pr.collision === 'unknown' ? '<span class="unk">信息不足：表示里没有障碍位置，预测器无法判断</span>' : pr.collision.hit ? `<span class="bad">第 ${pr.collision.step} 步节点距障碍中心 ≤ 0.25 m</span>` : '<span class="ok">各节点距障碍中心都 > 0.25 m</span>'}</dd>
-      <dt>元素计数</dt><dd>完整 4 个、位置 2 个；一张 64×64 RGB 图是 ${C.RGB_ELEMS.toLocaleString('en-US')} 个通道值。只是元素数，不是实测压缩率。</dd></dl>`;
+      <dt>元素计数</dt><dd>完整 4 个、位置 2 个；作为对比，一张 64×64 RGB 图是 ${C.RGB_ELEMS.toLocaleString('en-US')} 个通道值。只是元素数，不是实测压缩率。</dd></dl>`;
   }
   draw();
   redraws.push(draw);
