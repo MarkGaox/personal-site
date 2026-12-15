@@ -75,7 +75,8 @@ export function eulerAt(pts, t) {
   const a = pts[k], b = pts[k + 1];
   if (!b) return a;
   const f = Math.min(1, Math.max(0, (t - a.t) / dt));
-  return { t, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, th: a.th, k };
+  // The heading stays at the step's start value during a step; at the step's end it is the new state.
+  return { t, x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, th: f >= 1 - 1e-9 ? b.th : a.th, k };
 }
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 

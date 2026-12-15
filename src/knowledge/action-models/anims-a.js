@@ -45,12 +45,16 @@ export const A00 = {
     const sN = (ss) => { const f = ss * 10, i = Math.min(9, Math.floor(f)); return lerp(noise[i], noise[i + 1], f - i); };
     const pathL = s('path', { class: 'ln ln-act ln-dash' }, g1);
     const pathR = s('path', { class: 'ln ln-act' }, g1);
-    const trail = s('path', { class: 'ln ln-acc ln-thick' }, g1);
+    const trail = s('path', { class: 'ln ln-act ln-thick' }, g1);
     const lblL = T(g1, sx(1.6), sy(1.75), '候选：左绕', 'lbl-s t-act', 'middle');
     const lblR = T(g1, sx(1.6), sy(-1.75) + 12, '候选：右绕', 'lbl-s t-act', 'middle');
     const ghost = robot(g1, 10, 'robot r-ghost');
     ghost.set(sx(5.6), sy(0), 0);
-    const ghostLbl = T(g1, sx(5.6) - 4, sy(0) - 24, '预测的未来 ẑ', 'tag', 'end');
+    // The predicted future sits at the goal while the real robot is still on its way, so the two never overlap.
+    const ghostLbl = s('g', {}, g1);
+    T(ghostLbl, 292, 84, '预测：会到这里 ẑ', 'tag', 'end');
+    s('line', { x1: sx(5.6), y1: 90, x2: sx(5.6), y2: sy(0) - 14, class: 'ln ln-mut ln-dash ln-thin' }, ghostLbl);
+    T(g1, sx(0), 263, 'x=0', 'tag', 'middle'); T(g1, sx(6), 263, 'x=6 m', 'tag', 'end');
     const rb = robot(g1, 11, 'robot r-act');
     // ---- flow panel
     frame(g2, 320, 314, '数据流：三种预测对象');
@@ -74,7 +78,7 @@ export const A00 = {
     
     const eBox = rect(g2, 16, 220, 200, 44, { rx: 8, class: 'box' });
     T(g2, 24, 237, '执行 → 运动（积分）', 'lbl-s');
-    const eTxt = T(g2, 24, 256, '', 'lbl-num');
+    const eTxt = T(g2, 24, 256, '', 'lbl-s');
     const fBox = s('g', {}, g2);
     rect(fBox, 226, 148, 86, 62, { rx: 8, class: 'box-dash' });
     T(fBox, 232, 166, '② 未来状态', 'lbl-s');
@@ -87,8 +91,11 @@ export const A00 = {
     T(rBox, 232, 258, '结果好不好', 'tag');
     T(rBox, 232, 276, '可选 · C07', 'tag');
     const rAr = arrow(g2, 216, 252, 225, 252, 'arrow a-dash');
-    const back = s('path', { d: 'M300 222 C 318 160, 318 80, 232 58', class: 'ln ln-mut ln-dash ln-thin' }, g2);
-    const backLbl = T(g2, 304, 138, '反馈→训练', 'tag', 'end');
+    // Reward feeds back to the action generator (C07): route around the future-state box into the action box.
+    const back = s('g', {}, g2);
+    s('path', { d: 'M312 246 C 320 210, 320 142, 296 141 L 232 141 Q 222 141 218 152', class: 'ln ln-mut ln-dash ln-thin' }, back);
+    s('path', { d: 'M0 0 L-8 -4.5 L-8 4.5 Z', transform: 'translate(216.5 157) rotate(110)', class: 'arrow-head' }, back);
+    const backLbl = T(g2, 312, 136, '奖励→更新参数', 'tag', 'end');
     const main = T(g2, 16, 302, '主链：理解输入 → 生成动作 → 执行', 'lbl-b');
     const arIn = arrow(g2, 116, 64, 116, 85, 'arrow');
     const arC = arrow(g2, 116, 142, 116, 151, 'arrow');
@@ -122,7 +129,7 @@ export const A00 = {
       });
       drawArrow(arA, prog(t, 8.6, 9));
       // phase 3: integrate along the right path
-      const u = prog(t, 9, 13, (x) => x);
+      const u = 0.65 * prog(t, 9, 13, (x) => x);
       const [rx, ry] = sR(u), [nx, ny] = sR(Math.min(1, u + 0.01));
       const [bx, by] = sR(Math.max(0, u - 0.01));
       rb.set(rx, ry, angDeg(bx, by, nx, ny));
@@ -228,7 +235,8 @@ export const A01 = {
       drawArrow(upd, prog(t, 5, 6.3));
       set(lDot, { cx: ix(yhat), cy: iy(L) }); fade(lDot, t, 3, 3.6);
       fade(axes1, t, 14, 15);
-      // classification
+      // classification: the whole right panel fades in when its part of the story starts
+      op(g2, 0.25 + 0.75 * prog(t, 8.6, 9.2));
       const pl = prog(t, 9, 10);
       lgBars.forEach((el, i) => { const v = [a0, 0][i]; const hh = (120 - lg(v)) * pl; set(el, { y: 120 - hh, height: Math.max(0.5, hh) }); });
       lgTxt.forEach((el, i) => { const v = [a0, 0][i]; el.setAttribute('y', lg(v) - 5 - (1 - pl) * (120 - lg(v))); el.textContent = i ? '0' : 'ln4≈1.386'; op(el, pl); });
@@ -268,9 +276,10 @@ export const A02 = {
     const k1t = T(g1, ox + u - 4, oy + 28, 'K1=(1,0)', 'lbl-s t-img', 'middle');
     const k2 = arrow(g1, ox, oy, ox, oy - u, 'arrow a-img');
     const k2t = T(g1, ox + 8, oy - u + 4, 'K2=(0,1)', 'lbl-s t-img');
-    const q = arrow(g1, ox, oy + 0.01, ox + u * Math.SQRT2, oy + 0.01, 'arrow a-act');
-    const qt = T(g1, ox + u * Math.SQRT2 - 4, oy - 12, 'Q=√2(1,0)', 'lbl-s t-act');
-    const proj1 = s('line', { x1: ox, y1: oy + 9, x2: ox + u * Math.SQRT2, y2: oy + 9, class: 'ln ln-acc' }, g1);
+    // Q points the same way as K1; draw it 12 px above the axis so K1 stays visible.
+    const q = arrow(g1, ox, oy - 12, ox + u * Math.SQRT2, oy - 12, 'arrow a-act');
+    const qt = T(g1, ox + u * Math.SQRT2 - 4, oy - 22, 'Q=√2(1,0)', 'lbl-s t-act', 'middle');
+    const proj1 = T(g1, ox + u * Math.SQRT2 + 8, oy - 8, '与 K1 同向', 'tag');
     const d1 = T(g1, 16, 52, 'Q·K1 = √2，÷√2 = 1', 'lbl-num');
     const d2 = T(g1, 16, 72, 'Q·K2 = 0，÷√2 = 0', 'lbl-num');
     const maskX = s('g', {}, g1);
@@ -284,14 +293,15 @@ export const A02 = {
     const scCell = cols.map((x) => rect(g2, x, 48, 68, 28, { rx: 6, class: 'cell' }));
     const scTxt = cols.map((x) => T(g2, x + 34, 67, '', 'lbl-num', 'middle'));
     const expT = T(g2, 14, 96, '', 'tag');
-    const wBar = cols.map((x) => rect(g2, x, 108, 0, 28, { rx: 6, class: 'f-soft-act' }));
+    const wBar = cols.map((x) => rect(g2, x + 1, 109, 0, 26, { rx: 5, class: 'f-soft-act' }));
     const wTxt = cols.map((x) => T(g2, x + 34, 127, '', 'lbl-num', 'middle'));
     cols.forEach((x) => rect(g2, x, 108, 68, 28, { rx: 6, fill: 'none', class: 'cell', 'fill-opacity': 0 }));
     const vCell = cols.map((x, i) => { const g = s('g', {}, g2); rect(g, x, 168, 68, 28, { rx: 6, class: 'f-soft-img' }); T(g, x + 34, 187, i ? '10' : '0', 'lbl-num', 'middle'); return g; });
     const outBox = rect(g2, 150, 242, 154, 30, { rx: 8, class: 'f-soft-acc' });
     const outTxt = T(g2, 227, 263, '', 'lbl-xl t-acc', 'middle');
     const links = cols.map((x) => s('line', { x1: x + 34, y1: 196, x2: 227, y2: 242, class: 'ln ln-act' }, g2));
-    const contr = cols.map((x) => T(g2, x + 34, 218, '', 'tag', 'middle'));
+    // Contributions sit on two separate lines at the left, so they never run into each other.
+    const contr = cols.map((x, i) => T(g2, 14, 214 + i * 16, '', 'tag'));
     void outBox;
     return (t) => {
       drawArrow(k1, prog(t, 0, 0.8)); fade(k1t, t, 0.3, 0.8);
@@ -305,18 +315,18 @@ export const A02 = {
       // scores
       scTxt.forEach((el, i) => { el.textContent = i === 1 && masked && pm > 0.5 ? '−∞' : fmt(r0.scaled[i], 4); op(el, prog(t, 2.6 + i * 0.6, 3.2 + i * 0.6)); });
       scCell[1].setAttribute('class', masked && pm > 0.5 ? 'cell-bad' : 'cell');
-      expT.textContent = t < 4 ? '' : 'e¹ = 2.7183，e⁰ = 1，和 = 3.7183';
+      expT.textContent = t < 4 ? '' : (masked && pm > 0.5 ? 'e¹ = 2.7183，e^(−∞) = 0，和 = 2.7183' : 'e¹ = 2.7183，e⁰ = 1，和 = 3.7183');
       fade(expT, t, 4, 4.8);
       // weights: unmasked -> masked
       const pw = prog(t, 5, 7);
       const w = r0.w.map((v, i) => lerp(v, r1.w[i], pm) * pw + 0 * (1 - pw));
-      wBar.forEach((el, i) => el.setAttribute('width', (68 * w[i]).toFixed(2)));
+      wBar.forEach((el, i) => el.setAttribute('width', (66 * w[i]).toFixed(2)));
       wTxt.forEach((el, i) => { el.textContent = fmt(lerp(r0.w[i], r1.w[i], pm), 4); op(el, pw); });
       vCell.forEach((g, i) => fade(g, t, 8 + i * 0.4, 8.6 + i * 0.4));
       const pc = prog(t, 9, 11);
       const wNow = r0.w.map((v, i) => lerp(v, r1.w[i], pm));
       links.forEach((el, i) => { el.setAttribute('stroke-width', (1 + 9 * wNow[i]).toFixed(2)); op(el, pc * (0.25 + 0.75 * wNow[i])); });
-      contr.forEach((el, i) => { el.textContent = `${fmt(wNow[i], 4)}×${i ? 10 : 0} = ${fmt(wNow[i] * C.ATT.V[i], 4)}`; op(el, pc); });
+      contr.forEach((el, i) => { el.textContent = `位置${i + 1}：${fmt(wNow[i], 4)} × ${i ? 10 : 0} = ${fmt(wNow[i] * C.ATT.V[i], 4)}`; op(el, pc); });
       const out = 10 * wNow[1] * pc;
       outTxt.textContent = fmt(out, 4); op(outTxt, pc > 0 ? 1 : 0);
     };
@@ -339,9 +349,9 @@ export const A03 = {
     for (let x = 0; x <= 6; x++) s('line', { x1: sx(x), y1: 50, x2: sx(x), y2: 270 }, grid);
     for (let y = -2; y <= 2; y++) s('line', { x1: 24, y1: sy(y), x2: 296, y2: sy(y) }, grid);
     const obst = s('circle', { cx: sx(3), cy: sy(0), r: sx(3.5) - sx(3), class: 'obst' }, g1);
-    T(g1, sx(3), sy(0) + 4, '箱', 'tag', 'middle');
-    s('circle', { cx: sx(0), cy: sy(0), r: 5, class: 'f-mut' }, g1); T(g1, sx(0) + 4, sy(0) + 18, '(0,0)', 'tag');
-    diamond(g1, sx(6), sy(0), 6, 'f-tgt'); T(g1, sx(6) - 4, sy(0) + 18, '(6,0)', 'tag', 'end');
+    T(g1, sx(3) + 26, sy(0) - 18, '箱', 'tag');
+    s('circle', { cx: sx(0), cy: sy(0), r: 5, class: 'f-mut' }, g1); T(g1, sx(0) + 4, sy(0) + 24, '(0,0)', 'tag');
+    diamond(g1, sx(6), sy(0), 6, 'f-tgt'); T(g1, sx(6) - 4, sy(0) + 24, '(6,0)', 'tag', 'end');
     const N = 60;
     const up = [], dn = [], av = [];
     for (let i = 0; i <= N; i++) { const ss = i / N; up.push([sx(6 * ss), sy(C.demoY(ss, 1))]); dn.push([sx(6 * ss), sy(C.demoY(ss, -1))]); av.push([sx(6 * ss), sy(0)]); }
@@ -355,7 +365,7 @@ export const A03 = {
       return g;
     });
     const sec = s('line', { x1: sx(3), y1: 50, x2: sx(3), y2: 270, class: 'ln ln-err ln-dash ln-thin' }, g1);
-    const hit = T(g1, sx(3) + 6, 64, 'x=3：平均落在障碍截面内', 'lbl-s t-err');
+    const hit = T(g1, sx(3) + 6, 64, 'x=3：平均撞上障碍', 'lbl-s t-err');
     frame(g2, 320, 300, 'x=3 截面：目标与损失');
     const ax = sc(-3, 3, 40, 296);
     const ny = 80;
@@ -368,6 +378,8 @@ export const A03 = {
     const ly = sc(0, 13, 270, 140);
     s('line', { x1: 40, y1: 270, x2: 296, y2: 270, class: 'axis' }, g2);
     s('line', { x1: 40, y1: 140, x2: 40, y2: 270, class: 'axis' }, g2);
+    for (let v = -3; v <= 3; v++) T(g2, ax(v), 284, String(v).replace('-', '−'), 'tag', 'middle');
+    T(g2, 300, 270, 'a', 'tag'); T(g2, 46, 148, 'L', 'tag');
     T(g2, 168, 126, 'L(a) = ½(a+2)² + ½(a−2)² = a² + 4', 'tag', 'middle');
     const lpts = []; for (let v = -3; v <= 3.0001; v += 0.05) lpts.push([ax(v), ly(C.sectionLoss(v, 0.5))]);
     const lc = s('path', { class: 'ln ln-mut' }, g2);

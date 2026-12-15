@@ -23,6 +23,15 @@ function fieldArrows(g, sx, sy) {
   return fg;
 }
 
+// Append base+subscript pairs as tspans, e.g. sub(el, ['π', 'old']) renders π with a subscript "old".
+function sub(el, ...pairs) {
+  for (const [base, low] of pairs) {
+    s('tspan', {}, el).textContent = base;
+    const lo = s('tspan', { 'baseline-shift': 'sub', 'font-size': '0.72em' }, el); lo.textContent = low;
+  }
+  return el;
+}
+
 /* ================= A05 flow matching: training vs sampling ================= */
 export const A05 = {
   duration: 20,
@@ -40,6 +49,7 @@ export const A05 = {
       for (const v of [-2, -1, 0, 1, 2]) { s('line', { x1: sx(v), y1: 290, x2: sx(v), y2: 294, class: 'tick' }, g); T(g, sx(v), 306, String(v).replace('-', '−'), 'tag', 'middle'); }
       s('line', { x1: 34, y1: 80, x2: 304, y2: 80, class: 'ln ln-mut ln-thin ln-dot' }, g);
       T(g, 30, 294, 'τ=0', 'tag', 'end'); T(g, 30, 84, 'τ=1', 'tag', 'end');
+      T(g, 304, 320, '动作值 x', 'tag', 'end');
     };
     // ---- training
     frame(g1, 320, 380, '训练 · 已知端点 z 和 a', 'pn-train');
@@ -64,7 +74,7 @@ export const A05 = {
     T(cross, 14, 348, `平均 → 条件平均速度 v(0, 0.5) = ${fmt(C.fmVelocity(0, 0.5), 3)}`, 'lbl-s t-act');
     // ---- sampling
     frame(g2, 320, 380, '采样 · 只知道噪声，没有 a', 'pn-sample');
-    T(g2, 14, 46, '跟随速度场（解析场）', 'tag t-act');
+    T(g2, 14, 46, '跟随速度场', 'tag t-act');
     axes(g2);
     const f2 = fieldArrows(g2, sx, sy);
     const dens = []; for (let x = -3.2; x <= 3.2001; x += 0.05) dens.push([sx(x), 76 - C.targetDensity(x) * 22]);
@@ -138,7 +148,7 @@ export const A06 = {
     frame(g1, 320, 362, '逐样本配对：同一个 z');
     T(g1, 14, 52, '教师：多步求解 T(z)', 'lbl-s t-tgt');
     T(g1, 14, 196, '学生：一步输出 G(z)', 'lbl-s t-act');
-    const outT = [250, 200, 270], outG = [244, 210, 262];
+    const outT = [250, 200, 270], outG = [232, 214, 252];
     const rows = [0, 1, 2].map((i) => {
       const yT = 76 + i * 34, yG = 220 + i * 34;
       const g = s('g', {}, g1);
@@ -149,10 +159,13 @@ export const A06 = {
       s('circle', { cx: 40, cy: yG, r: 11, class: 'f-soft-mut' }, gg); T(gg, 40, yG + 5, `z${i + 1}`, 'tag', 'middle');
       const one = arrow(gg, 56, yG, outG[i] - 8, yG, 'arrow a-act');
       const gD = s('circle', { cx: outG[i], cy: yG, r: 6, class: 'f-act' }, gg);
-      const pair = s('path', { d: `M${outT[i]} ${yT + 8} C ${outT[i] + 40} ${(yT + yG) / 2}, ${outG[i] + 40} ${(yT + yG) / 2}, ${outG[i]} ${yG - 8}`, class: 'ln ln-err ln-dash ln-thin' }, g1);
+      // Pairing: copy the teacher's answer for the same z onto the student's row, so the gap is a short horizontal segment.
+      const pair = s('g', {}, g1);
+      diamond(pair, outT[i], yG, 6, 'f-tgt');
+      s('line', { x1: Math.min(outG[i], outT[i]) + 6, y1: yG + 12, x2: Math.max(outG[i], outT[i]) - 6, y2: yG + 12, class: 'ln ln-err ln-dash' }, pair);
       return { g, gg, steps, tD, one, gD, pair };
     });
-    const pairT = T(g1, 306, 186, '‖G(z)−T(z)‖² 逐个对齐', 'tag t-err', 'end');
+    const pairT = T(g1, 306, 330, '◆ 同一 z 的教师答案；橙线 = 误差，逐个对齐', 'tag t-err', 'end');
     frame(g2, 320, 362, '分布匹配：三格 p 与候选 q');
     const P0 = C.KL_P, QA = C.KL_Q.A, QB = C.KL_Q.B;
     const by = sc(0, 1, 150, 50);
@@ -175,7 +188,7 @@ export const A06 = {
     const cTxt = [0, 1, 2].map((i) => T(g2, 64 + i * 96, cz, '', 'tag', 'middle'));
     // result table
     const tab = s('g', {}, g2);
-    T(tab, 150, 294, 'Forward', 'tag', 'middle'); T(tab, 250, 294, 'Reverse', 'tag', 'middle');
+    T(tab, 14, 294, '★ 该方向最小', 'tag'); T(tab, 150, 294, 'Forward', 'tag', 'middle'); T(tab, 250, 294, 'Reverse', 'tag', 'middle');
     T(tab, 14, 314, 'qA 覆盖', 'lbl-s'); T(tab, 14, 334, 'qB 左峰', 'lbl-s');
     const vals = {
       FA: C.forwardKL(P0, QA).total, FB: C.forwardKL(P0, QB).total, RA: C.reverseKL(P0, QA).total, RB: C.reverseKL(P0, QB).total,
@@ -202,7 +215,7 @@ export const A06 = {
         const q = key[1] === 'A' ? QA : QB;
         const res = key[0] === 'F' ? C.forwardKL(P0, q) : C.reverseKL(P0, q);
         const pk = prog(t, 10 + idx * 1.35, 10.6 + idx * 1.35);
-        cTitle.textContent = `${name}：逐项${key[0] === 'F' ? ' p·ln(p/q)' : ' q·ln(q/p)'}，可为负`;
+        cTitle.textContent = t >= 15.4 ? `${name} 的逐项（四组都在动手区 I06）` : `${name}：逐项${key[0] === 'F' ? ' p·ln(p/q)' : ' q·ln(q/p)'}，可为负`;
         res.terms.forEach((v, i) => {
           const hh = Math.min(44, Math.abs(v) * 30) * pk;
           set(cBars[i], { y: v >= 0 ? cz - hh : cz, height: Math.max(0.3, hh), class: v >= 0 ? 'f-soft-act' : 'f-soft-err' });
@@ -247,7 +260,7 @@ export const A07 = {
     T(g1, 26, ry(0) + 4, '0', 'tag', 'end'); T(g1, 26, ry(1) + 4, '1', 'tag', 'end');
     const band = rect(g1, 30, ry(G.mean + G.std), 270, ry(G.mean - G.std) - ry(G.mean + G.std), { class: 'f-soft-mut', opacity: 0.45 });
     const mean = s('line', { x1: 30, y1: ry(G.mean), x2: 300, y2: ry(G.mean), class: 'ln ln-mut ln-dash' }, g1);
-    const meanT = T(g1, 300, ry(G.mean) - 6, `均值 ${fmt(G.mean, 2)} · std ${fmt(G.std, 2)}（÷4）`, 'tag', 'end');
+    const meanT = T(g1, 300, ry(G.mean) - 6, `均值 ${fmt(G.mean, 2)} · 标准差 ${fmt(G.std, 2)}（分母 4）`, 'tag', 'end');
     const dots = R.map((r, i) => s('circle', { cx: cards[i].x + 33, cy: ry(r), r: 7, class: 'f-mut' }, g1));
     const advT = T(g1, 14, 284, 'A = (r − 均值) / std = (r − 0.5) / 0.5', 'lbl-s');
     const aLbl = T(g1, 14, 308, '', 'tag');
@@ -256,7 +269,10 @@ export const A07 = {
     rect(g2, px(0.8), 48, px(1.2) - px(0.8), 142, { class: 'clipband' });
     T(g2, px(1), 62, 'clip 区间', 'tag', 'middle');
     s('line', { x1: 40, y1: py(0), x2: 300, y2: py(0), class: 'axis' }, g2);
-    for (const v of [0.5, 1, 1.5]) T(g2, px(v), py(0) + 14, `ρ=${v}`, 'tag', 'middle');
+    s('line', { x1: 40, y1: 48, x2: 40, y2: 190, class: 'axis' }, g2);
+    for (const v of [1, -1]) T(g2, 36, py(v) + 4, v > 0 ? '1' : '−1', 'tag', 'end');
+    T(g2, 36, py(0) + 4, '0', 'tag', 'end'); T(g2, 46, 56, 's', 'tag');
+    for (const v of [0.5, 1, 1.5]) T(g2, px(v) + (v === 0.5 ? 4 : 0), py(0) + 14, `ρ=${v}`, 'tag', v === 0.5 ? 'start' : 'middle');
     const curP = s('path', { class: 'ln ln-tgt ln-thick' }, g2), curN = s('path', { class: 'ln ln-err ln-thick' }, g2);
     const mP = s('circle', { r: 5.5, class: 'f-tgt' }, g2), mN = s('circle', { r: 5.5, class: 'f-err' }, g2);
     const tP = T(g2, 14, 214, '', 'lbl-num t-tgt'), tN = T(g2, 170, 214, '', 'lbl-num t-err');
@@ -266,12 +282,13 @@ export const A07 = {
     // reference KL part
     const kl = s('g', {}, g2);
     rect(kl, 14, 226, 140, 116, { rx: 8, class: 'box-dash' });
-    T(kl, 22, 244, '旧策略 π_old', 'lbl-s');
-    T(kl, 22, 264, '只用于概率比', 'tag'); T(kl, 22, 290, 'ρ = π_θ / π_old', 'lbl-num');
-    T(kl, 22, 330, '（采样这组答案时的策略）', 'tag');
+    sub(T(kl, 22, 244, '旧策略 ', 'lbl-s'), ['π', 'old']);
+    T(kl, 22, 264, '只用于概率比', 'tag');
+    sub(T(kl, 22, 290, 'ρ = ', 'lbl-num'), ['π', 'θ'], [' / π', 'old']);
+    T(kl, 22, 330, '采样时用的策略', 'tag');
     rect(kl, 164, 226, 142, 116, { rx: 8, class: 'f-soft-acc' });
-    T(kl, 172, 244, '参考策略 π_ref', 'lbl-s');
-    T(kl, 172, 262, '单独的 KL 惩罚项', 'tag');
+    sub(T(kl, 172, 244, '参考策略 ', 'lbl-s'), ['π', 'ref']);
+    T(kl, 172, 262, 'KL 项：灰 参考 · 紫 当前', 'tag');
     const ref = [0.25, 0.25, 0.25, 0.25], far = [0.1, 0.15, 0.3, 0.45];
     const rb = ref.map((v, i) => rect(kl, 176 + i * 30, 318 - v * 100, 10, v * 100, { class: 'f-mut' }));
     const cb = ref.map((v, i) => rect(kl, 188 + i * 30, 318, 10, 0, { class: 'f-act' }));
@@ -372,7 +389,7 @@ export const A08 = {
         L.act.forEach((c) => op(c, t >= 5 ? (reading === 1 ? 1 : 0.55) : 0.4));
         L.kvT.textContent = t >= 0.5 + li * 2 ? (t >= 12.4 && !(t >= 13 + li * 1.2 + 1.1) ? `层${li + 1} K/V：失效，重算中` : `层${li + 1} K/V：算一次，反复读`) : '';
       });
-      status.textContent = t < 4.6 ? '计算前缀 K/V…' : t < 12.4 ? '缓存有效 · 橙框＝本次迭代读取' : invalid ? '指令改变：旧缓存全部失效' : rebuilding ? '重建前缀缓存（6 个位置/层）' : '重建完成，继续生成';
+      status.textContent = t < 4.6 ? '计算前缀 K/V…' : t < 12.4 ? '缓存有效 · 橙框＝本次迭代读取' : invalid ? '指令改变：旧缓存全部失效' : rebuilding ? '重建前缀缓存（6 个位置/层）' : '重建完成，可按新指令生成';
       status.setAttribute('class', 'lbl-s ' + (invalid || rebuilding ? 't-err' : 't-tgt'));
       // phase 2: action iterations
       iterT.textContent = t < 5 ? '等待前缀…' : t < 12 ? `迭代 k = ${iter}/4` : '迭代完成（4 次）';
@@ -381,11 +398,12 @@ export const A08 = {
       aCells.forEach((el, j) => { el.textContent = fmt(lerp(aVals[ki][j], aVals[ki + 1][j], Math.min(1, fr * 1.6)), 2); });
       const kDone = t < 5 ? 0 : Math.min(4, Math.floor((t - 5) / 1.75 + 1e-9) + (t >= 12 ? 0 : 1));
       const kk = t >= 12 ? 4 : kDone;
-      const none = 8 * kk, cached = kk ? 6 + 2 * kk : (t >= 4.6 ? 6 : 0);
+      const rebuilt = t >= 15.6;
+      const none = 8 * kk, cached = rebuilt ? 20 : kk ? 6 + 2 * kk : (t >= 4.6 ? 6 : 0);
       set(bN, { width: W(none) }); set(bC, { width: W(cached) });
       set(tN, { x: 102 + W(none) }); tN.textContent = String(none);
-      set(tC, { x: 102 + W(cached) }); tC.textContent = String(cached);
-      reb.textContent = t >= 12.4 ? '新指令：前缀需重算 6 个位置/层后才能继续' : '';
+      set(tC, { x: 102 + W(cached) }); tC.textContent = rebuilt ? '14 + 6 = 20' : String(cached);
+      reb.textContent = rebuilt ? '重建也要算：有缓存一栏 +6（每层）' : t >= 12.4 ? '新指令：前缀需重算 6 个位置/层后才能继续' : '';
       fade(cond, t, 15.8, 16.6);
     };
   },
@@ -417,7 +435,7 @@ export const A09 = {
       s('line', { x1: sx(2) - 11, y1: sy(0) - 11, x2: sx(2) + 11, y2: sy(0) + 11, class: 'xmark' }, xm);
       s('line', { x1: sx(2) - 11, y1: sy(0) + 11, x2: sx(2) + 11, y2: sy(0) - 11, class: 'xmark' }, xm);
       // feature slots
-      T(g, 14, 222, '表示', 'lbl-s');
+      T(g, 14, 216, '初始', 'lbl-s'); T(g, 14, 232, '表示', 'lbl-s');
       const vals = [0, 0, o.ox, o.oy], names = ['x', 'y', 'ox', 'oy'];
       const slots = vals.map((v, i) => {
         const gg = s('g', {}, g);

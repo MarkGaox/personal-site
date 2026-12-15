@@ -28,7 +28,7 @@ const has = (txt, s) => txt.includes(s);
   ok('five Rungs labelled', [1, 2, 3, 4, 5].every((n) => rungs.some((r) => r.includes(`Rung ${n}`))));
   for (let i = 1; i <= 16; i++) ok(`source S${String(i).padStart(2, '0')} listed with a link`, await page.locator(`#S${String(i).padStart(2, '0')} a`).count() >= 1);
   ok('10 animations', await page.locator('figure.anim[data-anim]').count() === 10);
-  ok('9 quizzes', await page.locator('.quiz').count() === 9);
+  ok('10 quizzes', await page.locator('.quiz').count() === 10);
   for (let i = 0; i <= 9; i++) {
     const n = await page.locator(`#A0${i} svg.stage *`).count();
     ok(`A0${i} draws real SVG content`, n > 30, `${n} nodes`);
@@ -60,7 +60,7 @@ const has = (txt, s) => txt.includes(s);
   ok('I01 classification default p=0.8, L=0.22314355', has(t, '0.8') && has(t, '0.22314355'), t.split('\n').slice(0, 6).join(' | '));
   ok('I01 mode badge shows exploring', has(await page.locator('#I01 .lab-mode').innerText(), '探索中'));
   await click('#I01 .i01-reset');
-  ok('I01 reset restores default badge', (await page.locator('#I01 .lab-mode').innerText()) === '默认示例');
+  ok('I01 reset restores default badge', (await page.locator('#I01 .lab-mode').innerText()) === '当前为默认值');
 
   // ---------- I02 ----------
   t = await out('I02');
@@ -178,7 +178,7 @@ const has = (txt, s) => txt.includes(s);
 
   // ---------- quizzes ----------
   const quizzes = page.locator('.quiz');
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     const q = quizzes.nth(i);
     await q.locator('.quiz-opts button:not([data-correct])').first().click();
     const fb = await q.locator('.quiz-fb').innerText();
@@ -186,7 +186,7 @@ const has = (txt, s) => txt.includes(s);
     await q.locator('.quiz-retry').click();
     await q.locator('.quiz-opts button[data-correct]').click();
     const fb2 = await q.locator('.quiz-fb').innerText();
-    ok(`Q0${i + 1} wrong → reason + retry; right → answer`, has(fb, '还差一点') && retryVisible && has(fb2, '答对了'));
+    ok(`quiz ${i + 1} wrong → reason + retry; right → answer`, has(fb, '还差一点') && retryVisible && has(fb2, '答对了'));
   }
   await page.locator('#final input[value="C01"]').check();
   for (const c of ['C02', 'C03', 'C04', 'C05', 'C08']) await page.locator(`#final input[value="${c}"]`).check();

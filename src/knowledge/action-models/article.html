@@ -143,13 +143,14 @@
 <!-- ============ 3 TLDR ============ -->
 <section id="s3" class="kb-sec">
 <h2><span class="sec-no">3</span>TLDR 我学到了什么</h2>
+<p class="small">这些是学完后应该能做到的事；陌生的词会在对应章节解释。</p>
 <ul class="tldr">
   <li>我能分别回答“预测什么”“目标从哪里来”“用什么损失”，不会把自监督当成 MSE 的替代品。<a href="#c01">C01</a></li>
   <li>我能算一次 Attention，并说明缓存为何有条件地成立。<a href="#c02">C02</a>、<a href="#c08">C08</a></li>
   <li>我能用平方误差推导平均预测，也能解释为什么使用 MSE 的生成模型仍然可以产生多种答案。<a href="#c03">C03</a>、<a href="#c05">C05</a></li>
   <li>我能区分真实运动时间与生成算法的时间，正确写出两个积分过程。<a href="#c04">C04</a>、<a href="#c05">C05</a></li>
   <li>我能说明多步生成、一步蒸馏、逐样本拟合和分布匹配的区别。<a href="#c06">C06</a></li>
-  <li>我能判断 Forward KL 与 Reverse KL 在指定受限模型下的偏好，而不把“覆盖／寻峰”当作定理。<a href="#c06">C06</a></li>
+  <li>我能判断 Forward KL 与 Reverse KL 在指定受限模型下的偏好，而不把“Forward 一定覆盖所有峰、Reverse 一定只选一个峰”当作定理。<a href="#c06">C06</a></li>
   <li>我能解释 GRPO 的组内比较、PPO 式 clipping 与参考策略 KL 分别做什么。<a href="#c07">C07</a></li>
   <li>我能画出 VLA 和世界模型的不同输出：一个提出动作，一个预测后果。<a href="#c08">C08</a>、<a href="#c09">C09</a></li>
 </ul>
@@ -167,7 +168,7 @@
 <p class="oneline">一句话：先确定预测对象，再确定训练目标来源，最后选择衡量错误的方式。</p>
 <p class="skip">已经训练过神经网络？可以<a href="#c02">直接跳到 C02</a>，需要时再回来。</p>
 <p>假设我们想预测机器人下一刻的速度，这是一个<a class="term" href="#g-reg">回归</a>问题：输出一个连续数值。真实速度是 3，模型预测 1。单个标量的平方误差是 <code>(1−3)²=4</code>；预测越接近 3，误差越小。多个输出或样本通常还要取平均，这就是 <a class="term" href="#g-mse">MSE 均方误差</a>；不同实现的 reduction 方式（求和还是平均）需要核对。<a href="https://docs.pytorch.org/docs/2.15/generated/torch.nn.MSELoss.html">S01：MSELoss</a></p>
-<p>如果目标变成“左绕还是右绕”，这是<a class="term" href="#g-cls">分类</a>问题。网络先输出两个未归一化的分数，叫 <a class="term" href="#g-logits">logits</a>；Softmax 把它们变成和为 1 的概率。正确类别的概率为 0.8 时，负对数损失是 <code>−ln(0.8)≈0.2231</code>；只有 0.2 时则为 <code>1.6094</code>。这种损失叫<a class="term" href="#g-ce">交叉熵</a>，它惩罚对正确类别分配过低的概率。实际使用 PyTorch <code>CrossEntropyLoss</code> 时传入 logits，内部已经包含相应的归一化运算；不要先做一遍 Softmax 再把结果误当 logits 传入。<a href="https://docs.pytorch.org/docs/2.15/generated/torch.nn.modules.loss.CrossEntropyLoss.html">S02：CrossEntropyLoss</a></p>
+<p>如果目标变成“左绕还是右绕”，这是<a class="term" href="#g-cls">分类</a>问题。网络先输出两个未归一化的分数，叫 <a class="term" href="#g-logits">logits</a>；Softmax 把它们变成和为 1 的概率。正确类别的概率为 0.8 时，负对数损失是 <code>−ln(0.8)≈0.2231</code>；只有 0.2 时则为 <code>1.6094</code>。这种损失叫<a class="term" href="#g-ce">交叉熵</a>，它惩罚对正确类别分配过低的概率。（实现细节：PyTorch 的 <code>CrossEntropyLoss</code> 直接接收 logits。）<a href="https://docs.pytorch.org/docs/2.15/generated/torch.nn.modules.loss.CrossEntropyLoss.html">S02：CrossEntropyLoss</a></p>
 <p>网络参数通过梯度更新。直觉上，梯度告诉我们“把参数向哪个方向挪一点，损失会变化多少”，也就是损失对参数的变化率。它沿计算图向后传递，这就是反向传播。教学时可以先把“预测值本身”当成一个可调参数；真实模型里，优化器更新的是产生预测的权重。</p>
 <p class="formula"><var>L</var> = (<var>ŷ</var> − <var>y</var>)²，　∂<var>L</var>/∂<var>ŷ</var> = 2(<var>ŷ</var> − <var>y</var>)，　<var>ŷ</var> ← <var>ŷ</var> − <var>η</var> · 2(<var>ŷ</var> − <var>y</var>)</p>
 <p>“<a class="term" href="#g-ssl">自监督</a>”回答的是另一个问题：<strong>目标由谁提供？</strong>例如把文本后面的词藏起来，用真实后续词作目标；或把图像的一块遮住，用原图或其特征作目标。它仍然可以用交叉熵、平方误差或其他损失。自监督不等于没有目标，也不代表整个数据流程完全不需要人工参与。<a href="https://arxiv.org/html/2301.08243v3">S12：I-JEPA</a></p>
@@ -196,17 +197,18 @@
   <div class="i01-cls" hidden>
     <label class="slider">正确类别的 logit a <input type="range" min="-4" max="4" step="0.01" value="1.39" aria-label="logit a，−4 到 4"><output>ln 4</output></label>
   </div>
-  <div class="lab-bar"><button type="button" class="btn i01-reset">恢复默认示例</button><span class="lab-mode">默认示例</span></div>
+  <div class="lab-bar"><button type="button" class="btn i01-reset">恢复默认示例</button><span class="lab-mode">当前为默认值</span></div>
   <svg class="lab-viz i01-viz" role="img" aria-label="I01 图示：预测、目标、误差与损失曲线"></svg>
   <div class="lab-panel i01-out" aria-live="polite"></div>
+  <p class="try">把 ŷ 拖到 3，看损失和梯度怎样同时变成 0；再切换“目标来源”，确认数值不变。</p>
   <p class="lab-note">学习率固定 0.25，因此一步更新等于 ŷ ← ŷ − 0.5(ŷ − 3)。切换目标来源只改变“目标从哪里来”的示意与说明，<strong>损失数值不变</strong>，这是有意展示两根轴互相独立。数学在内存中保持全精度，只在显示时四舍五入。</p>
 </div>
 
 <div class="quiz" data-explain="可以是自监督。MSE 描述怎样衡量错误；自监督描述目标从哪里来。比如遮住下一时刻的速度、用真实测量值作目标，再用平方误差训练，就同时是 MSE 和自监督。">
   <p class="quiz-q">Q01：用了 MSE，就不能是自监督吗？</p>
   <div class="quiz-opts" role="group" aria-label="选项">
-    <button type="button" data-why="自监督只说明目标来自数据本身，没有规定损失形式。">对，自监督只能用交叉熵</button>
     <button type="button" data-correct>不对，MSE 也可以用于自监督：损失形式与目标来源是不同维度</button>
+    <button type="button" data-why="自监督只说明目标来自数据本身，没有规定损失形式。">对，自监督只能用交叉熵</button>
     <button type="button" data-why="自监督仍然有目标，只是目标由数据自身构造。">对，自监督没有目标，所以谈不上 MSE</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
@@ -223,9 +225,10 @@
 <p class="bridge">C01 说明了怎样学；这里要回答，模型在学的时候怎样把图像块、文字和状态里的相关信息聚到一起。</p>
 <p>序列里的每个位置叫一个 <a class="term" href="#g-token">token</a>，它可以装词编号对应的向量，也可以装一块图像的连续特征。一个向量可以提出查询 Q，其他位置提供 K 和 V（<a class="term" href="#g-qkv">Q / K / V</a>）。点积衡量匹配程度，缩放后经过 Softmax 得到权重，最终对 V 加权求和：</p>
 <p class="formula">Attention(<var>Q</var>, <var>K</var>, <var>V</var>) = softmax(<var>QK</var><sup>T</sup> / √<var>d</var><sub>k</sub> + <var>M</var>) <var>V</var></p>
+<p>d<sub>k</sub> 是 Q、K 向量的长度（维度）。除以 √d<sub>k</sub> 是为了在维度很大时不让点积过大、Softmax 变得过于尖锐；K<sup>T</sup> 表示把 K 转置，让每个 Q 和每个 K 两两做点积。</p>
 <p>M 是 <a class="term" href="#g-mask">attention mask</a>：允许访问的位置为 0，禁止的位置为负无穷，Softmax 之后权重就是 0。Q、K、V 通常由特征经过可学习线性投影得到，不是人工填写的关键词表。Self-attention 的三者来自同一序列；Cross-attention 的 Q 与 K/V 来自不同序列。多头机制在不同投影空间并行做类似运算。<a href="https://arxiv.org/html/1706.03762v7">S03：Transformer §3.2</a></p>
 <p><a class="term" href="#g-vlm">VLM</a>（视觉语言模型）常先把图像编码成特征，再与文字信息结合。结合方式可以是拼接后做 self-attention，也可以采用 cross-attention 等结构；视觉与文字并存，不自动意味着一定有单独的 cross-attention 层。<a href="https://arxiv.org/html/2410.24164v1">S10：Pi-0 §IV 的 VLM 输入示例</a></p>
-<p><strong><a class="term" href="#g-kv">KV cache</a> 是中间计算结果的缓存。</strong>当一个已处理前缀在后续计算里不变，并且 attention mask 不允许后面的变化反过来改变它，就可以复用每层对应的 K/V。改变图像、指令、模型权重、位置处理或访问关系，都可能使旧缓存失效。缓存保存的是每层的特征投影，不只是原始文字；它也没有免去新查询读取旧 K/V 的计算。C08 会把它用在动作生成上。</p>
+<p><strong><a class="term" href="#g-kv">KV cache</a> 是中间计算结果的缓存。</strong>序列里排在前面、已经处理过的位置（例如图像块和指令词）叫<strong>前缀</strong>。只要前缀不变，而且后面的内容不会反过来改变它，就可以把前缀每层的 K/V 存起来反复用。具体例子和成立条件见 <a href="#c08">C08</a>。</p>
 
 <figure class="anim" id="A02" data-anim="A02">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A02-cap"></svg></div>
@@ -249,9 +252,10 @@
     <button type="button" data-v="self" aria-pressed="true">Self：Q、K、V 来自同一序列</button>
     <button type="button" data-v="cross" aria-pressed="false">Cross：Q 来自动作序列，K/V 来自图文序列</button>
   </div>
-  <div class="lab-bar"><button type="button" class="btn i02-reset">恢复默认示例</button><span class="lab-mode">默认示例</span></div>
+  <div class="lab-bar"><button type="button" class="btn i02-reset">恢复默认示例</button><span class="lab-mode">当前为默认值</span></div>
   <svg class="lab-viz i02-viz" role="img" aria-label="I02 图示：查询向量、分数、权重与输出"></svg>
   <div class="lab-panel i02-out" aria-live="polite"></div>
+  <p class="try">把 φ 从 0° 拖到 90°，看输出怎样从约 2.69 变到约 7.31；勾选屏蔽后再拖，输出始终是 0。</p>
   <p class="lab-note">Self/Cross 切换只改变“Q 与 K/V 从哪里来”的示意。张量相同，数值就相同，界面不会凭空改变结果。该实验只验证机制，不解释某个真实注意力头的语义。</p>
 </div>
 
@@ -259,8 +263,8 @@
   <p class="quiz-q">Q02：图像和文字两个模态同时输入，就一定是 cross-attention 吗？</p>
   <div class="quiz-opts" role="group" aria-label="选项">
     <button type="button" data-why="两个模态可以先拼接成一条序列，再做 self-attention。">一定是，不同模态只能用 cross-attention 交换信息</button>
+    <button type="button" data-why="图像编码器只负责把图像变成特征；之后可以和文字拼接做 self-attention。是不是 cross-attention 要看 Q 与 K/V 的来源。">不一定；但只要模型里有图像编码器，就说明用了 cross-attention</button>
     <button type="button" data-correct>不一定，要看 Q 与 K/V 的来源及具体连接方式</button>
-    <button type="button" data-why="模态数量不决定注意力类型；单模态也可以用 cross-attention 连接两条序列。">只有三个以上模态才需要 cross-attention</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
@@ -297,18 +301,19 @@
       <button type="button" data-v="0.75" aria-pressed="false">p = 0.75</button>
     </div>
     <button type="button" class="btn i03-opt">把 a 设为最优 a*</button>
-    <button type="button" class="btn i03-reset">恢复默认示例</button><span class="lab-mode">默认示例</span>
+    <button type="button" class="btn i03-reset">恢复默认示例</button><span class="lab-mode">当前为默认值</span>
   </div>
   <svg class="lab-viz i03-viz" role="img" aria-label="I03 图示：两类示范、平均路径、障碍与截面损失曲线"></svg>
   <div class="lab-panel i03-out" aria-live="polite"></div>
+  <p class="try">把 p 改成 0.75，最优点 a* 会移到 −1，离开障碍截面。想一想：这算不算解决了问题？</p>
   <p class="lab-note">“命中障碍截面”只检查 x=3 这一处 |a*| ≤ 0.5，不是整条路径的碰撞检测，更不是安全验证。</p>
 </div>
 
 <div class="quiz" data-explain="不是。上面的平均效应只针对“单一确定性输出 + 平方误差”。含 MSE 不等于只能输出平均动作：预测对象与条件不同，结果就不同。C05 的 Flow Matching 用 MSE 拟合的是速度场，条件里还有随机起点和生成时间，仍能产生多种动作。">
   <p class="quiz-q">Q03：只要训练损失含 MSE，就只能产生平均动作吗？</p>
   <div class="quiz-opts" role="group" aria-label="选项">
-    <button type="button" data-why="平均效应依赖“只输出一个确定值”这个前提；换了预测对象和条件，结论不再成立。">是的，MSE 一定把多个答案平均掉</button>
     <button type="button" data-correct>不是，含 MSE 不等于只能输出平均动作，要看预测对象与条件</button>
+    <button type="button" data-why="平均效应依赖“只输出一个确定值”这个前提；换了预测对象和条件，结论不再成立。">是的，MSE 一定把多个答案平均掉</button>
     <button type="button" data-why="平均效应确实存在于单一确定性回归中，问题在于不能推广到所有模型。">MSE 从来不会产生平均效应</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
@@ -323,12 +328,12 @@
 <p class="oneline">一句话：速度和角速度说明怎样运动，积分才给出运动到哪里。</p>
 <p>用平面机器人说明最小<a class="term" href="#g-kin">运动学</a>。状态是 <code>(x, y, θ)</code>：位置和朝向。动作是前进速度 v 与偏航角速度 ω：</p>
 <p class="formula"><var>ẋ</var> = <var>v</var> cos <var>θ</var>，　<var>ẏ</var> = <var>v</var> sin <var>θ</var>，　<var>θ̇</var> = <var>ω</var></p>
-<p>v 的单位是米/秒，ω 是弧度/秒。ω 不是转向角；具体车辆若输入转向角，还需要相应几何和控制模型。这里使用无侧滑的平面运动简化。<a href="https://www.roboticsbook.org/S52_diffdrive_actions.html">S05：Roboticsbook §5.2</a></p>
+<p>ẋ 读作“x 点”，表示 x 随时间的变化率（每秒变化多少）；ẏ、θ̇ 同理。v 的单位是米/秒，ω 是弧度/秒。ω 不是转向角；具体车辆若输入转向角，还需要相应几何和控制模型。这里使用无侧滑的平面运动简化。<a href="https://www.roboticsbook.org/S52_diffdrive_actions.html">S05：Roboticsbook §5.2</a></p>
 <p>如果每隔 Δt 更新一次，显式 <a class="term" href="#g-euler">Euler</a> 用<strong>旧状态</strong>计算三个增量：</p>
 <p class="formula"><var>x</var> += <var>v</var> cos <var>θ</var> Δ<var>t</var>，　<var>y</var> += <var>v</var> sin <var>θ</var> Δ<var>t</var>，　<var>θ</var> += <var>ω</var> Δ<var>t</var>（三式都用更新前的 <var>θ</var>）</p>
 <p>比如朝向为 0 时先沿 x 方向移动，再更新朝向；步长较大时，会与真实弧线有明显差异。这不是预测网络的问题，而是离散积分误差。恒定 v、ω 时有解析解，可以当作对照：</p>
 <p class="formula"><var>x</var> = <var>v</var> sin(<var>ωT</var>)/<var>ω</var>，　<var>y</var> = <var>v</var>(1 − cos(<var>ωT</var>))/<var>ω</var>，　<var>θ</var> = <var>ωT</var>；<var>ω</var> = 0 时走直线 (<var>vT</var>, 0, 0)</p>
-<p><a class="term" href="#g-chunk">动作块</a>可以写成 <code>[(v₀,ω₀), …, (v<sub>H−1</sub>,ω<sub>H−1</sub>)]</code>。生成模型输出整段块，不意味着实际机器人必须一次执行到底；可以执行前面一小段、重新观察、再规划。可执行性还受到加速度、执行器、障碍等约束，运动学只处理其中一部分。</p>
+<p><a class="term" href="#g-chunk">动作块</a>可以写成 <code>[(v₀,ω₀), …, (v<sub>H−1</sub>,ω<sub>H−1</sub>)]</code>，H 是动作块包含的未来时刻数。生成模型输出整段块，不意味着实际机器人必须一次执行到底；可以执行前面一小段、重新观察、再规划。可执行性还受到加速度、执行器、障碍等约束，运动学只处理其中一部分。</p>
 <p class="callout">下一节也会出现“积分”。请保留一个区别：<strong>这里的时间 t 是真实运动时间</strong>；生成模型中的时间 τ 是算法把噪声变成样本的进度。动画的播放进度又是第三个量，只表示画面放到了哪里。</p>
 
 <figure class="anim" id="A04" data-anim="A04">
@@ -357,19 +362,20 @@
       <button type="button" data-v="v0">v = 0（原地转）</button>
     </div>
     <button type="button" class="btn i04-play">▶ 播放运动过程</button>
-    <button type="button" class="btn i04-reset">恢复默认示例</button><span class="lab-mode">默认示例</span>
+    <button type="button" class="btn i04-reset">恢复默认示例</button><span class="lab-mode">当前为默认值</span>
   </div>
   <svg class="lab-viz i04-viz" role="img" aria-label="I04 图示：解析轨迹、Euler 折线与机器人朝向"></svg>
   <div class="lab-panel i04-out" aria-live="polite"></div>
+  <p class="try">依次点 1 s、0.5 s、0.1 s，看端点误差怎样缩小；再点“ω = 0”，Euler 和解析解应该完全重合。</p>
   <p class="lab-note">播放时，“播放进度”是画面放到哪里，“物理时间 t”是机器人运动了多久，二者分开显示；这里没有生成时间 τ。Euler 机器人在每个步长内保持旧朝向直行，正是显式 Euler 的含义。</p>
 </div>
 
-<div class="quiz" data-explain="不是。Flow Matching 的 8 个采样步是生成算法的迭代（生成时间 τ 从 0 走到 1），它们一起把整段动作块从噪声变成样本；动作块里每个动作对应的物理时间 t 是另一根时间轴。采样迭代数不是物理控制周期数。">
-  <p class="quiz-q">Q04：Flow Matching 的 8 个采样步，代表机器人执行了 8 个真实控制周期吗？</p>
+<div class="quiz" data-explain="0.8 秒。动作块里每个 (v, ω) 管 Δt=0.1 秒，8 个连起来就是 8×0.1=0.8 秒的物理时间。机器人实际执行多少，还取决于是否执行完整段再重新观察。">
+  <p class="quiz-q">Q04：一个动作块里有 8 个 (v, ω)，每个持续 Δt=0.1 秒。整块描述了多长的物理运动时间？</p>
   <div class="quiz-opts" role="group" aria-label="选项">
-    <button type="button" data-why="采样步发生在动作被执行之前，用于生成整段动作块。">是，每个采样步对应机器人走一步</button>
-    <button type="button" data-correct>不是，采样迭代数不是物理控制周期数，两根时间轴独立</button>
-    <button type="button" data-why="动作块长度由模型设计决定，和采样步数无关。">是，所以 8 步采样一定生成 8 个动作</button>
+    <button type="button" data-why="8 是动作个数，不是秒数；每个动作只持续 0.1 秒。">8 秒</button>
+    <button type="button" data-why="积分方式（Euler 还是解析解）影响轨迹精度，不改变这段动作覆盖的时间长度。">无法确定，取决于用哪种积分方法</button>
+    <button type="button" data-correct>0.8 秒</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
@@ -384,18 +390,19 @@
 <p class="oneline">一句话：训练时学习怎样移动，生成时从随机起点反复应用这个移动规则。</p>
 <p>本课统一采用 <strong>τ=0 是噪声、τ=1 是数据</strong>。设干净动作块是 a，噪声 z 来自标准高斯，构造插值点和目标速度：</p>
 <p class="formula"><var>x</var><sub>τ</sub> = (1 − <var>τ</var>) <var>z</var> + <var>τ a</var>，　<var>u</var> = <var>a</var> − <var>z</var></p>
-<p>网络接收带噪动作 x<sub>τ</sub>、生成时间 τ 和场景条件 c，预测<a class="term" href="#g-field">速度场</a> <code>v<sub>θ</sub>(x<sub>τ</sub>, τ, c)</code>，用平方误差让它接近 u。训练可以直接随机抽取一对端点和一个时间来构造监督，不必先运行完整采样链。这就是 <a class="term" href="#g-fm">Flow Matching</a>。<a href="https://arxiv.org/abs/2210.02747v2">S06：Flow Matching</a></p>
+<p>网络接收带噪动作 x<sub>τ</sub>、生成时间 τ 和场景条件 c，预测<a class="term" href="#g-field">速度场</a> <code>v<sub>θ</sub>(x<sub>τ</sub>, τ, c)</code>，用平方误差让它接近 u。这里的“速度”指生成过程中动作块每单位 τ 的变化量，单位与动作相同，不是 C04 里机器人的米/秒。训练可以直接随机抽取一对端点和一个时间来构造监督，不必先运行完整采样链。这就是 <a class="term" href="#g-fm">Flow Matching</a>。<a href="https://arxiv.org/abs/2210.02747v2">S06：Flow Matching</a></p>
 <p>采样时没有真实的 a，只从新的 z 开始，反复执行 Euler 步：</p>
 <p class="formula"><var>x</var><sub>τ+Δτ</sub> = <var>x</var><sub>τ</sub> + Δ<var>τ</var> · <var>v</var><sub>θ</sub>(<var>x</var><sub>τ</sub>, <var>τ</var>, <var>c</var>)</p>
 <p>不同随机起点可以得到不同动作块。注意，生成迭代通常<strong>同时更新整个动作块</strong>；它不是逐个物理时刻让机器人先开一段。</p>
 <p>训练配对线段的速度 a−z 是常量，但多个配对会穿过相近位置。网络在每个 (x<sub>τ</sub>, τ, c) 学到的是<strong>条件平均速度</strong>，生成时重新形成的路径通常可以弯曲。不要把“训练插值是直线”误画成“所有推理轨迹天然是直线”。Rectified Flow 的作者教程详细解释了这种重组。<a href="https://rectifiedflow.github.io/blog/2024/intro/">S07：Rectified Flow</a></p>
+<p class="callout">直觉是这样的：网络每次被问的问题都不同。τ 接近 0 时，x<sub>τ</sub> 几乎全是噪声，看不出属于哪一类，平均速度大致指向两峰的中间；τ 变大以后，x<sub>τ</sub> 已经偏向某一侧，经过这一点的配对几乎都来自同一个峰，平均速度就指向那个峰。所以每一步的“平均”只在当前位置附近求，整条路径会逐渐分到不同的峰上，不会停在两峰中间。A05 右屏里从 z=−1 出发的路径先缓慢移动、后转向 −2，就是这个过程。</p>
 <p>这也解开 C03 的疑问：直接预测 a 时，条件可能只有 c；预测速度时，条件还有随机状态与时间。两者虽然都能用 MSE，所拟合的对象不同。生成模型仍可能漏掉模式或产生坏样本，需要实际评估，不能仅凭损失名称判断。</p>
 <p>步数越少，网络调用一般越少，但数值误差和模型误差可能影响样本。4、8、32 步是可比较的采样设置，不是保证效果的通用配方。需要进一步加速时，可以考虑蒸馏。</p>
 
 <figure class="anim" id="A05" data-anim="A05">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A05-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A05-cap"><span class="fig-no">动画 A05 · 20 秒</span>训练和采样必须分屏。左屏（绿框，已知端点）：z=−1 与 a=2 连成直线，τ 滑动时取 x<sub>τ</sub>=−1+3τ，监督箭头始终是 a−z=3；再叠加几对配对线段，它们在同一点附近的速度各不相同，平均后成为背景速度场。右屏（紫色虚框，只知道噪声）：七个固定代表起点沿解析速度场做 32 步 Euler，从 τ=0 走到 τ=1，路径弯曲并落在 −2、+2 两个峰附近；中心起点 0 在对称场中停在 0。底部的小动作块在每个生成步里四个分量一起变化，表示生成迭代更新整个块，而不是机器人按物理时间走了一步。<span class="flag">一维解析玩具场 · 未训练网络</span></figcaption>
+  <figcaption id="A05-cap"><span class="fig-no">动画 A05 · 20 秒</span>训练和采样必须分屏。左屏（绿框，已知端点）：z=−1 与 a=2 连成直线，τ 滑动时取 x<sub>τ</sub>=−1+3τ，监督箭头始终是 a−z=3；再叠加几对配对线段，它们在同一点附近的速度各不相同，平均后成为背景速度场。右屏（紫色虚框，只知道噪声）：七个固定代表起点沿解析速度场做 32 步 Euler，从 τ=0 走到 τ=1，路径弯曲并分到 −2、+2 两个峰（每个峰宽约 ±0.5，起点越靠外，终点越落在峰的外侧）。中心起点 0 是两侧完全对称的平衡点，停在 0；随机起点恰好等于 0 的概率为零，稍微偏一点就会分到某个峰。横轴是动作值 x，纵轴是生成时间 τ。底部的小动作块在每个生成步里四个分量一起变化，表示生成迭代更新整个块，而不是机器人按物理时间走了一步。<span class="flag">一维解析玩具场 · 未训练网络</span></figcaption>
 </figure>
 
 <div class="lab" id="I05">
@@ -405,7 +412,7 @@
     <button type="button" data-v="sample" aria-pressed="true">采样：只知道噪声</button>
   </div>
   <div class="i05-train" hidden>
-    <p class="small">固定配对 z=−1、a=2。这条直线是<strong>这一对样本</strong>的训练监督，不是整个人群的推理场。</p>
+    <p class="small">固定配对 z=−1、a=2。这条直线是<strong>这一对样本</strong>的训练监督，不是整个数据分布上的推理速度场。</p>
     <label class="slider">生成时间 τ <input type="range" min="0" max="1" step="0.01" value="0.5" class="i05-tau" aria-label="生成时间 τ，0 到 1"><output>0.5</output></label>
   </div>
   <div class="i05-sample">
@@ -422,9 +429,10 @@
       <button type="button" class="btn i05-play">▶ 播放这条路径</button>
     </div>
   </div>
-  <div class="lab-bar"><button type="button" class="btn i05-reset">恢复默认示例</button><span class="lab-mode">默认示例</span></div>
+  <div class="lab-bar"><button type="button" class="btn i05-reset">恢复默认示例</button><span class="lab-mode">当前为默认值</span></div>
   <svg class="lab-viz i05-viz" role="img" aria-label="I05 图示：速度场、Euler 路径与 256 步参考线"></svg>
   <div class="lab-panel i05-out" aria-live="polite"></div>
+  <p class="try">保持 z=−1，比较 N=1 和 N=32：N=1 停在 0，正好落在两峰之间的低谷里，这就是 C06 说的“步长改成 1 不等于蒸馏”。</p>
   <p class="lab-note">速度场是制作附录里的解析公式，在浏览器里直接计算，不接任何模型 API。灰色虚线是 256 步的“更细数值参考”，不是精确真解。播放时只在已算出的步点之间做位置插值，数值端点全部来自计算。生成时间 τ、动画播放进度，与 C04 的物理时间 t 是三个不同的量。</p>
 </div>
 
@@ -434,6 +442,16 @@
     <button type="button" data-why="如果推理时已经知道 a，就不需要生成了。">知道，所以采样时也用 u = a − z</button>
     <button type="button" data-correct>不知道，推理时只使用噪声、条件和学到的场</button>
     <button type="button" data-why="条件 c 是场景信息，不是干净动作本身。">知道一部分：条件 c 就是 a</button>
+  </div>
+  <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
+  <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
+</div>
+<div class="quiz" data-explain="不是。Flow Matching 的 8 个采样步是生成算法的迭代（生成时间 τ 从 0 走到 1），它们一起把整段动作块从噪声变成样本；动作块里每个动作对应的物理时间 t 是另一根时间轴。采样迭代数不是物理控制周期数。">
+  <p class="quiz-q">Q05b：Flow Matching 的 8 个采样步，代表机器人执行了 8 个真实控制周期吗？</p>
+  <div class="quiz-opts" role="group" aria-label="选项">
+    <button type="button" data-correct>不是，采样迭代数不是物理控制周期数，两根时间轴独立</button>
+    <button type="button" data-why="采样步发生在动作被执行之前，用于生成整段动作块。">是，每个采样步对应机器人走一步</button>
+    <button type="button" data-why="动作块长度由模型设计决定，和采样步数无关。">是，所以 8 步采样一定生成 8 个动作</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
@@ -448,11 +466,11 @@
 <p><a class="term" href="#g-distill">蒸馏</a>的基本思想，是把一个模型的能力转移给另一个更适合使用的模型。学生不一定只靠减少参数变快；生成任务里也可以通过减少迭代次数降低推理成本。<a href="https://www.cs.toronto.edu/~hinton/absps/distillation.pdf">S08：知识蒸馏</a></p>
 <p>设教师用多步求解得到 T(z, c)，学生一步输出 G(z, c)。一种直接目标是：</p>
 <p class="formula">E ‖ <var>G</var>(<var>z</var>, <var>c</var>) − <var>T</var>(<var>z</var>, <var>c</var>) ‖²</p>
-<p>两者使用匹配的随机输入时，每个 z 有对应目标，所以“L2 蒸馏必然把所有模式平均到一起”不成立。如果训练目标对学生输入仍有未解释的随机性，或学生容量不足，平均化等问题才可能出现。注意，一步学生需要<strong>训练出一个新映射</strong>；直接把多步 Euler 的步长设成 1，并没有完成这项学习（I05 里 N=1 的结果就是反例）。</p>
+<p>有人会担心：用 L2 训练一步学生，会不会又出现 C03 的平均问题？只要两者使用匹配的随机输入，每个 z 都有唯一对应的目标，就不会被平均。如果训练目标对学生输入仍有未解释的随机性，或学生容量不足，平均化等问题才可能出现。注意，一步学生需要<strong>训练出一个新映射</strong>；直接把多步 Euler 的步长设成 1，并没有完成这项学习（I05 里 N=1 的结果就是反例）。</p>
 <p>另一条路线比较分布。统一记 p 为目标分布，q 为学生分布，<a class="term" href="#g-kl">KL 散度</a>有两个方向：</p>
 <p class="formula"><var>D</var><sub>KL</sub>(<var>p</var>‖<var>q</var>) = Σ<sub><var>i</var></sub> <var>p<sub>i</sub></var> ln(<var>p<sub>i</sub></var>/<var>q<sub>i</sub></var>)，　<var>D</var><sub>KL</sub>(<var>q</var>‖<var>p</var>) = Σ<sub><var>i</var></sub> <var>q<sub>i</sub></var> ln(<var>q<sub>i</sub></var>/<var>p<sub>i</sub></var>)</p>
 <p>Forward KL 对“p 常出现而 q 几乎不给概率”的区域惩罚很大；Reverse KL 对“q 经常产生但 p 很少出现”的区域惩罚很大。在受限学生分布中，前者常表现为倾向覆盖，后者可能偏向一个峰。若 q 能完整表示 p，两种目标的最优解都可以是 q=p。因此“Forward=输出平均值、Reverse=一定锐利”过于简化：倾向取决于分布族与约束。</p>
-<p>DMD 是生成蒸馏的一个具体例子：它用目标与学生分布的 score 差来构造近似分布匹配梯度，并在原方法中结合回归项。它并不只是“给两个可直接计算密度的分布调用一下 KL”。原论文主要研究图像生成，不能把其效果直接移植成动作模型的结论。<a href="https://arxiv.org/html/2311.18828v2">S09：DMD §3</a></p>
+<p>DMD 是生成蒸馏的一个具体例子：它用目标与学生分布的 score（对数密度对样本的梯度，可理解为“往概率更高处走的方向”）之差，构造近似的分布匹配梯度，并在原方法中结合回归项。它并不只是“给两个可直接计算密度的分布调用一下 KL”。原论文主要研究图像生成，不能把其效果直接移植成动作模型的结论。<a href="https://arxiv.org/html/2311.18828v2">S09：DMD §3</a></p>
 
 <figure class="anim" id="A06" data-anim="A06">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A06-cap"></svg></div>
@@ -482,9 +500,10 @@
       <button type="button" data-v="ABC" aria-pressed="false">允许 C</button>
     </div>
   </div>
-  <div class="lab-bar"><button type="button" class="btn i06-reset">恢复默认示例</button><span class="lab-mode">默认示例</span></div>
+  <div class="lab-bar"><button type="button" class="btn i06-reset">恢复默认示例</button><span class="lab-mode">当前为默认值</span></div>
   <svg class="lab-viz i06-viz" role="img" aria-label="I06 图示：p 与 q 的三格分布和逐项 KL 贡献"></svg>
   <div class="lab-panel i06-out" aria-live="polite"></div>
+  <p class="try">先看“仅允许 A/B”下两个方向各选谁，再打开“允许 C”，看两个方向是否都选 C。</p>
   <p class="lab-note">单项贡献可以为负，界面不会把负项裁剪成 0；总 KL 非负。这个离散算例解释目标函数，不模拟神经网络优化，也不证明 Reverse KL 一定丢模式。</p>
 </div>
 
@@ -492,8 +511,8 @@
   <p class="quiz-q">Q06：一步模型一定是把多步 Euler 的步长直接改成 1 吗？</p>
   <div class="quiz-opts" role="group" aria-label="选项">
     <button type="button" data-why="步长设为 1 不需要任何训练，也通常得不到好样本。">是，一步模型就是 N=1 的 Euler</button>
-    <button type="button" data-correct>不是，蒸馏要训练新的映射，一步大步长不是替代过程</button>
     <button type="button" data-why="蒸馏的对象可以是输出、分布或行为，不限于减少参数。">不是，一步模型只是参数更少的同一个网络</button>
+    <button type="button" data-correct>不是，蒸馏要训练新的映射，一步大步长不是替代过程</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
@@ -507,19 +526,20 @@
 <h3><span class="sec-no">C07</span>奖励分支：从策略梯度到 GRPO</h3>
 <p class="oneline">一句话：从模型自己的样本中获得反馈，提高相对更好行为的概率。</p>
 <p class="bridge">这是 Rung 5 的奖励分支，只需要 C01 作前置；它不是 C08 的 VLA 或 C09 的世界模型的必要前置。</p>
-<p><a class="term" href="#g-policy">策略（policy）</a>是给定情况时行为的概率分布。对同一道问题，模型可以生成多个回答；对一个状态，策略也可以采样动作。若只能得到结果分数（<a class="term" href="#g-policy">奖励</a>），通常无法穿过离散采样直接对文字求导，但可以对这些文字的对数概率求导。策略梯度的核心形式是：</p>
+<p><a class="term" href="#g-policy">策略（policy）</a>是给定情况时行为的概率分布。对同一道问题，语言模型可以生成多个回答；在机器人里，“同一道题”就是同一个场景：采样 4 个动作块，到达目标记 1 分，撞箱记 0 分。若只能得到结果分数（<a class="term" href="#g-policy">奖励</a>），通常无法穿过离散采样直接对文字求导，但可以对这些文字的对数概率求导。策略梯度的核心形式是：</p>
 <p class="formula">∇<sub>θ</sub><var>J</var> ≈ (1/<var>G</var>) Σ<sub><var>i</var></sub> (<var>r<sub>i</sub></var> − <var>b</var>) ∇<sub>θ</sub> log π<sub>θ</sub>(<var>o<sub>i</sub></var> | <var>c</var>)</p>
+<p>直觉：奖励高于基准（r−b&gt;0）的样本，就把它的概率调高一点；低于基准的就调低一点。∇ log π 指出“怎样改参数能让这个样本更可能出现”，(r−b) 决定调高还是调低、调多少。</p>
 <p>这是 REINFORCE 风格的直觉式。b 是基准，用来比较“比预期好多少”，r−b 就是<a class="term" href="#g-policy">优势（advantage）</a>的雏形。RL 不只用于离散文本，也可以用于连续动作；离散采样只是这里的动机之一。</p>
-<p><a class="term" href="#g-ppo">PPO</a> 在策略更新中使用新旧策略的概率比 ρ=π<sub>θ</sub>/π<sub>old</sub> 及 clipping 等机制，降低某些过大更新的激励。GRPO 从同题的一组样本奖励构造相对优势，不需要像典型 PPO actor-critic 那样额外训练价值模型。这里把 REINFORCE、PPO、GRPO 作为学习路径，不当作完整历史谱系。<a href="https://arxiv.org/abs/1707.06347v2">S11：PPO</a>、<a href="https://arxiv.org/html/2402.03300v3">S13：DeepSeekMath §4.1</a></p>
+<p><a class="term" href="#g-ppo">PPO</a> 在策略更新中使用新旧策略的概率比 ρ=π<sub>θ</sub>/π<sub>old</sub> 及 clipping 等机制，降低某些过大更新的激励。GRPO 从同题的一组样本奖励构造相对优势。典型 PPO 还要另外训练一个价值模型，用来估计“这个状态预期能得多少分”；GRPO 用组均值代替了它。这里把 REINFORCE、PPO、GRPO 作为学习路径，不当作完整历史谱系。<a href="https://arxiv.org/abs/1707.06347v2">S11：PPO</a>、<a href="https://arxiv.org/html/2402.03300v3">S13：DeepSeekMath §4.1</a></p>
 <p>本课用组均值与总体标准差说明：</p>
 <p class="formula"><var>A<sub>i</sub></var> = (<var>r<sub>i</sub></var> − mean(<var>r</var>)) / std(<var>r</var>)，　<var>s</var> = min(<var>ρA</var>, clip(<var>ρ</var>, 1−ε, 1+ε) <var>A</var>)</p>
-<p>实际实现需要处理零方差、归一化和 token 聚合。原始 GRPO 还结合 PPO 式 surrogate 与参考策略 KL 项。<strong>旧策略</strong>用于概率比，<strong>参考策略</strong>用于约束偏离；它们不是同一个角色。这里的 KL 正是 C06 定义的那个量，只是用途不同：C06 用它让学生贴近目标分布，这里用它惩罚当前策略离参考策略太远。</p>
+<p>s 叫 surrogate（替代目标），是训练时实际最大化的式子。实际实现需要处理零方差、归一化和 token 聚合。原始 GRPO 还结合这种 surrogate 与参考策略 KL 项。<strong>旧策略</strong>用于概率比，<strong>参考策略</strong>用于约束偏离；它们不是同一个角色。这里的 KL 正是 C06 定义的那个量，只是用途不同：C06 用它让学生贴近目标分布，这里用它惩罚当前策略离参考策略太远。</p>
 <p>KL 正则惩罚离参考策略太远的改变，但它不保证推理正确、奖励可靠或行为安全。若奖励只检查某种表面模式，优化可能只让模型更擅长满足这种检查。生成候选、给候选打分和用分数更新参数也要分清：只在推理时挑高分答案，还没有进行 RL 训练。</p>
 
 <figure class="anim" id="A07" data-anim="A07">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A07-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A07-cap"><span class="fig-no">动画 A07 · 17 秒</span>一组答案如何成为训练信号。左：同一道题的四个预设答案卡片，奖励 0、0、1、1；均值线 0.5 与标准差 0.5 出现，卡片上的数变成优势 −1、−1、+1、+1。右：概率比 ρ 从 0.5 扫到 1.5，正优势（绿线）在 ρ>1.2 后被 clip 压平，停在 1.2；负优势（橙线）在 ρ=1.5 时取 min 后仍是 −1.5，没有被截断。最后单独画出参考策略 π<sub>ref</sub> 与当前策略 π<sub>θ</sub> 之间的 KL 距离，与“旧策略 π<sub>old</sub> 只用于概率比”分成两个框。<span class="flag">公式教学 · 答案为预设 · 不调用 LLM</span></figcaption>
+  <figcaption id="A07-cap"><span class="fig-no">动画 A07 · 17 秒</span>一组答案如何成为训练信号。左：同一道题的四个预设答案卡片，奖励 0、0、1、1；均值线 0.5 与标准差 0.5 出现，卡片上的数变成优势 −1、−1、+1、+1。右：概率比 ρ 从 0.5 扫到 1.5，正优势（绿线）在 ρ>1.2 后被 clip 压平，停在 1.2；负优势（橙线）在 ρ=1.5 时取 min 后仍是 −1.5，没有被截断。最后单独画出参考策略 π<sub>ref</sub>（灰柱）与当前策略 π<sub>θ</sub>（紫柱）之间的 KL 距离，KL 按这两组示意分布计算，数值只作示意；与“旧策略 π<sub>old</sub> 只用于概率比”分成两个框。<span class="flag">公式教学 · 答案为预设 · 不调用 LLM</span></figcaption>
 </figure>
 
 <div class="lab" id="I07">
@@ -538,18 +558,19 @@
       <button type="button" data-v="same">四个奖励全相同</button>
       <button type="button" data-v="neg">负优势且 ρ = 1.5</button>
     </div>
-    <button type="button" class="btn i07-reset">恢复默认示例</button><span class="lab-mode">默认示例</span>
+    <button type="button" class="btn i07-reset">恢复默认示例</button><span class="lab-mode">当前为默认值</span>
   </div>
   <svg class="lab-viz i07-viz" role="img" aria-label="I07 图示：组内奖励、优势与 clipped surrogate 曲线"></svg>
   <div class="lab-panel i07-out" aria-live="polite"></div>
-  <p class="lab-note">clip ε=0.2。surrogate 取两条分支中较小的那个：A&gt;0 时大于 1.2 的 ρ 被压平；A&lt;0 时 ρ 大反而不被截断。界面不展示任何“更新后成功率”，因为这里没有进行训练。</p>
+  <p class="try">把四个奖励都设成 1，优势全部变成 0；再选“负优势且 ρ = 1.5”，看 s 为什么没被截断。</p>
+  <p class="lab-note">clip ε=0.2。surrogate 取两条分支中较小的那个：A&gt;0 时大于 1.2 的 ρ 被压平（不再奖励继续调高）；A&lt;0 时，低于 0.8 的部分被压平（不再奖励继续调低这个坏答案的概率），大于 1.2 的部分反而保留完整惩罚。界面不展示任何“更新后成功率”，因为这里没有进行训练。</p>
 </div>
 
 <div class="quiz" data-explain="不能这样说。四个奖励相同时，本组的相对优势全为 0，这一组没有相对信号；但其他组、参考 KL 等正则项仍可能产生梯度。本组相对信号为零，不代表整次训练所有梯度为零。">
   <p class="quiz-q">Q07：四个回答奖励都相同，就意味着整次训练所有梯度都为零吗？</p>
   <div class="quiz-opts" role="group" aria-label="选项">
-    <button type="button" data-why="一组优势为零，只说明这组没有相对比较信号。">是，奖励相同所以什么都学不到</button>
     <button type="button" data-correct>不是，本组相对信号为零不代表所有梯度为零</button>
+    <button type="button" data-why="一组优势为零，只说明这组没有相对比较信号。">是，奖励相同所以什么都学不到</button>
     <button type="button" data-why="零方差时不能直接相除；教学实现把优势设为 0，并不会变成很大的数。">不是，标准差为 0 会让优势变成无穷大，梯度更大</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
@@ -563,18 +584,18 @@
 <h3><span class="sec-no">C08</span>架构分支：把视觉语言理解接到动作专家</h3>
 <p class="oneline">一句话：让场景信息成为动作生成的条件，同时保留动作自身的表示和训练方式。</p>
 <p class="bridge">前置是 C02（注意力与缓存）、C04（动作表示）和 C05（生成动作）。</p>
-<p><a class="term" href="#g-vlm">VLA</a>（视觉语言动作模型）的输入可以包括图像、语言和本体状态，输出动作。它可以把动作离散成 token，也可以生成连续动作；采用 VLA 这个名字并不能确定输出表示。</p>
-<p>Pi-0 提供了一个具体的连续动作案例：视觉语言骨干处理图像文字，动作与状态相关 token 使用专门的参数，称为<a class="term" href="#g-expert">动作专家</a>；动作分布通过 Flow Matching 学习。两个参数分支通过注意力交换信息。这种思想可以帮助理解按模态组织 Transformer 参数的设计，但不能简单等同于按 token 动态路由的稀疏 MoE。<a href="https://arxiv.org/html/2410.24164v1">S10：Pi-0 §IV</a></p>
+<p><a class="term" href="#g-vlm">VLA</a>（视觉语言动作模型）的输入可以包括图像、语言和本体状态（机器人自身的关节角、夹爪开合等读数），输出动作。它可以把动作离散成 token，也可以生成连续动作；采用 VLA 这个名字并不能确定输出表示。</p>
+<p>Pi-0 提供了一个具体的连续动作案例：视觉语言骨干处理图像文字，动作与状态相关 token 使用专门的参数，称为<a class="term" href="#g-expert">动作专家</a>；动作分布通过 Flow Matching 学习。两个参数分支通过注意力交换信息。这种思想可以帮助理解按模态组织 Transformer 参数的设计，但它不同于“由门控网络为每个 token 挑选专家”的稀疏 MoE：这里哪些 token 走哪组参数是事先固定的。<a href="https://arxiv.org/html/2410.24164v1">S10：Pi-0 §IV</a></p>
 <p>通用教学数据流是：</p>
 <p class="keyline">观察和指令 → 条件表示 → 条件化速度场 → 动作块 → 执行器或运动学模型</p>
 <p>这是架构模式的归纳，不是对某个模型所有细节的复刻。</p>
-<p>多步动作生成会重复使用场景信息。如果访问结构使前缀不依赖随迭代变化的动作，前缀的每层 K/V 可以只计算一次，再供动作部分使用。动作 token 在每次迭代都变，不能把它们的旧 K/V 也无条件缓存。改变相机观察或指令后，前缀要重新计算。</p>
+<p>多步动作生成会重复使用场景信息。如果访问结构使前缀不依赖随迭代变化的动作，前缀的每层 K/V 可以只计算一次，再供动作部分使用。动作 token 在每次迭代都变，不能把它们的旧 K/V 也无条件缓存。改变相机观察、指令、模型权重、位置处理或访问关系，都可能使旧缓存失效，前缀要重新计算。缓存保存的是每层的特征投影，不只是原始文字；它也没有免去新查询读取旧 K/V 的计算。</p>
 <p>动作专家使连续动作建模方便，但它仍需要合适的数据、动作尺度、频率和闭环评估。相同视觉语言骨干接上不同动作表示，不会自动获得可迁移的控制能力。</p>
 
 <figure class="anim" id="A08" data-anim="A08">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A08-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A08-cap"><span class="fig-no">动画 A08 · 17 秒</span>固定的条件，变化的动作。左：6 个前缀位置（4 个示意图像块、2 个词块）依次通过两个示意层，每层生成带层号的 K/V，存进绿色缓存格。右：2 个动作位置做 4 次生成迭代，每次动作数值都在变；每次迭代都读取同一份前缀缓存（橙色描边闪烁），而动作自己的 K/V 每次重算（紫色）。计数器同步：每层重算的位置数，有缓存 6+2k，无缓存 8k，第 4 次后为 14 对 32。随后指令从“向左绕”改为“向右绕”，所有前缀缓存标为失效（橙色虚线），重新计算 6 个位置后继续。<span class="flag">两层、6+2 个位置都是自建示意 · 计数不是 FLOPs 或延迟</span></figcaption>
+  <figcaption id="A08-cap"><span class="fig-no">动画 A08 · 17 秒</span>固定的条件，变化的动作。左：6 个前缀位置（4 个示意图像块、2 个词块）依次通过两个示意层，每层生成带层号的 K/V，存进绿色缓存格。右：2 个动作位置做 4 次生成迭代，每次动作数值都在变；每次迭代都读取同一份前缀缓存（橙色描边闪烁），而动作自己的 K/V 每次重算（紫色）。计数器同步：每层重算的位置数，有缓存 6+2k，无缓存 8k，第 4 次后为 14 对 32。随后指令从“向左绕”改为“向右绕”，所有前缀缓存标为失效（橙色虚线），重新计算 6 个位置（有缓存一栏再加 6，共 20）后才能按新指令继续。<span class="flag">两层、6+2 个位置都是自建示意 · 计数不是 FLOPs 或延迟</span></figcaption>
 </figure>
 
 <div class="lab" id="I08">
@@ -589,7 +610,7 @@
   <div class="lab-bar">
     <button type="button" class="btn i08-obs">更换观察（新相机画面）</button>
     <button type="button" class="btn i08-rebuild">重建前缀缓存</button>
-    <button type="button" class="btn i08-reset">恢复默认示例</button><span class="lab-mode">默认示例</span>
+    <button type="button" class="btn i08-reset">恢复默认示例</button><span class="lab-mode">当前为默认值</span>
   </div>
   <svg class="lab-viz i08-viz" role="img" aria-label="I08 图示：前缀缓存状态、动作位置与重算计数"></svg>
   <div class="lab-panel i08-out" aria-live="polite"></div>
@@ -600,9 +621,9 @@
 <div class="quiz" data-explain="仍然需要。缓存只省掉了可复用前缀表示（每层 K/V）的重复生成；每次迭代，新动作的 Q 仍要读取前缀的旧 K/V 做注意力。">
   <p class="quiz-q">Q08：缓存了前缀 K/V，就不用计算新动作对前缀的注意力了吗？</p>
   <div class="quiz-opts" role="group" aria-label="选项">
-    <button type="button" data-why="缓存的是 K 和 V，新的查询 Q 仍要和它们相乘并加权。">对，缓存后注意力就免费了</button>
-    <button type="button" data-correct>不对，新 Q 仍需读取旧 K/V 做注意力</button>
+    <button type="button" data-why="说反了：省掉的是前缀的 K/V；动作的 K/V 每次迭代都要重算，新 Q 也仍要读前缀的 K/V。">不对，缓存只省掉了动作 token 的 K/V 计算</button>
     <button type="button" data-why="动作 K/V 每次都变，所以动作部分不能沿用旧缓存。">不对，但动作自己的 K/V 也可以一起缓存</button>
+    <button type="button" data-correct>不对，新 Q 仍需读取旧 K/V 做注意力</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
@@ -617,7 +638,7 @@
 <p class="bridge">前置是 C01（目标与损失）和 C04（行动后果）。C08 可以选择性地接上它，但不是必需。</p>
 <p><a class="term" href="#g-ae">自编码器</a>先编码 <code>z=E(o)</code>，再解码 <code>ô=D(z)</code>。z 就是一种<a class="term" href="#g-latent">潜在表示</a>。训练目标决定它需要保留哪些信息：若重建 RGB，颜色和纹理可能很重要；若预测某种视觉特征，目标更接近那个特征空间保留的信息。压缩并不自动得到“语义”，也不保证控制所需细节被保留。</p>
 <p><a class="term" href="#g-wm">世界模型</a>则多了一件事：预测未来。一个简化表达是 <code>ẑ<sub>t+1</sub>=F(z<sub>t</sub>, a<sub>t</sub>)</code>，复杂系统还可能依赖历史、随机潜变量和其他条件。动作条件说明“采取这个动作后会怎样”；没有动作条件的视频预测，也可以建模未来，但不能直接当成任意干预下的可靠模拟器。Dreamer 是把潜在环境模型用于想象未来与学习行为的代表案例。<a href="https://arxiv.org/html/2301.04104v2">S14：DreamerV3</a></p>
-<p>三个常见名字需要分清角色（<a class="term" href="#g-dino">DINO / JEPA / DeltaTok</a>）。它们不是同一种自编码器，也不全都能独立预测动作后果：</p>
+<p>三个常见名字需要分清角色（<a class="term" href="#g-dino">DINO / JEPA / DeltaTok</a>）。它们不是同一种自编码器，也不全都能独立预测动作后果。这张表可以跳过，只需记住：编码器 ≠ 世界模型。</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>方法</th><th>在这里帮助理解什么</th><th>不应误解成什么</th></tr></thead>
   <tbody>
@@ -651,11 +672,12 @@
   <label class="slider">步数 <input type="range" min="1" max="4" step="1" value="2" class="i09-k" aria-label="步数，1 到 4"><output>2</output></label>
   <div class="lab-bar">
     <label><input type="checkbox" class="i09-reveal"> 揭示真实场景结果（预测器看不到）</label>
-    <button type="button" class="btn i09-reset">恢复默认示例</button><span class="lab-mode">默认示例</span>
+    <button type="button" class="btn i09-reset">恢复默认示例</button><span class="lab-mode">当前为默认值</span>
   </div>
   <svg class="lab-viz i09-viz" role="img" aria-label="I09 图示：预测器可见的信息与真实场景"></svg>
   <div class="lab-panel i09-out" aria-live="polite"></div>
-  <p class="lab-note">完整表示只检查离散路径节点到障碍中心的距离是否 ≤ 0.25 米，忽略机器人尺寸与连续路径。4 个与 2 个标量、一张 64×64 RGB 图的 12,288 个通道值，都只是元素计数，不是实测压缩率或计算加速。</p>
+  <p class="try">切到“只保留位置”，再在场景 A 和 B 之间切换：预测器看到的内容完全一样。</p>
+  <p class="lab-note">完整表示只检查离散路径节点到障碍中心的距离是否 ≤ 0.25 米，忽略机器人尺寸与连续路径。4 个与 2 个标量只是元素计数，不是实测压缩率或计算加速。</p>
 </div>
 
 <div class="quiz" data-explain="不一定。维度少不保证信息足够，也不保证效果更好。I09 里 2 维的位置表示能算出位置，却回答不了碰撞问题；还要看是否保留任务需要的信息，以及预测、编码、解码的成本与误差。">
@@ -663,7 +685,7 @@
   <div class="quiz-opts" role="group" aria-label="选项">
     <button type="button" data-why="少掉的维度可能正好是任务需要的信息，比如障碍位置。">一定，维度越小越容易预测</button>
     <button type="button" data-correct>不一定，维度少不保证信息足够或效果更好</button>
-    <button type="button" data-why="维度大也可能冗余或难以预测，方向本身不决定好坏。">一定更差，维度越大越好</button>
+    <button type="button" data-why="预测得准不等于有用：表示可能恰好丢掉了障碍信息，下一步特征预测得再准，碰撞问题照样答不了。">不一定；只要维度少到预测器能完美预测下一步特征，就够用了</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
@@ -682,7 +704,7 @@
 
 <div class="lab" id="final">
   <h4 class="lab-h"><span class="lab-no">收尾题</span>知识图不是强制组件清单</h4>
-  <p>设计一个系统：<strong>只用示范学习</strong>，输入是<strong>图像与文字</strong>，输出是<strong>连续动作</strong>。勾选你认为最小解释<strong>必须</strong>用到的章节，再点“检查”。</p>
+  <p>设计一个系统：<strong>只用示范学习</strong>，输入是<strong>图像与文字</strong>，用 <strong>Flow Matching</strong> 输出<strong>连续动作块</strong>，并采用 <strong>VLM + 动作专家</strong>的结构。勾选你认为最小解释<strong>必须</strong>用到的章节，再点“检查”。</p>
   <fieldset class="final-check"><legend>必须的章节</legend>
     <label><input type="checkbox" value="C01"> C01</label><label><input type="checkbox" value="C02"> C02</label><label><input type="checkbox" value="C03"> C03</label>
     <label><input type="checkbox" value="C04"> C04</label><label><input type="checkbox" value="C05"> C05</label><label><input type="checkbox" value="C06"> C06</label>
@@ -751,7 +773,7 @@
       <tr><td>C02</td><td><a href="#A02">A02</a></td><td><a href="#I02">I02</a></td><td>Q02</td><td>匹配分数变权重，权重汇成输出</td></tr>
       <tr><td>C03</td><td><a href="#A03">A03</a></td><td><a href="#I03">I03</a></td><td>Q03</td><td>两种示范变成可能不合理的平均</td></tr>
       <tr><td>C04</td><td><a href="#A04">A04</a></td><td><a href="#I04">I04</a></td><td>Q04</td><td>控制输入积累成位置与方向</td></tr>
-      <tr><td>C05</td><td><a href="#A05">A05</a></td><td><a href="#I05">I05</a></td><td>Q05</td><td>插值监督与积分采样分屏</td></tr>
+      <tr><td>C05</td><td><a href="#A05">A05</a></td><td><a href="#I05">I05</a></td><td>Q05、Q05b</td><td>插值监督与积分采样分屏</td></tr>
       <tr><td>C06</td><td><a href="#A06">A06</a></td><td><a href="#I06">I06</a></td><td>Q06</td><td>配对监督与分布差异分开</td></tr>
       <tr><td>C07</td><td><a href="#A07">A07</a></td><td><a href="#I07">I07</a></td><td>Q07</td><td>奖励变相对优势，进入 surrogate</td></tr>
       <tr><td>C08</td><td><a href="#A08">A08</a></td><td><a href="#I08">I08</a></td><td>Q08</td><td>固定 K/V 被复用，条件改变后失效</td></tr>

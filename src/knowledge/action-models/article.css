@@ -110,6 +110,8 @@ html, body { overflow-x: clip; }
 .lab { margin: 1.6rem 0; padding: 1.1rem 1.15rem 1rem; border: 1px solid var(--border); border-radius: 16px; background: color-mix(in srgb, var(--text) 1.5%, var(--surface)); }
 .lab-h { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; align-items: baseline; }
 .lab-no { font-family: var(--mono, monospace); font-size: 0.78rem; font-weight: 600; color: var(--accent); padding: 0.05rem 0.5rem; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 999px; }
+.am .try { font-size: 0.86rem; margin: 0.8rem 0 0 !important; padding: 0.45rem 0.7rem; border-left: 3px solid var(--c-act); background: color-mix(in srgb, var(--c-act) 7%, transparent); border-radius: 0 8px 8px 0; line-height: 1.6; }
+.am .try::before { content: '试一试 · '; color: var(--c-act); font-weight: 600; }
 .lab-note { font-size: 0.82rem; color: var(--muted); margin: 0.8rem 0 0 !important; line-height: 1.6; }
 .lab-note::before { content: '说明 · '; color: var(--mm-grad); font-weight: 600; }
 .lab-panel { margin: 0.8rem 0 0; padding: 0.75rem 0.9rem; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); font-size: 0.93rem; line-height: 1.7; }
@@ -359,3 +361,11 @@ html, body { overflow-x: clip; }
 .kb table.data { overflow-wrap: normal; word-break: normal; }
 /* other articles' CSS is bundled site-wide; keep this article's SVGs at their own viewBox ratio */
 .am .anim svg.stage { aspect-ratio: auto; }
+
+/* On phones the dependency graph is unreadable as a drawing; the text list in the caption carries the same edges. */
+@media (max-width: 600px) {
+  .am .cmap-stage, .am .cmap-panel { display: none; }
+  .am .cmap figcaption { border-top: 0; margin-top: 0; padding-top: 0; }
+}
+/* Long honesty flags may wrap on phones instead of running off the edge. */
+@media (max-width: 600px) { .am .flag { white-space: normal; display: inline; line-height: 1.9; } }

@@ -29,7 +29,7 @@ function modeBadge(lab) {
   const el = $('.lab-mode', lab);
   return (explore) => {
     if (!el) return;
-    el.textContent = explore ? '探索中：你的参数（对应动画已暂停）' : '默认示例';
+    el.textContent = explore ? '探索中：你的参数（对应动画已暂停）' : '当前为默认值';
     el.classList.toggle('is-explore', explore);
   };
 }
@@ -751,7 +751,7 @@ export function initI06() {
     const rowsH = ['A', 'B', 'C'].map((k) => {
       const f = C.forwardKL(P, C.KL_Q[k]).total, r = C.reverseKL(P, C.KL_Q[k]).total;
       const dis = !allowed.includes(k);
-      return `<tr class="${k === st.q ? 'is-sel' : ''}"><th>q${k}${dis ? ' <span class="small">（不允许）</span>' : ''}</th><td class="num">${fmt(f, 9)}${bF.k === k ? ' ★' : ''}</td><td class="num">${fmt(r, 9)}${bR.k === k ? ' ★' : ''}</td></tr>`;
+      return `<tr class="${k === st.q ? 'is-sel' : ''}"><th>q${k}${dis ? ' <span class="small">（不允许）</span>' : ''}</th><td class="num">${fmt(f, 9)}${bF.k === k ? '&nbsp;★' : ''}</td><td class="num">${fmt(r, 9)}${bR.k === k ? '&nbsp;★' : ''}</td></tr>`;
     }).join('');
     out.innerHTML = `<p>当前：q${st.q}，${st.dir === 'F' ? 'Forward D(p‖q)' : 'Reverse D(q‖p)'} = <b>${fmt(res.total, 9)}</b> nats；逐项 [${res.terms.map((v) => fmt(v, 6)).join(', ')}]${res.terms.some((v) => v < 0) ? '，<span class="bad">含负项，未裁剪</span>' : ''}。</p>
       <div class="table-wrap"><table class="data"><thead><tr><th>候选</th><th class="num">Forward</th><th class="num">Reverse</th></tr></thead><tbody>${rowsH}</tbody></table></div>
