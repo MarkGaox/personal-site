@@ -20,7 +20,7 @@ const ARTICLES = {
     meta: '交互式知识库文章 · 以 Google ML Productivity Goodput（2024-04-10）为主线',
   },
   'action-models': {
-    title: '从预测到行动 深度学习、Flow Matching、VLA 与世界模型',
+    title: '从预测到行动：深度学习、Flow Matching、VLA 与世界模型',
     description: '以“机器人绕过箱子到对面”为贯穿案例，用 10 段原理动画和 9 个动手区，从损失与 Attention 走到 Flow Matching、蒸馏、GRPO、VLA 与潜在世界模型。',
     meta: '交互式通用课程 · 资料核对 2026-12-14 · 所有数值为本地计算的教学算例',
   },

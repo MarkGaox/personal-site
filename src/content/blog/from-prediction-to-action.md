@@ -1,5 +1,5 @@
 ---
-title: 从预测到行动 深度学习、Flow Matching、VLA 与世界模型
+title: "从预测到行动：深度学习、Flow Matching、VLA 与世界模型"
 date: 2026-12-15
 summary: 以“机器人绕过箱子到对面”为贯穿案例，用 10 段原理动画和 9 个动手区，从损失与 Attention 走到 Flow Matching、蒸馏、GRPO、VLA 与潜在世界模型。
 lang: zh
