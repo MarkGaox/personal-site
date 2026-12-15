@@ -93,6 +93,7 @@ export function initGlossary() {
     from = a;
     const row = document.getElementById(a.getAttribute('href').slice(1));
     if (!row) return;
+    row.closest('details').open = true;
     if (input && row.hidden) { input.value = ''; input.dispatchEvent(new Event('input')); }
     $$('.term-back').forEach((x) => x.remove());
     const back = h('<button type="button" class="term-back">↩ Back to text</button>');
@@ -141,13 +142,13 @@ export function initToc() {
 /* ================= concept map ================= */
 const NODES = {
   // [rung, short title shown in the box, optional shorter rung for the box]; full names live in FULL
-  C01: ['Rung 1', 'Prediction, loss, supervision'], C02: ['Rung 2', 'Attention, KV cache'],
-  C03: ['Rung 3', 'Behaviour cloning'], C04: ['Rung 3', 'Actions → motion'],
-  C05: ['Rung 4', 'Flow Matching'], C06: ['Rung 4', 'Distillation, KL'],
-  C07: ['Rung 5 · reward', 'Policy gradient, GRPO'], C08: ['Rung 5 · architecture', 'VLAs, action experts', 'Rung 5 · arch.'], C09: ['Rung 5 · prediction', 'Latent world models', 'Rung 5 · predict'],
+  C01: ['Rung 1', 'Prediction, loss, supervision'], C02: ['Rung 3', 'Attention, VLMs'],
+  C03: ['Rung 1', 'Behaviour cloning'], C04: ['Rung 2', 'Actions → motion'],
+  C05: ['Rung 4', 'Flow Matching'], C06: ['Optional', 'Distillation, KL'],
+  C07: ['Optional', 'Policy gradient, GRPO'], C08: ['Rung 5 · architecture', 'VLAs, action experts', 'Rung 5 · arch.'], C09: ['Optional', 'Latent world models'],
 };
 const FULL = {
-  C01: 'Prediction targets, loss and supervision', C02: 'Attention, VLMs and KV cache', C03: 'Behaviour cloning and multimodal outputs', C04: 'Integrating actions into motion',
+  C01: 'Prediction targets, loss and supervision', C02: 'Attention and VLMs', C03: 'Behaviour cloning and multimodal outputs', C04: 'Integrating actions into motion',
   C05: 'Flow Matching', C06: 'Distillation and KL', C07: 'Policy gradients and GRPO', C08: 'VLAs and action experts', C09: 'Representations and latent world models',
 };
 // [from, to, kind, label, bend]  kind: pre = 前置, cmp = 对比, opt = 可选组合
@@ -846,9 +847,9 @@ export function initI07() {
   redraws.push(draw);
 }
 
-/* ================= I08 prefix cache ================= */
-export function initI08() {
-  const lab = $('#I08'); if (!lab) return;
+/* ================= Optional prefix cache ================= */
+export function initCacheLab() {
+  const lab = $('#cache-lab'); if (!lab) return;
   const badge = modeBadge(lab);
   const svg = $('.i08-viz', lab), out = $('.i08-out', lab), log = $('.i08-log', lab);
   const leak = $('.i08-leak', lab), rebuildBtn = $('.i08-rebuild', lab);

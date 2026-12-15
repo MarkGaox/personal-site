@@ -93,6 +93,7 @@ export function initGlossary() {
     from = a;
     const row = document.getElementById(a.getAttribute('href').slice(1));
     if (!row) return;
+    row.closest('details').open = true;
     if (input && row.hidden) { input.value = ''; input.dispatchEvent(new Event('input')); }
     $$('.term-back').forEach((x) => x.remove());
     const back = h('<button type="button" class="term-back">↩ 回到正文</button>');
@@ -140,13 +141,13 @@ export function initToc() {
 
 /* ================= concept map ================= */
 const NODES = {
-  C01: ['Rung 1', '预测、损失与监督'], C02: ['Rung 2', 'Attention 与 KV cache'],
-  C03: ['Rung 3', '行为克隆与多峰'], C04: ['Rung 3', '动作到运动的积分'],
-  C05: ['Rung 4', 'Flow Matching'], C06: ['Rung 4', '蒸馏与 KL'],
-  C07: ['Rung 5 · 奖励', '策略梯度与 GRPO'], C08: ['Rung 5 · 架构', 'VLA 与动作专家'], C09: ['Rung 5 · 预测', '表征与世界模型'],
+  C01: ['Rung 1', '预测、损失与监督'], C02: ['Rung 3', '图文与注意力'],
+  C03: ['Rung 1', '行为克隆与多峰'], C04: ['Rung 2', '动作到运动的积分'],
+  C05: ['Rung 4', 'Flow Matching'], C06: ['选读', '蒸馏与 KL'],
+  C07: ['选读', '策略梯度与 GRPO'], C08: ['Rung 5 · 架构', 'VLA 与动作专家'], C09: ['选读', '表征与世界模型'],
 };
 const FULL = {
-  C01: '预测目标、损失与监督来源', C02: 'Attention、VLM 与 KV cache', C03: '行为克隆与多峰输出', C04: '动作到运动的积分',
+  C01: '预测目标、损失与监督来源', C02: 'Attention 与 VLM', C03: '行为克隆与多峰输出', C04: '动作到运动的积分',
   C05: 'Flow Matching', C06: '蒸馏与 KL', C07: '策略梯度与 GRPO', C08: 'VLA 与动作专家', C09: '表征与潜在世界模型',
 };
 // [from, to, kind, label, bend]  kind: pre = 前置, cmp = 对比, opt = 可选组合
@@ -845,9 +846,9 @@ export function initI07() {
   redraws.push(draw);
 }
 
-/* ================= I08 prefix cache ================= */
-export function initI08() {
-  const lab = $('#I08'); if (!lab) return;
+/* ================= Optional prefix cache ================= */
+export function initCacheLab() {
+  const lab = $('#cache-lab'); if (!lab) return;
   const badge = modeBadge(lab);
   const svg = $('.i08-viz', lab), out = $('.i08-out', lab), log = $('.i08-log', lab);
   const leak = $('.i08-leak', lab), rebuildBtn = $('.i08-rebuild', lab);

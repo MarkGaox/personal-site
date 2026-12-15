@@ -110,6 +110,8 @@ const WIDTH = +(process.argv[3] || 1200);
     // Dependency graph (hidden on phones, where a text list replaces it).
     const cm = document.querySelector('#cmap svg');
     if (cm && visible(cm)) scan(cm, 'cmap', true);
+    // Include the optional cache lab while it is visible.
+    document.querySelector('#cache-lab').closest('details').open = true;
     // Labs across their controls.
     for (const lab of document.querySelectorAll('.lab')) {
       const svg = lab.querySelector('svg.lab-viz');
