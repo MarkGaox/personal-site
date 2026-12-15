@@ -293,7 +293,7 @@ export const A02 = {
     const scCell = cols.map((x) => rect(g2, x, 48, 68, 28, { rx: 6, class: 'cell' }));
     const scTxt = cols.map((x) => T(g2, x + 34, 67, '', 'lbl-num', 'middle'));
     const expT = T(g2, 14, 96, '', 'tag');
-    const wBar = cols.map((x) => rect(g2, x + 1, 109, 0, 26, { rx: 5, class: 'f-soft-act' }));
+    const wBar = cols.map((x) => rect(g2, x + 1, 109, 0, 26, { rx: 5, class: 'f-soft-act bar' })); // partial fill, the number sits on the whole cell
     const wTxt = cols.map((x) => T(g2, x + 34, 127, '', 'lbl-num', 'middle'));
     cols.forEach((x) => rect(g2, x, 108, 68, 28, { rx: 6, fill: 'none', class: 'cell', 'fill-opacity': 0 }));
     const vCell = cols.map((x, i) => { const g = s('g', {}, g2); rect(g, x, 168, 68, 28, { rx: 6, class: 'f-soft-img' }); T(g, x + 34, 187, i ? '10' : '0', 'lbl-num', 'middle'); return g; });

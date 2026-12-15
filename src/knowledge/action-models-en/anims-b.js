@@ -288,7 +288,7 @@ export const A07 = {
     T(kl, 22, 330, 'the sampling policy', 'tag');
     rect(kl, 164, 226, 142, 116, { rx: 8, class: 'f-soft-acc' });
     sub(T(kl, 172, 244, 'Reference ', 'lbl-s'), ['π', 'ref']);
-    T(kl, 172, 262, 'KL: grey ref · purple now', 'tag');
+    T(kl, 172, 262, 'grey ref · purple now', 'tag');
     const ref = [0.25, 0.25, 0.25, 0.25], far = [0.1, 0.15, 0.3, 0.45];
     const rb = ref.map((v, i) => rect(kl, 176 + i * 30, 318 - v * 100, 10, v * 100, { class: 'f-mut' }));
     const cb = ref.map((v, i) => rect(kl, 188 + i * 30, 318, 10, 0, { class: 'f-act' }));
