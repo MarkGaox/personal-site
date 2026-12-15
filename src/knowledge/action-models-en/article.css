@@ -1,0 +1,7 @@
+/* English edition of “From prediction to action”. All layout and colour rules come from
+   ../action-models/article.css; this file only replaces the labels that CSS generates. */
+.kb.am[lang='en'] .lab-note::before { content: 'Note · '; }
+.kb.am[lang='en'] .try::before { content: 'Try this · '; }
+.kb.am[lang='en'] .quiz-q::before { content: 'Check · '; }
+.kb.am[lang='en'] .quiz-opts button.is-correct::after { content: '  ✓ correct answer'; }
+.kb.am[lang='en'] .quiz-opts button.is-wrong::after { content: '  ✗ your choice'; }
