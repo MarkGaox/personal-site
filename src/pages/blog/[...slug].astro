@@ -6,6 +6,7 @@ import Multimodality from '../../components/knowledge/Multimodality.astro';
 import Goodput from '../../components/knowledge/Goodput.astro';
 import MultimodalityEn from '../../components/knowledge/MultimodalityEn.astro';
 import GoodputEn from '../../components/knowledge/GoodputEn.astro';
+import ActionModels from '../../components/knowledge/ActionModels.astro';
 import Comments from '../../components/Comments.astro';
 import { getPosts, formatDate, readingMinutes, url, tagUrl, LANGS, type Post } from '../../lib';
 
@@ -33,7 +34,7 @@ const translation = post.data.translation ? allPosts.find((p) => p.id === post.d
       <p class="meta">
         <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
         <span aria-hidden="true">/</span>
-        <span>{minutes} min read</span>
+        <span>{post.data.timeNote ?? `${minutes} min read`}</span>
         <span aria-hidden="true">/</span>
         <a class="lang" href={url(`/blog/?lang=${post.data.lang}`)}>{LANGS[post.data.lang]}</a>
         {post.data.draft && <span class="draft">Draft</span>}
@@ -54,6 +55,8 @@ const translation = post.data.translation ? allPosts.find((p) => p.id === post.d
       <MultimodalityEn />
     ) : interactive === 'goodput-en' ? (
       <GoodputEn />
+    ) : interactive === 'action-models' ? (
+      <ActionModels />
     ) : (
       <div class="prose" data-reveal style="--i: 2">
         <Content />

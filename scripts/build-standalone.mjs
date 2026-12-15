@@ -1,6 +1,6 @@
 // Bundle an interactive knowledge article into one self-contained HTML file.
 // Usage: node scripts/build-standalone.mjs [article] [output.html]
-//   article: multimodality (default) | goodput | multimodality-en | goodput-en
+//   article: multimodality (default) | goodput | multimodality-en | goodput-en | action-models
 // The page uses the same article.html / article.css / *.js that the site uses.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -18,6 +18,11 @@ const ARTICLES = {
     title: 'Goodput与ML系统效率 从Google的三层指标到时间 成本和能耗',
     description: '以 Google 2024 年的 ML Productivity Goodput 为主线，用原理动画和动手区理解 Scheduling、Runtime、Program 三层与时间、成本、能耗。',
     meta: '交互式知识库文章 · 以 Google ML Productivity Goodput（2024-04-10）为主线',
+  },
+  'action-models': {
+    title: '从预测到行动 深度学习、Flow Matching、VLA 与世界模型',
+    description: '以“机器人绕过箱子到对面”为贯穿案例，用 10 段原理动画和 9 个动手区，从损失与 Attention 走到 Flow Matching、蒸馏、GRPO、VLA 与潜在世界模型。',
+    meta: '交互式通用课程 · 资料核对 2026-12-14 · 所有数值为本地计算的教学算例',
   },
   'multimodality-en': {
     lang: 'en',

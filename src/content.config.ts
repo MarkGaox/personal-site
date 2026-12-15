@@ -16,11 +16,13 @@ const blog = defineCollection({
     tags: z.array(z.string()).default([]),
     draft: z.boolean().default(false),
     // Render a custom interactive article instead of the Markdown body.
-    interactive: z.enum(['multimodality', 'goodput', 'multimodality-en', 'goodput-en']).optional(),
+    interactive: z.enum(['multimodality', 'goodput', 'multimodality-en', 'goodput-en', 'action-models']).optional(),
     // Id (file name without .md) of the same post in the other language, if there is one.
     translation: z.string().optional(),
     // Override the estimated reading time (useful for non-English posts).
     minutes: z.number().optional(),
+    // Free-text time note shown instead of "N min read" (e.g. a suggested course length, not a measured reading time).
+    timeNote: z.string().optional(),
   }),
 });
 
