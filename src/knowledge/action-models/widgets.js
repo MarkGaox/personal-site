@@ -172,6 +172,18 @@ function boundary(c, w, hh, tx, ty) {
   const k = Math.min(Math.abs((w / 2) / (dx || 1e-9)), Math.abs((hh / 2) / (dy || 1e-9)));
   return [c[0] + dx * k, c[1] + dy * k];
 }
+/** Shrink an SVG text until it fits `max` px (font-size down to `min`, then squeeze glyph spacing). */
+function fitText(el, max, min = 10) {
+  if (!el || !el.getComputedTextLength) return 0;
+  let len = el.getComputedTextLength();
+  if (!len || len <= max) return len;
+  const fs = parseFloat(getComputedStyle(el).fontSize) || 13;
+  const next = Math.max(min, Math.floor(fs * (max / len) * 10) / 10);
+  el.style.fontSize = `${next}px`;
+  len = el.getComputedTextLength();
+  if (len > max) { el.setAttribute('textLength', max); el.setAttribute('lengthAdjust', 'spacingAndGlyphs'); len = max; }
+  return len;
+}
 export function initConceptMap() {
   const fig = $('#cmap');
   if (!fig) return;
@@ -239,28 +251,29 @@ export function initConceptMap() {
       s('path', { d, 'marker-end': `url(#cm-arrow-${kind})` }, g);
       if (kind === 'pre') continue; // solid = 前置 (see legend); only the two non-prerequisite edges carry a label
       const txt = narrow ? (kind === 'cmp' ? '对比' : '可选') : (kind === 'cmp' ? '对比' : '可选组合');
-      const w = txt.length * 11 + 10;
       const lg = s('g', { class: `cm-elab cm-${kind}` }, gL);
-      rect(lg, lx - w / 2, ly - 9, w, 17, { rx: 8 });
-      T(lg, lx, ly + 4, txt, 'cm-et', 'middle');
+      const box = rect(lg, lx, ly - 9, 0, 17, { rx: 8 });
+      const tw = fitText(T(lg, lx, ly + 4, txt, 'cm-et', 'middle'), narrow ? 60 : 110) || txt.length * 11;
+      box.setAttribute('x', lx - tw / 2 - 7); box.setAttribute('width', tw + 14);
     }
     // legend
     const lg = s('g', { class: 'cm-legend' }, svg);
     const ly0 = L.vb[1] - 12;
     const items = [['cm-lg-pre', '实线＝前置'], ['cm-lg-cmp', '虚线＝对比'], ['cm-lg-opt', '点线＝可选组合']];
-    items.forEach(([c, t], i) => {
-      const x0 = narrow ? 8 + i * 112 : 14 + i * 110;
+    let x0 = narrow ? 8 : 14;
+    items.forEach(([c, t]) => {
       s('line', { x1: x0, y1: ly0 - 4, x2: x0 + 24, y2: ly0 - 4, class: c }, lg);
-      T(lg, x0 + 28, ly0, t, 'cm-et');
+      const tw = T(lg, x0 + 28, ly0, t, 'cm-et').getComputedTextLength() || t.length * 7;
+      x0 += 28 + tw + 22;
     });
     for (const id of ORDER) {
       const [x, y] = L.pos[id];
       const g = s('g', { class: 'cm-node', 'data-id': id, tabindex: 0, role: 'button', 'aria-label': `${id} ${FULL[id]}，${NODES[id][0]}，查看前置知识` }, gN);
       const bw = !narrow && id === 'C01' ? 620 : L.w;
       rect(g, x - bw / 2, y - L.hgt / 2, bw, L.hgt, { rx: 10, class: 'cm-box' });
-      T(g, x - bw / 2 + 10, y - 6, id, 'cm-id');
-      T(g, x + bw / 2 - 10, y - 6, NODES[id][0], 'cm-rung', 'end');
-      T(g, x, y + 15, NODES[id][1], 'cm-t', 'middle');
+      const idw = T(g, x - bw / 2 + 10, y - 6, id, 'cm-id').getComputedTextLength() || 26;
+      fitText(T(g, x + bw / 2 - 10, y - 6, NODES[id][2] || NODES[id][0], 'cm-rung', 'end'), bw - 28 - idw, 9);
+      fitText(T(g, x, y + 15, NODES[id][1], 'cm-t', 'middle'), bw - 16, 11);
       g.addEventListener('click', () => show(id));
       g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); show(id); } });
     }
@@ -268,6 +281,7 @@ export function initConceptMap() {
   };
   draw();
   redraws.push(draw);
+  document.fonts?.ready.then(draw); // labels are measured, so redraw once web fonts are in
 }
 
 /* ================= I01 loss & supervision source ================= */
@@ -301,8 +315,8 @@ export function initI01() {
       s('line', { x1: 30, y1: base, x2: 300, y2: base, class: 'axis' }, g1);
       xTicks(g1, sx, base, [-1, 0, 1, 2, 3, 4, 5], (v) => fmt(v, 0));
       const e = y - 3, side = Math.abs(e) * u;
-      if (side > 0.5) rect(g1, Math.min(sx(y), sx(3)), base - Math.min(side, 175), side, Math.min(side, 175), { class: 'f-soft-err' });
-      if (side > 30) T(g1, (sx(y) + sx(3)) / 2, base - Math.min(side, 175) / 2 + 5, `面积 ${fmt(L, 4)}`, 'lbl-num t-err', 'middle');
+      if (side > 0.5) rect(g1, Math.min(sx(y), sx(3)), base - Math.min(side, 150), side, Math.min(side, 150), { class: 'f-soft-err' });
+      if (side > 56) T(g1, (sx(y) + sx(3)) / 2, base - Math.min(side, 150) / 2 + 5, `面积 ${fmt(L, 4)}`, 'lbl-num t-err', 'middle');
       s('line', { x1: sx(y), y1: base + 2, x2: sx(3), y2: base + 2, class: 'ln ln-err ln-dash' }, g1);
       diamond(g1, sx(3), base, 8, 'f-tgt');
       T(g1, sx(3), 48, '目标 y=3', 'lbl-s t-tgt', 'middle');
@@ -391,17 +405,22 @@ export function initI02() {
     o.textContent = `${fmt((st.phi * 180) / PI, 2)}°`;
     const [g1, g2] = vizPanels(svg, [{ w: 320, h: 260 }, { w: 320, h: 260 }]);
     frame(g1, 320, 260, '查询 Q 与键 K 的匹配');
-    const ox = 70, oy = 200, u = 95;
-    s('line', { x1: ox - 10, y1: oy, x2: ox + 160, y2: oy, class: 'axis' }, g1);
-    s('line', { x1: ox, y1: oy + 10, x2: ox, y2: oy - 160, class: 'axis' }, g1);
+    const ox = 70, oy = 214, u = 84; // axes start below the two caption lines
+    s('line', { x1: ox - 10, y1: oy, x2: ox + 150, y2: oy, class: 'axis' }, g1);
+    s('line', { x1: ox, y1: oy + 10, x2: ox, y2: oy - 138, class: 'axis' }, g1);
     const k1 = arrow(g1, ox, oy, ox + u, oy, 'arrow a-img'); drawArrow(k1, 1);
     T(g1, ox + u + 4, oy + 18, 'K1=(1,0)', 'lbl-s t-img');
     const k2 = arrow(g1, ox, oy, ox, oy - u, 'arrow a-img' + (st.mask ? ' a-dash' : '')); drawArrow(k2, 1);
     if (st.mask) op2(k2, 0.4);
-    T(g1, ox + 6, oy - u - 6, st.mask ? 'K2 已屏蔽' : 'K2=(0,1)', 'lbl-s ' + (st.mask ? 't-err' : 't-img'));
+    // left of the axis, clear of Q; when masked, say so on a second line
+    T(g1, ox - 6, oy - u + 4, st.mask ? 'K2' : 'K2=(0,1)', 'lbl-s ' + (st.mask ? 't-err' : 't-img'), 'end');
+    if (st.mask) T(g1, ox - 6, oy - u + 20, '已屏蔽', 'lbl-s t-err', 'end');
     const qx = ox + u * Math.SQRT2 * Math.cos(st.phi), qy = oy - u * Math.SQRT2 * Math.sin(st.phi);
-    const qa = arrow(g1, ox, oy, qx, qy, 'arrow a-act'); drawArrow(qa, 1);
-    T(g1, qx + 6, qy - 4, 'Q', 'lbl-b t-act');
+    // When Q is (nearly) parallel to K1 or K2, draw it 9px beside that key so both stay visible.
+    const onK1 = Math.sin(st.phi) < 0.1, onK2 = Math.cos(st.phi) < 0.1;
+    const dx = onK2 ? 9 : 0, dy = onK1 ? -9 : 0;
+    const qa = arrow(g1, ox + dx, oy + dy, qx + dx, qy + dy, 'arrow a-act'); drawArrow(qa, 1);
+    T(g1, qx + dx + 6, qy + dy - 4, 'Q', 'lbl-b t-act');
     // projections
     s('line', { x1: qx, y1: qy, x2: qx, y2: oy, class: 'ln ln-act ln-thin ln-dot' }, g1);
     s('line', { x1: qx, y1: qy, x2: ox, y2: qy, class: 'ln ln-act ln-thin ln-dot' }, g1);
@@ -456,7 +475,7 @@ export function initI03() {
     const sx = lin(0, 6, 24, 296), sy = lin(-2.7, 2.7, 236, 40);
     s('line', { x1: sx(0), y1: sy(0), x2: sx(6), y2: sy(0), class: 'ln ln-mut ln-thin ln-dot' }, g1);
     s('circle', { cx: sx(3), cy: sy(0), r: sx(3.5) - sx(3), class: 'obst' }, g1);
-    T(g1, sx(3), sy(0) + 4, '箱', 'tag', 'middle');
+    T(g1, sx(3.4), sy(0.4), '箱', 'tag'); // beside the obstacle, off the mean path
     const curve = (f) => { const pts = []; for (let i = 0; i <= 60; i++) { const ss = i / 60; pts.push([sx(6 * ss), sy(f(ss))]); } return polyD(pts); };
     s('path', { d: curve((ss) => C.demoY(ss, 1)), class: 'ln ln-tgt', 'stroke-width': 1 + 5 * (1 - p), opacity: 0.35 + 0.65 * (1 - p) }, g1);
     s('path', { d: curve((ss) => C.demoY(ss, -1)), class: 'ln ln-tgt', 'stroke-width': 1 + 5 * p, opacity: 0.35 + 0.65 * p }, g1);
@@ -476,7 +495,7 @@ export function initI03() {
     s('line', { x1: 40, y1: 44, x2: 40, y2: 226, class: 'axis' }, g2);
     xTicks(g2, px, 226, [-3, -2, -1, 0, 1, 2, 3], (v) => fmt(v, 0));
     rect(g2, px(-0.5), 44, px(0.5) - px(-0.5), 182, { class: 'f-soft-err', opacity: 0.6 });
-    T(g2, px(0), 60, '障碍截面', 'tag', 'middle');
+    T(g2, px(0), 60, '障碍', 'tag', 'middle'); T(g2, px(0), 74, '截面', 'tag', 'middle');
     const pts = []; for (let v = -3; v <= 3.0001; v += 0.05) pts.push([px(v), py(C.sectionLoss(v, p))]);
     s('path', { d: polyD(pts), class: 'ln ln-mut' }, g2);
     s('circle', { cx: px(as), cy: py(Ls), r: 6, class: 'f-act' }, g2);
@@ -564,7 +583,7 @@ export function initI04() {
     const errs = dts.map((d) => C.dist(C.eulerPath(v, w, d, T1).at(-1), ex));
     const mx = Math.max(0.05, ...errs);
     dts.forEach((d, i) => {
-      const y = 60 + i * 44, wBar = (errs[i] / mx) * 170;
+      const y = 60 + i * 44, wBar = (errs[i] / mx) * 150;
       T(g2, 14, y + 16, `Δt=${d}`, 'lbl-s');
       rect(g2, 80, y, Math.max(1, wBar), 22, { rx: 4, class: d === dt ? 'f-err' : 'f-soft-err' });
       T(g2, 86 + wBar, y + 16, `${fmt(errs[i], 4)} m`, 'lbl-num');
@@ -643,7 +662,7 @@ export function initI05() {
       frame(g1, 320, 320, '训练：已知 z 和 a', 'pn-train');
       axes(g1);
       s('line', { x1: sx(-1), y1: sy(0), x2: sx(2), y2: sy(1), class: 'ln ln-tgt ln-dash' }, g1);
-      s('circle', { cx: sx(-1), cy: sy(0), r: 6, class: 'f-mut' }, g1); T(g1, sx(-1), sy(0) - 10, 'z=−1', 'lbl-s', 'middle');
+      s('circle', { cx: sx(-1), cy: sy(0), r: 6, class: 'f-mut' }, g1); T(g1, sx(-1) - 9, sy(0) - 6, 'z=−1', 'lbl-s', 'end');
       diamond(g1, sx(2), sy(1), 8, 'f-tgt'); T(g1, sx(2), sy(1) - 12, 'a=2', 'lbl-s t-tgt', 'middle');
       s('circle', { cx: sx(x), cy: sy(st.tau), r: 7, class: 'f-act' }, g1);
       const ar = arrow(g1, sx(x), sy(st.tau), sx(x + u * 0.25), sy(st.tau + 0.25), 'arrow a-tgt'); drawArrow(ar, 1);
@@ -737,15 +756,15 @@ export function initI06() {
     });
     T(g1, 306, 24, '绿 p　紫 q', 'tag', 'end');
     frame(g2, 320, 250, st.dir === 'F' ? 'Forward 逐项 p·ln(p/q)' : 'Reverse 逐项 q·ln(q/p)');
-    const mx = 1.4, zy = 130, sc = 70 / mx;
+    const mx = 1.4, zy = 140, sc = 70 / mx;
     s('line', { x1: 20, y1: zy, x2: 300, y2: zy, class: 'axis' }, g2);
     res.terms.forEach((v, i) => {
-      const cx = 65 + i * 95, hh = Math.min(80, Math.abs(v) * sc);
+      const cx = 65 + i * 95, hh = Math.min(70, Math.abs(v) * sc);
       rect(g2, cx - 22, v >= 0 ? zy - hh : zy, 44, Math.max(1, hh), { class: v >= 0 ? 'f-soft-act' : 'f-soft-err' });
       T(g2, cx, v >= 0 ? zy - hh - 6 : zy + hh + 16, fmt(v, 6), 'lbl-num', 'middle');
       T(g2, cx, 232, BINS[i], 'lbl-s', 'middle');
     });
-    T(g2, 306, 50, `总和 ${fmt(res.total, 9)} nats`, 'lbl-num t-acc', 'end');
+    T(g2, 14, 48, `总和 ${fmt(res.total, 9)} nats`, 'lbl-num t-acc'); // below the title, above the tallest bar
     const allowed = st.allow === 'AB' ? ['A', 'B'] : ['A', 'B', 'C'];
     const bF = C.bestCandidate('F', allowed), bR = C.bestCandidate('R', allowed);
     const rowsH = ['A', 'B', 'C'].map((k) => {
