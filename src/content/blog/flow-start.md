@@ -5,6 +5,7 @@ summary: 'Flow Matching 的前半部分：采样循环的一步在算什么，�
 lang: zh
 tags: [interactive, diffusion, flow-matching]
 interactive: flow-start
+translation: flow-start-en
 timeNote: '建议阅读 25 分钟'
 draft: false
 ---

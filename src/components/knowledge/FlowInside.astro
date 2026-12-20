@@ -9,4 +9,19 @@ const html = raw.replaceAll('"/flow-notes/', '"' + url('/flow-notes/')).replaceA
 <Fragment set:html={html} />
 <script>
   import '../../knowledge/flow-inside/main.js';
+  // Glossary: after following a term link, offer a button in that row that returns to the place in the text.
+  const root = document.querySelector<HTMLElement>('.fm.flow-inside');
+  root?.querySelectorAll<HTMLAnchorElement>('a.term').forEach((a) => a.addEventListener('click', () => {
+    const row = document.getElementById(a.getAttribute('href')!.slice(1));
+    if (!row) return;
+    root.querySelectorAll('.term-back').forEach((x) => x.remove());
+    root.querySelectorAll('.gl tr').forEach((r) => r.classList.toggle('is-target', r === row));
+    const back = document.createElement('button');
+    back.type = 'button'; back.className = 'term-back'; back.textContent = root.dataset.back ?? '';
+    back.addEventListener('click', () => {
+      a.scrollIntoView({ block: 'center' }); a.focus({ preventScroll: true });
+      back.remove(); row.classList.remove('is-target');
+    });
+    row.lastElementChild?.append(back);
+  }));
 </script>

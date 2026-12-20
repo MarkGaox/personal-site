@@ -1,0 +1,27 @@
+---
+// "Flow Matching, part 1: from straight-line training to multi-step sampling". Text is generated from the article draft; labs live in main.js.
+// Links and media in article.html are written from the site root, so prefix them with the deploy base path.
+import raw from '../../knowledge/flow-start-en/article.html?raw';
+import { url } from '../../lib';
+import '../../knowledge/flow-start-en/article.css';
+const html = raw.replaceAll('"/flow-notes/', '"' + url('/flow-notes/')).replaceAll('"/blog/', '"' + url('/blog/'));
+---
+<Fragment set:html={html} />
+<script>
+  import '../../knowledge/flow-start-en/main.js';
+  // Glossary: after following a term link, offer a button in that row that returns to the place in the text.
+  const root = document.querySelector<HTMLElement>('.fm.flow-start-en');
+  root?.querySelectorAll<HTMLAnchorElement>('a.term').forEach((a) => a.addEventListener('click', () => {
+    const row = document.getElementById(a.getAttribute('href')!.slice(1));
+    if (!row) return;
+    root.querySelectorAll('.term-back').forEach((x) => x.remove());
+    root.querySelectorAll('.gl tr').forEach((r) => r.classList.toggle('is-target', r === row));
+    const back = document.createElement('button');
+    back.type = 'button'; back.className = 'term-back'; back.textContent = root.dataset.back ?? '';
+    back.addEventListener('click', () => {
+      a.scrollIntoView({ block: 'center' }); a.focus({ preventScroll: true });
+      back.remove(); row.classList.remove('is-target');
+    });
+    row.lastElementChild?.append(back);
+  }));
+</script>
