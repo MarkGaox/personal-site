@@ -1,5 +1,5 @@
-/* English edition of “From prediction to action”. All layout and colour rules come from
-   ../action-models/article.css; this file only replaces the labels that CSS generates. */
+/* English labels for timeline articles. Layout and colour rules come from timeline.css;
+   this file only replaces the labels that CSS generates. */
 .kb.am[lang='en'] .lab-note::before { content: 'Note · '; }
 .kb.am[lang='en'] .try::before { content: 'Try this · '; }
 .kb.am[lang='en'] .quiz-q::before { content: 'Check · '; }

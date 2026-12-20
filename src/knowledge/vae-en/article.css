@@ -1,5 +1,5 @@
-/* "Why a VAE needs two loss terms". Layout, player and lab rules come from ../action-models/article.css
-   (plus ../action-models-en/article.css for the English labels); this file adds the article's own vocabulary.
+/* "Why a VAE needs two loss terms". Layout, player and lab rules come from ../shared/timeline.css
+   (plus ../shared/timeline-en.css for the English labels); this file adds the article's own vocabulary.
    One meaning per colour, and every coloured thing also carries a name, a line style or a shape. */
 .kb.vae {
   --c-q: #2f6fd6;      /* encoder q: solid blue */

@@ -1,7 +1,7 @@
 // Hands-on labs I00–I13, the check questions and the derivation stepper.
 // All numbers come from calc.js, computed in double precision and rounded only for display.
 // Nothing here trains a model or calls a service.
-import { s, rect, T, clamp, polyD, arrow, drawArrow } from '../action-models-en/engine.js';
+import { s, rect, T, clamp, polyD, arrow, drawArrow } from '../shared/engine.js';
 import * as C from './calc.js';
 import { sc, fx, pct, pixel, sw } from './draw.js';
 import { drawFrameGrid } from './anims-a.js';
