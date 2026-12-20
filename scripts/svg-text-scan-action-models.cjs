@@ -133,7 +133,7 @@ const WIDTH = +(process.argv[3] || 1200);
         scan(svg, `${lab.id} ${name}`, true);
       }
       // A few combined I02 states: masked + each preset angle + cross-attention.
-      if (lab.id === 'I02') {
+      if (lab.id === 'I02' && lab.querySelector('.i02-mask')) { // action-models only; other articles reuse this scan
         const mask = lab.querySelector('.i02-mask'), r = lab.querySelector('input[type=range]');
         for (const v of [0, 5, 30, 45, 60, 85, 90]) for (const m of [false, true]) {
           doReset(); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true }));

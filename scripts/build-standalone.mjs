@@ -1,10 +1,10 @@
 // Bundle an interactive knowledge article into one self-contained HTML file.
 // Usage: node scripts/build-standalone.mjs [article] [output.html]
-//   article: multimodality (default) | goodput | multimodality-en | goodput-en | action-models | action-models-en
+//   article: multimodality (default) | goodput | multimodality-en | goodput-en | action-models | action-models-en | vae-en
 // The page uses the same article.html / article.css / *.js that the site uses.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'rolldown';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -31,6 +31,15 @@ const ARTICLES = {
     meta: 'Interactive course · sources checked 2026-12-14 · every number is a teaching example computed locally',
     // Shares the Chinese edition's stylesheet; its own article.css only overrides the CSS-generated labels.
     css: ['../action-models/article.css', 'article.css'],
+  },
+  'vae-en': {
+    lang: 'en',
+    title: 'Why a VAE needs two loss terms',
+    description: 'From one bright pixel to KL divergence, the ELBO, and a PyTorch training step, with 13 animations and 14 labs.',
+    meta: 'Interactive article · every number is a teaching example computed locally',
+    css: ['../../../node_modules/katex/dist/katex.min.css', '../action-models/article.css', '../action-models-en/article.css', 'article.css'],
+    // Formulas are typeset at build time; the standalone page loads KaTeX's fonts from its CDN.
+    math: true,
   },
   'multimodality-en': {
     lang: 'en',
@@ -64,7 +73,14 @@ const [html, ...cssParts] = await Promise.all([
   readFile(resolve(dir, 'article.html'), 'utf8'),
   ...(article.css || ['article.css']).map((f) => readFile(resolve(dir, f), 'utf8')),
 ]);
-const css = cssParts.join('\n');
+let css = cssParts.join('\n');
+let body = html;
+if (article.math) {
+  const { renderMath } = await import(pathToFileURL(resolve(dir, 'math.mjs')).href);
+  const { version } = JSON.parse(await readFile(resolve(root, 'node_modules/katex/package.json'), 'utf8'));
+  body = renderMath(html);
+  css = css.replace(/url\(fonts\//g, `url(https://cdn.jsdelivr.net/npm/katex@${version}/dist/fonts/`);
+}
 
 // Minimal copy of the site's design tokens so the page looks the same on its own.
 const base = `
@@ -97,7 +113,7 @@ ${css}</style>
 <main class="column">
 <h1 class="page-title">${article.title}</h1>
 <p class="page-meta">${article.meta}</p>
-${html}
+${body}
 </main>
 <script>${js.replace(/<\/script/gi, '<\\/script')}</script>
 </body>
