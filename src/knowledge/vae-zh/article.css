@@ -1,0 +1,3 @@
+/* Chinese edition of "Why a VAE needs two loss terms". All rules come from ../vae-en/article.css;
+   this file only replaces the one label that stylesheet generates in English. */
+.kb.vae[lang='zh-CN']:not(.js) .lab-ui::before { content: '这个动手区需要 JavaScript 才能交互。它计算的数字在本节的正文和表格里也能看到。'; }

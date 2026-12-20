@@ -1,6 +1,6 @@
 // Bundle an interactive knowledge article into one self-contained HTML file.
 // Usage: node scripts/build-standalone.mjs [article] [output.html]
-//   article: multimodality (default) | goodput | multimodality-en | goodput-en | vae-en
+//   article: multimodality (default) | goodput | multimodality-en | goodput-en | vae-en | vae-zh
 // The page uses the same article.html / article.css / *.js that the site uses.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -27,6 +27,14 @@ const ARTICLES = {
     css: ['../../../node_modules/katex/dist/katex.min.css', '../shared/timeline.css', '../shared/timeline-en.css', 'article.css'],
     // Formulas are typeset at build time; the standalone page loads KaTeX's fonts from its CDN.
     math: true,
+  },
+  'vae-zh': {
+    title: 'VAE 为什么需要两项损失：从一个亮像素到 ELBO',
+    description: '从一个亮像素出发，讲到 KL 散度、ELBO 和一步 PyTorch 训练，配有 13 段动画和 14 个动手区。',
+    meta: '交互式知识库文章 · 每个数字都是在本地计算的教学示例',
+    // Styles and the formula renderer are shared with the English edition; timeline-en.css is left out on purpose.
+    css: ['../../../node_modules/katex/dist/katex.min.css', '../shared/timeline.css', '../vae-en/article.css', 'article.css'],
+    math: '../vae-en/math.mjs',
   },
   'multimodality-en': {
     lang: 'en',
@@ -63,7 +71,7 @@ const [html, ...cssParts] = await Promise.all([
 let css = cssParts.join('\n');
 let body = html;
 if (article.math) {
-  const { renderMath } = await import(pathToFileURL(resolve(dir, 'math.mjs')).href);
+  const { renderMath } = await import(pathToFileURL(resolve(dir, typeof article.math === 'string' ? article.math : 'math.mjs')).href);
   const { version } = JSON.parse(await readFile(resolve(root, 'node_modules/katex/package.json'), 'utf8'));
   body = renderMath(html);
   css = css.replace(/url\(fonts\//g, `url(https://cdn.jsdelivr.net/npm/katex@${version}/dist/fonts/`);

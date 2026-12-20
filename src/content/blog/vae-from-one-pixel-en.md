@@ -5,6 +5,7 @@ summary: From one bright pixel to KL divergence, the ELBO, and a PyTorch trainin
 lang: en
 tags: [interactive, generative-models, vae]
 interactive: vae-en
+translation: vae-from-one-pixel
 minutes: 36
 draft: false
 ---
