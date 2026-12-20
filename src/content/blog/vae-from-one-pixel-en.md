@@ -6,7 +6,7 @@ lang: en
 tags: [interactive, generative-models, vae]
 interactive: vae-en
 minutes: 36
-draft: true
+draft: false
 ---
 
 This is an interactive knowledge article. The text, animations and labs are rendered from `src/knowledge/vae-en/`.
