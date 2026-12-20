@@ -1,4 +1,4 @@
-// Timeline engine for the From Prediction to Action (English edition) teaching animations (adapted from the Goodput article).
+// Timeline engine for teaching animations, shared by the timeline articles (adapted from the Goodput article).
 // Each animation is built for a layout (wide: panels side by side; narrow ≤600px: panels stacked),
 // so phone text stays readable instead of shrinking a landscape picture.
 // Every animation is a pure function of time: render(t) draws the frame at t seconds.

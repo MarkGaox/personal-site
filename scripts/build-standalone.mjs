@@ -1,6 +1,6 @@
 // Bundle an interactive knowledge article into one self-contained HTML file.
 // Usage: node scripts/build-standalone.mjs [article] [output.html]
-//   article: multimodality (default) | goodput | multimodality-en | goodput-en | action-models | action-models-en | vae-en
+//   article: multimodality (default) | goodput | multimodality-en | goodput-en | vae-en
 // The page uses the same article.html / article.css / *.js that the site uses.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -19,25 +19,12 @@ const ARTICLES = {
     description: '以 Google 2024 年的 ML Productivity Goodput 为主线，用原理动画和动手区理解 Scheduling、Runtime、Program 三层与时间、成本、能耗。',
     meta: '交互式知识库文章 · 以 Google ML Productivity Goodput（2024-04-10）为主线',
   },
-  'action-models': {
-    title: '从预测到行动：深度学习、Flow Matching、VLA 与世界模型',
-    description: '以“机器人绕过箱子到对面”为贯穿案例，用 10 段原理动画和 9 个动手区，从损失与 Attention 走到 Flow Matching、蒸馏、GRPO、VLA 与潜在世界模型。',
-    meta: '交互式通用课程 · 资料核对 2026-12-14 · 所有数值为本地计算的教学算例',
-  },
-  'action-models-en': {
-    lang: 'en',
-    title: 'From prediction to action: deep learning, Flow Matching, VLAs and world models',
-    description: 'One running example, a robot going around a box, with 10 process animations and 9 hands-on labs: from loss and attention to Flow Matching, distillation, GRPO, VLAs and latent world models.',
-    meta: 'Interactive course · sources checked 2026-12-14 · every number is a teaching example computed locally',
-    // Shares the Chinese edition's stylesheet; its own article.css only overrides the CSS-generated labels.
-    css: ['../action-models/article.css', 'article.css'],
-  },
   'vae-en': {
     lang: 'en',
     title: 'Why a VAE needs two loss terms',
     description: 'From one bright pixel to KL divergence, the ELBO, and a PyTorch training step, with 13 animations and 14 labs.',
     meta: 'Interactive article · every number is a teaching example computed locally',
-    css: ['../../../node_modules/katex/dist/katex.min.css', '../action-models/article.css', '../action-models-en/article.css', 'article.css'],
+    css: ['../../../node_modules/katex/dist/katex.min.css', '../shared/timeline.css', '../shared/timeline-en.css', 'article.css'],
     // Formulas are typeset at build time; the standalone page loads KaTeX's fonts from its CDN.
     math: true,
   },

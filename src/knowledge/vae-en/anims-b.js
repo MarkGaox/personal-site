@@ -1,5 +1,5 @@
 // Teaching animations A07–A12. Same contract as anims-a.js: build once, render(t) is a pure function of t.
-import { s, op, lerp, prog, rect, T, panels, frame, arrow, drawArrow, polyD, keyed, clamp } from '../action-models-en/engine.js';
+import { s, op, lerp, prog, rect, T, panels, frame, arrow, drawArrow, polyD, keyed, clamp } from '../shared/engine.js';
 import * as C from './calc.js';
 import { sc, fade, fx, pct, TS, box, bar, setW } from './draw.js';
 

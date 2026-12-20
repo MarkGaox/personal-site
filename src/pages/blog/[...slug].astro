@@ -6,8 +6,6 @@ import Multimodality from '../../components/knowledge/Multimodality.astro';
 import Goodput from '../../components/knowledge/Goodput.astro';
 import MultimodalityEn from '../../components/knowledge/MultimodalityEn.astro';
 import GoodputEn from '../../components/knowledge/GoodputEn.astro';
-import ActionModels from '../../components/knowledge/ActionModels.astro';
-import ActionModelsEn from '../../components/knowledge/ActionModelsEn.astro';
 import VaeEn from '../../components/knowledge/VaeEn.astro';
 import Comments from '../../components/Comments.astro';
 import { getPosts, formatDate, readingMinutes, url, tagUrl, LANGS, type Post } from '../../lib';
@@ -57,10 +55,6 @@ const translation = post.data.translation ? allPosts.find((p) => p.id === post.d
       <MultimodalityEn />
     ) : interactive === 'goodput-en' ? (
       <GoodputEn />
-    ) : interactive === 'action-models' ? (
-      <ActionModels />
-    ) : interactive === 'action-models-en' ? (
-      <ActionModelsEn />
     ) : interactive === 'vae-en' ? (
       <VaeEn />
     ) : (
