@@ -1,27 +1,18 @@
 ---
 // "Flow Matching 入门（上）：从直线训练到多步采样". Text is generated from the article draft; labs live in main.js.
+// Layout, table of contents, glossary and lab chrome come from the shared timeline stylesheet and scripts (same as the VAE article).
 // Links and media in article.html are written from the site root, so prefix them with the deploy base path.
 import raw from '../../knowledge/flow-start/article.html?raw';
 import { url } from '../../lib';
+import '../../knowledge/shared/timeline.css';
+// timeline-en.css is not imported, so the labels that timeline.css generates stay Chinese.
 import '../../knowledge/flow-start/article.css';
 const html = raw.replaceAll('"/flow-notes/', '"' + url('/flow-notes/')).replaceAll('"/blog/', '"' + url('/blog/'));
 ---
 <Fragment set:html={html} />
 <script>
   import '../../knowledge/flow-start/main.js';
-  // Glossary: after following a term link, offer a button in that row that returns to the place in the text.
-  const root = document.querySelector<HTMLElement>('.fm.flow-start');
-  root?.querySelectorAll<HTMLAnchorElement>('a.term').forEach((a) => a.addEventListener('click', () => {
-    const row = document.getElementById(a.getAttribute('href')!.slice(1));
-    if (!row) return;
-    root.querySelectorAll('.term-back').forEach((x) => x.remove());
-    root.querySelectorAll('.gl tr').forEach((r) => r.classList.toggle('is-target', r === row));
-    const back = document.createElement('button');
-    back.type = 'button'; back.className = 'term-back'; back.textContent = root.dataset.back ?? '';
-    back.addEventListener('click', () => {
-      a.scrollIntoView({ block: 'center' }); a.focus({ preventScroll: true });
-      back.remove(); row.classList.remove('is-target');
-    });
-    row.lastElementChild?.append(back);
-  }));
+  import { initGlossary, initToc } from '../../knowledge/shared/glossary-toc.js';
+  initGlossary();
+  initToc();
 </script>
