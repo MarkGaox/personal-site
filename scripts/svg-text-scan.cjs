@@ -1,4 +1,4 @@
-// Scan the action-models article's SVGs for labels that collide, at many states:
+// Scan a timeline article's SVGs for labels that collide, at many states:
 //   * every animation, at several moments of its timeline;
 //   * the dependency graph (#cmap);
 //   * every lab: its default state, each slider at min / middle / max, each segmented button,
@@ -9,9 +9,9 @@
 //   3. text that starts inside a box (rect) but spills over its edge (node titles, cells, label pills);
 //   4. labs and the graph only: text crossed by an axis, arrow or graph edge.
 // Run against a preview build, for either language:
-//   node scripts/svg-text-scan-action-models.cjs [url] [width]
+//   node scripts/svg-text-scan.cjs [url] [width]
 const { chromium } = require('playwright');
-const URL = process.argv[2] || 'http://localhost:4321/blog/from-prediction-to-action/';
+const URL = process.argv[2] || 'http://localhost:4321/blog/vae-from-one-pixel-en/';
 const WIDTH = +(process.argv[3] || 1200);
 
 (async () => {
@@ -133,7 +133,7 @@ const WIDTH = +(process.argv[3] || 1200);
         scan(svg, `${lab.id} ${name}`, true);
       }
       // A few combined I02 states: masked + each preset angle + cross-attention.
-      if (lab.id === 'I02' && lab.querySelector('.i02-mask')) { // action-models only; other articles reuse this scan
+      if (lab.id === 'I02' && lab.querySelector('.i02-mask')) { // only for a lab that has this mask
         const mask = lab.querySelector('.i02-mask'), r = lab.querySelector('input[type=range]');
         for (const v of [0, 5, 30, 45, 60, 85, 90]) for (const m of [false, true]) {
           doReset(); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true }));

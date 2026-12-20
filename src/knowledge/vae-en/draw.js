@@ -1,6 +1,6 @@
 // Shared drawing vocabulary for the VAE article: the same pixel, the same switch and the same line styles
-// in every animation and lab. Built on the timeline engine of the action-models article.
-import { s, op, prog, rect, T } from '../action-models-en/engine.js';
+// in every animation and lab. Built on the shared timeline engine.
+import { s, op, prog, rect, T } from '../shared/engine.js';
 
 export const sc = (d0, d1, r0, r1) => (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
 export const fade = (el, t, a, b) => op(el, prog(t, a, b));
