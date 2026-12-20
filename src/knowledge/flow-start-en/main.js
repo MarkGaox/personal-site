@@ -6,7 +6,7 @@ const {exp,cos,sin,sqrt,PI,log,tanh}=Math, F=(v,n=2)=>(Math.abs(v)<1e-10?0:v).to
 const seq=(n,fn)=>Array.from({length:n},(_,i)=>fn(i)).join("");
 const line=(x,y,X,Y,c=edge,w=1,d="")=>'<line x1="'+x+'" y1="'+y+'" x2="'+X+'" y2="'+Y+'" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+d+'"/>';
 const dot=(x,y,r,c,a=1)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" opacity="'+a+'"/>';
-const txt=(x,y,s,c=ink,a="middle")=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" fill="'+c+'">'+s+'</text>';
+const txt=(x,y,s,c=ink,a="middle")=>'<text x="'+x+'" y="'+y+'" text-anchor="'+a+'" style="fill:'+c+'">'+s+'</text>';
 const box=(x,y,w,h,c,r=5)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'" rx="'+r+'"/>';
 const path=(points,c=bl,w=2,d="")=>'<polyline fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" stroke-dasharray="'+d+'" points="'+points.map(p=>p.join(",")).join(" ")+'"/>';
 function curve(fn,c,w=2,d=""){return path(Array.from({length:241},(_,i)=>fn(i/240)),c,w,d)}

@@ -1,52 +1,64 @@
-<div class="kb fm flow-inside" lang="zh-CN" data-back="↩ 回到正文">
+<div class="kb am fm flow-inside" lang="zh-CN">
+<div class="progress" aria-hidden="true"></div>
 <p class="kb-dek"><a href="/blog/flow-start/">上篇</a>讲了采样循环和训练标签，把模型当成一个黑盒 <code>model(x, t)</code>。上篇画图那一节有个小实验。把步数拉回 0，在「太阳」和「月亮」之间反复切换，两张噪声图完全一样。往前走到第 16 步，两幅图已经明显不同。</p>
-<nav class="kb-toc" aria-label="文章目录"><details class="kb-toc-d" open><summary>目录</summary><ol><li><a href="#s1"><span class="toc-no">1</span><span>Summary</span></a></li><li><a href="#s2"><span class="toc-no">2</span><span>Glossary 术语表</span></a></li><li><a href="#s3"><span class="toc-no">3</span><span>TLDR 我学到了什么</span></a></li><li><a href="#s4"><span class="toc-no">4</span><span>Deep dive</span></a><ol><li><a href="#c01"><span class="toc-no">C01</span><span>为什么一个概率很小的地方，Score 也可能是零？</span></a></li><li><a href="#c02"><span class="toc-no">C02</span><span>我们连数据的密度都不知道，拿什么当标签？</span></a></li><li><a href="#c03"><span class="toc-no">C03</span><span>每一步都在去噪，为什么还往里面加随机数？</span></a></li><li><a href="#c04"><span class="toc-no">C04</span><span>「画月亮」到底在哪一步生效？</span></a></li><li><a href="#c05"><span class="toc-no">C05</span><span>循环里的 x 到底有多大？</span></a></li><li><a href="#c06"><span class="toc-no">C06</span><span>Transformer 怎样读一块有宽度和高度的网格？</span></a></li><li><a href="#c07"><span class="toc-no">C07</span><span>如果我想让它写出「月亮」两个字呢？</span></a></li></ol></li><li><a href="#s5"><span class="toc-no">5</span><span>综合练习</span></a></li><li><a href="#s6"><span class="toc-no">6</span><span>参考资料</span></a></li></ol></details></nav>
 <p>这篇把黑盒打开，沿着一个问题走。给模型加一句「画月亮」，究竟改了哪一步？文字是在开始时换掉了一部分噪声，还是每次算下一步时，都在影响模型的判断？如果把任务再换一下，让模型写出「月亮」这两个字，原来的采样循环还能用多少？</p>
 <p>沿途会碰到真实文生图系统里的几个部件。读完你应该能说清它们各自负责什么、在一次生成里各运行几次。<a class="term" href="#g-score">Score</a> 和速度是什么关系。<a class="term" href="#g-cfg">classifier-free guidance</a> 的那行公式在算什么。<a class="term" href="#g-vae">VAE</a> 和 <a class="term" href="#g-dit">DiT</a> 分别处理什么形状的张量。离散的词怎样套用同一套「一小步一小步」的思路。</p>
 <p class="kb-src">MIT 6.S184 · Lectures 3–5。先沿用 t = 0 为噪声、t = 1 为数据的约定。文中的数值、帧序列和图案都是教学算例，没有运行任何真实模型。上篇用固定模板模拟条件，下文再拆开真实模型中常见的做法。</p>
-<h2 id="s1"><span class="sec-no">1</span>Summary</h2>
+<nav class="kb-toc" aria-label="文章目录"><details class="kb-toc-d"><summary>目录</summary><ol><li><a href="#s1">1 概要</a></li><li><a href="#s2">2 术语表</a></li><li><a href="#s3">3 TLDR：我学到了什么</a></li><li><a href="#s4">4 深入讲解</a><ol><li><a href="#s4-1">4.1 为什么一个概率很小的地方，Score 也可能是零？</a></li><li><a href="#s4-2">4.2 我们连数据的密度都不知道，拿什么当标签？</a></li><li><a href="#s4-3">4.3 每一步都在去噪，为什么还往里面加随机数？</a></li><li><a href="#s4-4">4.4 「画月亮」到底在哪一步生效？</a></li><li><a href="#s4-5">4.5 循环里的 x 到底有多大？</a></li><li><a href="#s4-6">4.6 Transformer 怎样读一块有宽度和高度的网格？</a></li><li><a href="#s4-7">4.7 如果我想让它写出「月亮」两个字呢？</a></li></ol></li><li><a href="#s5">5 综合练习</a></li><li><a href="#s6">6 参考资料</a></li></ol></details></nav>
+<section id="s1" class="kb-sec">
+<h2><span class="sec-no">1</span>概要</h2>
 <p>先认一条数据流。文字经过编码变成条件，采样器从随机数开始。每走一步，模型都能参考那句话。等小尺寸的表示更新完，再把它解码成图。</p>
-<figure id="A01"><video controls muted playsinline preload="none" aria-label="同一句话，可以在很多步里起作用" aria-describedby="cap1" width="1152" height="648" poster="/flow-notes/latent.png" src="/flow-notes/latent.mp4"></video><figcaption id="cap1"><span class="fig-no">动画 A01 · 10 秒</span><strong>同一句话，可以在很多步里起作用</strong>。左侧用太阳图案示意状态变化。右侧标出文本编码、反复更新、最后解码的执行顺序。颜色是示意，真实 latent 通常不能当 RGB 图直接看。</figcaption></figure>
+<figure class="anim wide" id="A01"><div class="anim-frame"><video controls muted playsinline preload="none" aria-label="同一句话，可以在很多步里起作用" aria-describedby="cap1" width="1152" height="648" poster="/flow-notes/latent.png" src="/flow-notes/latent.mp4"></video></div><figcaption id="cap1"><span class="fig-no">动画 A01 · 10 秒</span><strong>同一句话，可以在很多步里起作用</strong>。左侧用太阳图案示意状态变化。右侧标出文本编码、反复更新、最后解码的执行顺序。颜色是示意，真实 latent 通常不能当 RGB 图直接看。</figcaption></figure>
 <p>视频里有三种频率不同的动作。先把它们记成一张表，后面每一节都在填这张表的细节。</p>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="data">
 <tr><th>部件</th><th>做什么</th><th>一次生成里运行几次</th><th>在哪一节</th></tr>
-<tr><td>文本编码器</td><td>把 prompt 变成一组向量</td><td>1 次，用 <a class="term" href="#g-cfg">CFG</a> 时还要给空字符串编码 1 次</td><td>C04</td></tr>
-<tr><td>去噪网络，如 <a class="term" href="#g-dit">DiT</a></td><td>看当前状态、时间和文字，给出速度</td><td>每步 1 次，用 CFG 时每步 2 次</td><td>C04、C06</td></tr>
+<tr><td>文本编码器</td><td>把 prompt 变成一组向量</td><td>1 次，用 <a class="term" href="#g-cfg">CFG</a> 时还要给空字符串编码 1 次</td><td>4.4</td></tr>
+<tr><td>去噪网络，如 <a class="term" href="#g-dit">DiT</a></td><td>看当前状态、时间和文字，给出速度</td><td>每步 1 次，用 CFG 时每步 2 次</td><td>4.4、4.6</td></tr>
 <tr><td>求解器</td><td>用速度更新状态</td><td>每步 1 次，只是加法和乘法</td><td>上篇</td></tr>
-<tr><td><a class="term" href="#g-vae">VAE</a> 解码器</td><td>把最终的小网格还原成图片</td><td>1 次</td><td>C05</td></tr>
+<tr><td><a class="term" href="#g-vae">VAE</a> 解码器</td><td>把最终的小网格还原成图片</td><td>1 次</td><td>4.5</td></tr>
 </table></div>
 <p>我们会在这段循环里停三次。先看模型返回的数代表什么，再看文字如何改变这个数，最后看循环手里拿的究竟是什么。</p>
-<h2 id="s2"><span class="sec-no">2</span>Glossary 术语表</h2>
-<div class="table-wrap"><table class="gl" id="glossary"><thead><tr><th scope="col">术语</th><th scope="col">在这里的意思</th><th scope="col">小节</th></tr></thead><tbody>
-<tr id="g-score"><th scope="row">Score</th><td>在固定时间下，对数概率密度对当前位置的梯度。它是方向和大小组成的量，指向密度增加最快的方向。</td><td><a href="#c01">C01</a></td></tr>
-<tr id="g-noise-pred"><th scope="row">噪声预测 ε-prediction</th><td>让网络猜出题时混进去的那份噪声。和猜速度、猜 Score 可以互相换算。</td><td><a href="#c02">C02</a></td></tr>
-<tr id="g-cfg"><th scope="row">CFG</th><td>Classifier-free guidance。比较有条件和空条件两次预测，把两者的差按权重加回来。</td><td><a href="#c04">C04</a></td></tr>
-<tr id="g-latent"><th scope="row">Latent</th><td>编码器给图片的一份内部表示。可以是很多通道的小网格。</td><td><a href="#c05">C05</a></td></tr>
-<tr id="g-vae"><th scope="row">VAE</th><td>变分自编码器。编码器用分布描述一张图的表示，解码器学习把表示还原成图。</td><td><a href="#c05">C05</a></td></tr>
-<tr id="g-patch-token"><th scope="row">Patch 与 token</th><td>把网格切成小方块，每块拉平成一个向量，就是 Transformer 眼里的一个 token。</td><td><a href="#c06">C06</a></td></tr>
-<tr id="g-dit"><th scope="row">DiT</th><td>用 Transformer 处理扩散状态的网络。常把空间网格切成一串 patch，再输出每块的预测。</td><td><a href="#c06">C06</a></td></tr>
-<tr id="g-ctmc"><th scope="row">CTMC</th><td>连续时间马尔可夫链。时间可以连续地走，状态只在某些时刻跳到另一个离散值。</td><td><a href="#c07">C07</a></td></tr>
+</section>
+<section id="s2" class="kb-sec">
+<h2><span class="sec-no">2</span>术语表</h2>
+<div class="gl-tools"><label for="glossary-search">搜索术语</label><input id="glossary-search" type="search" placeholder="例如：速度场、求解器" autocomplete="off"><span id="glossary-count" class="small" aria-live="polite"></span></div>
+<div class="table-wrap"><table class="data gl" id="glossary"><thead><tr><th scope="col">术语</th><th scope="col">在这里的意思</th><th scope="col">小节</th></tr></thead><tbody>
+<tr id="g-score"><th scope="row">Score</th><td>在固定时间下，对数概率密度对当前位置的梯度。它是方向和大小组成的量，指向密度增加最快的方向。</td><td><a href="#s4-1">4.1</a></td></tr>
+<tr id="g-noise-pred"><th scope="row">噪声预测 ε-prediction</th><td>让网络猜出题时混进去的那份噪声。和猜速度、猜 Score 可以互相换算。</td><td><a href="#s4-2">4.2</a></td></tr>
+<tr id="g-cfg"><th scope="row">CFG</th><td>Classifier-free guidance。比较有条件和空条件两次预测，把两者的差按权重加回来。</td><td><a href="#s4-4">4.4</a></td></tr>
+<tr id="g-latent"><th scope="row">Latent</th><td>编码器给图片的一份内部表示。可以是很多通道的小网格。</td><td><a href="#s4-5">4.5</a></td></tr>
+<tr id="g-vae"><th scope="row">VAE</th><td>变分自编码器。编码器用分布描述一张图的表示，解码器学习把表示还原成图。</td><td><a href="#s4-5">4.5</a></td></tr>
+<tr id="g-patch-token"><th scope="row">Patch 与 token</th><td>把网格切成小方块，每块拉平成一个向量，就是 Transformer 眼里的一个 token。</td><td><a href="#s4-6">4.6</a></td></tr>
+<tr id="g-dit"><th scope="row">DiT</th><td>用 Transformer 处理扩散状态的网络。常把空间网格切成一串 patch，再输出每块的预测。</td><td><a href="#s4-6">4.6</a></td></tr>
+<tr id="g-ctmc"><th scope="row">CTMC</th><td>连续时间马尔可夫链。时间可以连续地走，状态只在某些时刻跳到另一个离散值。</td><td><a href="#s4-7">4.7</a></td></tr>
 </tbody></table></div>
-<h2 id="s3"><span class="sec-no">3</span>TLDR 我学到了什么</h2>
+</section>
+<section id="s3" class="kb-sec">
+<h2><span class="sec-no">3</span>TLDR：我学到了什么</h2>
 <ul>
 <li><a class="term" href="#g-score">Score</a> 量的是此刻密度往哪里增加。速度量的是此刻样本如何移动。在本文的高斯插值下，猜噪声、猜 Score、猜速度、猜干净数据是同一件事的四种写法，可以互相换算。</li>
 <li>采样时可以沿途加随机数，条件是同时修正每一步确定要走的那部分（叫「漂移」），否则分布会越走越散。</li>
 <li>Prompt 通过条件分支改变每一步的预测。<a class="term" href="#g-cfg">CFG</a> 再放大其中和条件有关的差异，代价是每步多一次 forward。</li>
 <li><a class="term" href="#g-vae">VAE</a> 决定采样循环里处理的表示，<a class="term" href="#g-dit">DiT</a> 负责计算预测，求解器负责更新。换成离散词以后，下一步要决定的是何时跳转、跳到哪个词。</li>
 </ul>
-<h2 id="s4"><span class="sec-no">4</span>Deep dive</h2>
-<h3 id="c01"><span class="sec-no">C01</span>为什么一个概率很小的地方，Score 也可能是零？</h3>
+</section>
+<section id="s4" class="kb-sec">
+<h2><span class="sec-no">4</span>深入讲解</h2>
+<section id="s4-1" class="kb-sub">
+<h3><span class="sec-no">4.1</span>为什么一个概率很小的地方，Score 也可能是零？</h3>
 <p>很多扩散模型的论文不说速度，说 <a class="term" href="#g-score">Score</a>。先弄清它是什么，再看它和上篇的速度怎么对上。</p>
 <p>先回到上篇左右两团的例子。假设你站在山路上，只能判断身边哪一边更高。站在山顶时，两边一样平。站在对称的谷底时，两边也一样平。光知道脚下斜率为零，你还不能判断自己站在哪里。</p>
 <p>固定一个时刻 t，把密度记为 pₜ(x)。Score 是 log pₜ(x) 对 x 的导数。先看一个最容易算的分布。标准高斯的对数密度等于常数减去 x²/2，所以 Score 等于 −x。站在 +2 时，Score 是 −2，箭头朝左，指向密度更高的中心。站在 −1 时是 +1，箭头朝右。</p>
 <p>换成均值 m、标准差 σ 的高斯，对数密度是常数减去 (x − m)² / (2σ²)，求导得到</p>
 <p class="formula">Score = −(x − m) / σ²</p>
 <p>离中心越远，箭头越长。分布越窄，同样的距离箭头也越长。取对数有一个好处。密度前面的归一化常数取对数后变成加上一个常数，求导时直接消失，所以算 Score 不需要知道那个常数。</p>
-<section id="I01" class="lab" data-lab="score"><h4 class="lab-h"><span class="lab-no">动手 I01</span>同样是零，一个在峰顶，一个在谷底</h4><p class="lead">固定 x = 0，把 t 从 0 拖到 0.8，再把 x 向右推一点。先猜箭头朝哪儿，再看读数。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></section>
+<div id="I01" class="lab" data-lab="score"><h4 class="lab-h"><span class="lab-no">动手区 I01</span>同样是零，一个在峰顶，一个在谷底</h4><p class="lead">固定 x = 0，把 t 从 0 拖到 0.8，再把 x 向右推一点。先猜箭头朝哪儿，再看读数。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></div>
 <p>最开始只有一座峰，x = 0 在峰顶，Score 是 0。到了 t = 0.8，两团已经分开。中点附近几乎没有样本，密度只有 0.0000234（读数显示为 2.34e-5），恰好在中点的箭头却依旧为零，因为左右两座峰对称，两边一样高。这里的 Score 显然不能拿来给图片质量打分。它只回答「往哪边走密度会升高」，不回答「这里的密度高不高」。</p>
 <p>把 x 往右推到 0.1，箭头立刻指向右边那座峰。两团数据的 Score 是两个高斯各自 Score 的加权平均，权重是「这个位置属于哪一团的可能性」。稍微偏右，右团的权重就占了上风。</p>
 <p>Score 和上篇的速度是两回事，在动手区里能直接看出来。把时间调到 0.5，位置调到 1。右边那座峰此刻大约就在这里，所以 Score 很接近 0。峰本身还在往右走，要在剩下的半个单位时间里从 1 走到 2 附近，读数里的速度接近 2。一个量描述此刻的地形，另一个量描述样本怎么运动。</p>
-<h3 id="c02"><span class="sec-no">C02</span>我们连数据的密度都不知道，拿什么当标签？</h3>
+</section>
+<section id="s4-2" class="kb-sub">
+<h3><span class="sec-no">4.2</span>我们连数据的密度都不知道，拿什么当标签？</h3>
 <p><a class="term" href="#g-score">Score</a> 的定义里有数据的密度，而我们手里只有一堆样本，不知道密度的公式。上篇已经用过一次同样的办法，先对一道具体的题算出答案，再靠平均得到我们要的量。</p>
 <p>训练时有个便利条件。我们亲手抽了一份噪声 ε，也知道取的干净数据 z。于是能人工构造中间状态。</p>
 <p class="formula">xₜ = (1 − t) ε + t z</p>
@@ -54,7 +66,7 @@
 <p class="formula">条件 Score = −(xₜ − t z) / (1 − t)² = −(1 − t) ε / (1 − t)² = −ε / (1 − t)</p>
 <p>第二步用了 xₜ − tz = (1 − t) ε。结果很整齐，条件 Score 就是出题时那份噪声，取负号再除以 1 − t。所以训练时可以让网络直接猜加入的噪声 ε，在推理时再把估计值换成 Score。这就是很多扩散模型代码里的<a class="term" href="#g-noise-pred">噪声预测</a>。</p>
 <p>用一个数走一遍。假设 ε = 2，z = 10，t = 0.4，混合后 xₜ = 0.6 × 2 + 0.4 × 10 = 5.2。下面四种标签都来自同一道题。</p>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="data">
 <tr><th>预测对象</th><th>这道训练题的答案</th><th>怎么算</th></tr>
 <tr><td>噪声</td><td>2</td><td>刚才抽到的 ε</td></tr>
 <tr><td>条件 Score</td><td>−10/3，约 −3.33</td><td>−2 ÷ 0.6</td></tr>
@@ -62,7 +74,7 @@
 <tr><td>干净数据</td><td>10</td><td>数据集里抽到的 z</td></tr>
 </table></div>
 <p>真正推理时，网络只能根据 xₜ 和 t 作估计。四种估计知道一个就能算出另外三个，因为 xₜ、t 已知，插值公式把它们绑在一起。下面把网络对噪声、Score、速度的预测分别记作 ε̂、ŝ、v̂，字母上加一顶帽子表示「这是估计值，不是真值」。在这个例子里，如果噪声预测 ε̂ 是 2，那么</p>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="data">
 <tr><th>想要的量</th><th>换算公式</th><th>代入数字</th></tr>
 <tr><td>Score</td><td>−ε̂ ÷ (1 − t)</td><td>−2 ÷ 0.6 ≈ −3.33</td></tr>
 <tr><td>干净数据</td><td>(xₜ − (1 − t) ε̂) ÷ t</td><td>(5.2 − 1.2) ÷ 0.4 = 10</td></tr>
@@ -72,36 +84,40 @@
 <p class="formula">ŝ = −ε̂ / (1 − t)　　 v̂ = (xₜ − ε̂) / t　　 v̂ = (xₜ + (1 − t) ŝ) / t</p>
 <p>第三个式子把前两个连起来，直接从 Score 换到速度。用这道题验算，0.6 × (−10/3) = −2，所以 (5.2 − 2) ÷ 0.4 = 8。拿上一节 t = 0.5、x = 1 的例子再验一次，Score 约为 0，速度约为 1 ÷ 0.5 = 2，也对得上。</p>
 <p>这些换算放在 0 &lt; t &lt; 1 的区间里用。不同噪声日程需要重推系数。即使预测量能换算，损失里的时间权重和数值稳定性仍可能不同。</p>
-<details class="chat" id="q1"><summary><span class="kicker">等一下</span><span>既然能互相换算，猜哪个有区别吗？</span></summary><p>有。同一份误差换到不同的量上，大小会被时间放大或缩小。从上面的公式看，速度的误差等于噪声的误差除以 t，平方以后是除以 t²。在 t 接近 0 的地方，同样大小的噪声误差对应很大的速度误差。所以对噪声做均方误差和对速度做均方误差，相当于给不同时间的题分配了不同的权重，训练出来的模型也会不同。</p></details>
-<details class="chat" id="q2"><summary><span class="kicker">等一下</span><span>一张加噪图可能有许多来源，哪里找得到原来那份噪声？</span></summary><p>通常找不到唯一答案。和上篇那两道标签相反的题一样，平方误差会鼓励网络给出「在这个位置可能见到的噪声」的条件平均。把这个平均值换算后，得到对应的边缘 Score。</p></details>
-<h3 id="c03"><span class="sec-no">C03</span>每一步都在去噪，为什么还往里面加随机数？</h3>
+<details class="howto chat" id="q1"><summary><span class="kicker">等一下</span>既然能互相换算，猜哪个有区别吗？</summary><p>有。同一份误差换到不同的量上，大小会被时间放大或缩小。从上面的公式看，速度的误差等于噪声的误差除以 t，平方以后是除以 t²。在 t 接近 0 的地方，同样大小的噪声误差对应很大的速度误差。所以对噪声做均方误差和对速度做均方误差，相当于给不同时间的题分配了不同的权重，训练出来的模型也会不同。</p></details>
+<details class="howto chat" id="q2"><summary><span class="kicker">等一下</span>一张加噪图可能有许多来源，哪里找得到原来那份噪声？</summary><p>通常找不到唯一答案。和上篇那两道标签相反的题一样，平方误差会鼓励网络给出「在这个位置可能见到的噪声」的条件平均。把这个平均值换算后，得到对应的边缘 Score。</p></details>
+</section>
+<section id="s4-3" class="kb-sub">
+<h3><span class="sec-no">4.3</span>每一步都在去噪，为什么还往里面加随机数？</h3>
 <p>上篇的采样循环是确定的，起点定了终点就定了。有些采样器每一步还会再加一点随机数。先弄清加随机数会带来什么，再看怎样补救。</p>
 <p>先做一个比生成图片容易的实验。我们希望一群点始终保持标准高斯分布，方差等于 1。最省事的办法是所有点都不动。但如果点必须动呢？</p>
 <p>给每个点加独立随机数。独立随机量相加，方差也相加。经过一个单位时间，新增噪声贡献的方差是 1，原来的方差也是 1。相加得到 2，整群点散开了。要让它们动起来又不散掉，得同时往中心拉。每一步里确定要走的那部分移动叫「漂移」，随机数是另一部分。动手区第三行标着「同时修正漂移」，指的就是加噪声的同时补上这股往回拉的力。</p>
-<section id="I02" class="lab" data-lab="ou"><h4 class="lab-h"><span class="lab-no">动手 I02</span>单个点明明在动，整群点却能保持分布</h4><p class="lead">按播放，先盯着第三行的橙点，再比较第二、三行的方差。三行从同一批随机数开始。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></section>
+<div id="I02" class="lab" data-lab="ou"><h4 class="lab-h"><span class="lab-no">动手区 I02</span>单个点明明在动，整群点却能保持分布</h4><p class="lead">按播放，先盯着第三行的橙点，再比较第二、三行的方差。三行从同一批随机数开始。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></div>
 <p>三行分别是不动、只加噪声、加噪声的同时往中心拉。第二行的理论方差随时间从 1 涨到 2。第三行里每个点都在乱动，橙点从 1.5 出发会四处游走，整群的方差却守在 1 附近。</p>
 <p>第三行的规则有个名字，叫 Ornstein–Uhlenbeck 过程，意思就是「一边加噪声，一边按离中心的距离成比例地往回拉」。它的一步更新可以精确写出来。设每步的时间长度是 h，取 a = exp(−h/2)，旧值乘 a，再加一份标准差为 √(1 − a²) 的独立噪声。旧方差被压到 a²，新增的恰好是 1 − a²，总和仍是 1。动手区每步 h = 0.01，a 约为 0.995，每步只往中心收 0.5%，再补上方差约 0.01 的噪声。有限的 300 个点不会每次都刚好算出 1，初始那批点的样本方差就是 0.954。</p>
 <p>往中心拉的力度从哪里来？从 <a class="term" href="#g-score">Score</a> 来。标准高斯的 Score 是 −x，正好指向中心。上篇那种只按速度更新、没有随机项的方程叫常微分方程（ODE）。Lecture 3 给它加上随机项，写成一般的规则是</p>
 <p class="formula">dX = [ v(X, t) + (σ²/2) × Score(X, t) ] dt + σ dW</p>
 <p>这样带随机项的方程叫随机微分方程（SDE）。dt 是一小段时间。方括号里是每单位时间确定要走的量，也就是刚才说的漂移。dW 是这段时间里抽到的高斯随机增量，均值 0，标准差 √dt。σ 是扰动的强度。扰动会把分布抹平，Score 项沿着密度上升的方向把样本拉回去，两者对分布的影响正好抵消。上面的实验是它的特例。目标分布不随时间变，所以 v = 0。取 σ = 1，漂移就是 −x/2，也就是 a = exp(−h/2) 的来历。σ = 0 时退回上篇的确定性采样。</p>
 <p>图中用静止分布方便验算，生成图片时要保持的是一串随时间变化的目标分布。固定一次起点，不同随机路径可以走到不同的终点。至于为什么愿意多加这份随机性，一个常见的理由是沿途的噪声有机会冲掉前面步骤积累的误差，下面的侧聊会展开。</p>
-<details class="chat" id="q3"><summary><span class="kicker">等一下</span><span>用欧拉法直接算这一步行不行？</span></summary><p>可以，只是会有一点偏差。欧拉版本是旧值乘 (1 − h/2) 再加标准差 √h 的噪声。反复走下去，方差会稳定在 1 ÷ (1 − h/4)。h = 0.05 时约为 1.013，h = 0.25 时约为 1.067。步子越大，分布偏得越多。这和上篇欧拉法的误差是同一回事，只是现在偏的是整群点的方差。</p></details>
-<details class="chat" id="q4"><summary><span class="kicker">等一下</span><span>加了随机数有什么好处？</span></summary><p>一种直观的看法是，途中新加的噪声会冲掉一部分前面积累的误差，后面的步骤有机会把它纠正回来。代价是通常需要更多步，而且要用到 Score，速度和 Score 的误差都会进来。哪种更好要看具体模型和步数预算。</p></details>
-<h3 id="c04"><span class="sec-no">C04</span>「画月亮」到底在哪一步生效？</h3>
+<details class="howto chat" id="q3"><summary><span class="kicker">等一下</span>用欧拉法直接算这一步行不行？</summary><p>可以，只是会有一点偏差。欧拉版本是旧值乘 (1 − h/2) 再加标准差 √h 的噪声。反复走下去，方差会稳定在 1 ÷ (1 − h/4)。h = 0.05 时约为 1.013，h = 0.25 时约为 1.067。步子越大，分布偏得越多。这和上篇欧拉法的误差是同一回事，只是现在偏的是整群点的方差。</p></details>
+<details class="howto chat" id="q4"><summary><span class="kicker">等一下</span>加了随机数有什么好处？</summary><p>一种直观的看法是，途中新加的噪声会冲掉一部分前面积累的误差，后面的步骤有机会把它纠正回来。代价是通常需要更多步，而且要用到 Score，速度和 Score 的误差都会进来。哪种更好要看具体模型和步数预算。</p></details>
+</section>
+<section id="s4-4" class="kb-sub">
+<h3><span class="sec-no">4.4</span>「画月亮」到底在哪一步生效？</h3>
 <p>回到文章开头。prompt 先经过文本编码器变成一组向量。这件事在循环开始前做一次，之后每一步都把同一组向量递给去噪网络。网络的调用从 <code>model(x, t)</code> 变成了 <code>model(x, t, text)</code>。</p>
 <p>假设同一个位置、同一个时刻，网络读到空条件时预测速度 [1, 0]，读到「画月亮」时预测 [1, 2]。你可以把两次结果相减，看看这句话让预测改了多少。</p>
 <p>差是 [0, 2]。横向没有变化，纵向多了 2。<a class="term" href="#g-cfg">Classifier-free guidance</a> 把这份变化乘上 w，再加回原来的空条件预测。</p>
 <p class="formula">v = v空 + w × (v有条件 − v空)</p>
-<section id="I03" class="lab" data-lab="cfg"><h4 class="lab-h"><span class="lab-no">动手 I03</span>把一句话带来的改变量单独拿出来</h4><p class="lead">试试 w = 0、1、3。现在的位置是 [3, 1]，步长为 0.1。注意区分橙色的速度和真正走过的距离。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></section>
+<div id="I03" class="lab" data-lab="cfg"><h4 class="lab-h"><span class="lab-no">动手区 I03</span>把一句话带来的改变量单独拿出来</h4><p class="lead">试试 w = 0、1、3。现在的位置是 [3, 1]，步长为 0.1。注意区分橙色的速度和真正走过的距离。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></div>
 <p>三个档位算出来是这样。</p>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="data">
 <tr><th>w</th><th>引导速度</th><th>这一步的位移</th><th>更新后的位置</th><th>含义</th></tr>
 <tr><td>0</td><td>[1, 0]</td><td>[0.1, 0]</td><td>[3.1, 1.0]</td><td>完全不看 prompt</td></tr>
 <tr><td>1</td><td>[1, 2]</td><td>[0.1, 0.2]</td><td>[3.1, 1.2]</td><td>正常的有条件预测</td></tr>
 <tr><td>3</td><td>[1, 6]</td><td>[0.1, 0.6]</td><td>[3.1, 1.6]</td><td>把 prompt 带来的差别放大三倍</td></tr>
 </table></div>
 <p>当 w = 3，速度变成 [1, 6]。下一步的位置是 [3.1, 1.6]。这就是 prompt 影响生成的一条具体路径。初始噪声可以完全相同，第一步的结果已经分开了。下一轮网络看到的输入也会不同，差别一步步累积。所以开头那个问题的答案是，文字没有改动噪声，它在每一步都改了模型的回答。</p>
-<pre><code># 简化的速度预测版本，共享同一组模型参数
+<pre class="code"><code># 简化的速度预测版本，共享同一组模型参数
 text = encode(&quot;画一轮月亮&quot;)
 empty = encode(&quot;&quot;)
 for i in range(steps):
@@ -115,32 +131,36 @@ for i in range(steps):
 <p>为什么放大这个差值会更贴合 prompt？用 <a class="term" href="#g-score">Score</a> 的语言最容易看清。按前面的换算式，速度等于 (x + (1 − t) × Score) ÷ t。同一个位置和时间下，两次速度之差就等于两次 Score 之差乘上 (1 − t)/t，方向相同。所以放大速度的差，就是在放大 Score 的差。这里的「有条件」指给定 prompt，和第二节里给定某一份干净数据 z 的条件 Score 不是一回事。按贝叶斯公式，有条件的对数密度等于无条件的对数密度，加上「给定这张图，prompt 是这句话的对数概率」，再减去一个和图无关的常数。对 x 求导，常数消失，</p>
 <p class="formula">有条件 Score − 无条件 Score = log p(prompt | x) 对 x 的梯度</p>
 <p>这个差值指向「让这张图更像是在画月亮」的方向。CFG 做的事，是把这个差值乘 w 再加回无条件 Score。因为 w × log p(prompt | x) = log [p(prompt | x) 的 w 次方]，这相当于把 p(prompt | x) 的指数从 1 提到 w，采样偏向的分布正比于 p(x) × p(prompt | x) 的 w 次方。w 越大，采样越偏向那些一眼就能认出是月亮的图。</p>
-<details class="chat" id="q5"><summary><span class="kicker">等一下</span><span>那我把 w 开到 100，会不会最听话？</span></summary><p>在这个公式里，w = 1 已经是正常条件预测。继续加大相当于沿差值外推。差值里的误差也会被放大，实际生成可能牺牲自然度和多样性。玩具箭头只能演示怎么算，无法选出最佳 w。</p></details>
-<details class="chat" id="q6"><summary><span class="kicker">等一下</span><span>我在别处看到的公式里 w = 0 才是正常条件预测，谁对？</span></summary><p>两种写法都有人用。另一种写法是 v有条件 + w′ × (v有条件 − v空)，它的 w′ 等于本文的 w − 1。读代码时先把公式抄下来，确认 w 取哪个值时退回普通的有条件预测。</p></details>
-<h3 id="c05"><span class="sec-no">C05</span>循环里的 x 到底有多大？</h3>
+<details class="howto chat" id="q5"><summary><span class="kicker">等一下</span>那我把 w 开到 100，会不会最听话？</summary><p>在这个公式里，w = 1 已经是正常条件预测。继续加大相当于沿差值外推。差值里的误差也会被放大，实际生成可能牺牲自然度和多样性。玩具箭头只能演示怎么算，无法选出最佳 w。</p></details>
+<details class="howto chat" id="q6"><summary><span class="kicker">等一下</span>我在别处看到的公式里 w = 0 才是正常条件预测，谁对？</summary><p>两种写法都有人用。另一种写法是 v有条件 + w′ × (v有条件 − v空)，它的 w′ 等于本文的 w − 1。读代码时先把公式抄下来，确认 w 取哪个值时退回普通的有条件预测。</p></details>
+</section>
+<section id="s4-5" class="kb-sub">
+<h3><span class="sec-no">4.5</span>循环里的 x 到底有多大？</h3>
 <p>前面的 x 一直是抽象的「状态」。真实的文生图系统里，它通常不是像素。</p>
 <p>拿一张 512 × 512 的 RGB 图片算。每个像素三个值，合计 512 × 512 × 3 = 786,432 个数。假设 <a class="term" href="#g-vae">VAE</a> 把它编码成 [4, 64, 64]，也就是宽高各缩小 8 倍、通道变成 4，就只剩 4 × 64 × 64 = 16,384 个数，少了 48 倍。循环里的每一次 forward 都在这个小网格上做。</p>
 <p>训练和推理用到的部件不一样，分开列出来。</p>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="data">
 <tr><th>阶段</th><th>步骤</th></tr>
 <tr><td>训练生成模型</td><td>真实图片 → VAE 编码器 → <a class="term" href="#g-latent">latent</a> → 加噪 → 去噪网络学速度</td></tr>
 <tr><td>纯文本生图</td><td>与 latent 同形状的高斯噪声 → 采样循环 → VAE 解码器 → 图片</td></tr>
 </table></div>
 <p>训练生成模型时，先把真实图编码成 latent，给 latent 加噪，学习在这个空间里的速度。上篇训练代码里的 <code>data</code> 换成 latent 就行，其余不变。纯文本生图时，直接从与 latent 同形状的高斯噪声开始，走完采样循环再解码。这也是为什么你在纯文生图的推理路径里可能只找到 VAE 的 decoder。</p>
 <p>VAE 的编码器不直接给出一个编码。它给每张图输出一个高斯分布，记作 q，用均值 μ 和标准差 σ 描述。要取编码时，先从标准高斯 N(0,1) 抽一个随机数 ε，再算 z = μ + σε。单独训练 VAE 时，除了要求解码后能还原图片，还有一项叫 KL 的惩罚，衡量 q 和标准高斯之间的差距。标准高斯在这里叫「先验」，是我们希望所有编码整体上服从的分布。</p>
-<details class="chat" id="q7"><summary><span class="kicker">等一下</span><span>VAE 已经能把随机数解码成图了，为什么还要训练一个生成模型？</span></summary><p>解码器负责把给定的编码还原成图。我们还要知道，符合「月亮挂在海面上」的编码应该从哪里取。训练时的 KL 项鼓励每张图的编码分布靠近先验，并不保证所有图的编码恰好等于标准高斯，更不保证任意提示下都一样。</p></details>
-<section id="I04" class="lab" data-lab="vae"><h4 class="lab-h"><span class="lab-no">动手 I04</span>看清楚一张图对应的分布和一次抽样</h4><p class="lead">先只移动 ε。橙点会动，KL 保持不变。再改 μ 或 σ，看看哪两条曲线之间的关系发生了变化。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></section>
+<details class="howto chat" id="q7"><summary><span class="kicker">等一下</span>VAE 已经能把随机数解码成图了，为什么还要训练一个生成模型？</summary><p>解码器负责把给定的编码还原成图。我们还要知道，符合「月亮挂在海面上」的编码应该从哪里取。训练时的 KL 项鼓励每张图的编码分布靠近先验，并不保证所有图的编码恰好等于标准高斯，更不保证任意提示下都一样。</p></details>
+<div id="I04" class="lab" data-lab="vae"><h4 class="lab-h"><span class="lab-no">动手区 I04</span>看清楚一张图对应的分布和一次抽样</h4><p class="lead">先只移动 ε。橙点会动，KL 保持不变。再改 μ 或 σ，看看哪两条曲线之间的关系发生了变化。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></div>
 <p>动手区把 latent 暂时压成一个数。默认值是 μ = 1、σ = 0.5、ε = −1.2，所以 z = 1 + 0.5 × (−1.2) = 0.4。</p>
 <p>VAE 的训练损失有两项。重建项关心解码以后图能不能还原。KL 项比较整个编码分布和先验，不让编码器把每张图塞进一个任意远、任意窄的角落。图上算的是</p>
 <p class="formula">KL(q ‖ N(0,1)) = (μ² + σ² − 1 − log σ²) / 2</p>
 <p>这里的 log 是自然对数。代入默认值，(1 + 0.25 − 1 − log 0.25) ÷ 2 = (0.25 + 1.386294) ÷ 2 = 0.818147。公式里没有 ε。ε 只决定这一次从分布里抽到哪个点，分布本身没变，所以拖动 ε 时 KL 不动。点「对齐先验」把 μ 设成 0、σ 设成 1，两条曲线重合，KL 变成 0，这时编码里也就不剩任何关于这张图的信息了。再拖动 μ 或 σ，就回到手动调整。</p>
 <p>用在 latent 生成系统里的 VAE，KL 项的权重通常很小。它的主要任务是压缩后还能还原细节，让编码分布规整只是次要要求。编码分布长什么样，交给后面的生成模型去学。</p>
-<h3 id="c06"><span class="sec-no">C06</span>Transformer 怎样读一块有宽度和高度的网格？</h3>
+</section>
+<section id="s4-6" class="kb-sub">
+<h3><span class="sec-no">4.6</span>Transformer 怎样读一块有宽度和高度的网格？</h3>
 <p>去噪网络要读进一块 [4, 64, 64] 的网格，吐出同样形状的速度。Transformer 处理的是一串向量，所以先要把网格变成序列。</p>
 <p>把刚才 [4, 64, 64] 的 <a class="term" href="#g-latent">latent</a> 交给 <a class="term" href="#g-dit">DiT</a>。假设每块切 2 × 2 个位置。每块包含 4 个通道，一共 2 × 2 × 4 = 16 个数。每行可以放 64 ÷ 2 = 32 块，总共得到 32 × 32 = 1,024 个 <a class="term" href="#g-patch-token">token</a>。每块再通过线性层投影到模型使用的隐藏维度。</p>
-<section id="I05" class="lab" data-lab="patch"><h4 class="lab-h"><span class="lab-no">动手 I05</span>从一个位置追到它的 token 编号</h4><p class="lead">保持第 2 行、第 1 列，patch 边长从 2 换成 4。数字按从 0 开始编号。看看序列长度和每个 token 的原始输入分别变了几倍。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></section>
+<div id="I05" class="lab" data-lab="patch"><h4 class="lab-h"><span class="lab-no">动手区 I05</span>从一个位置追到它的 token 编号</h4><p class="lead">保持第 2 行、第 1 列，patch 边长从 2 换成 4。数字按从 0 开始编号。看看序列长度和每个 token 的原始输入分别变了几倍。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></div>
 <p>编号按从左到右、从上到下数。位置 (第 2 行, 第 1 列) 在边长 2 时落在第 1 行第 0 列的块里，编号是 1 × 32 + 0 = 32。边长换成 4，它落在第 0 行第 0 列的块里，编号是 0。</p>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="data">
 <tr><th>patch 边长</th><th>每行几块</th><th>token 数</th><th>每个 token 含几个数</th><th>注意力要算的 token 对数</th></tr>
 <tr><td>2</td><td>32</td><td>1,024</td><td>16</td><td>1,048,576</td></tr>
 <tr><td>4</td><td>16</td><td>256</td><td>64</td><td>65,536</td></tr>
@@ -148,7 +168,7 @@ for i in range(steps):
 </table></div>
 <p>三行的 token 数乘以每个 token 的数都是 16,384，切法只是重新分组。patch 越大序列越短，算得越快，每个 token 要装下的内容也越多，细节更难照顾到。</p>
 <p>一次 forward 里张量的形状这样变。</p>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="data">
 <tr><th>步骤</th><th>形状</th><th>说明</th></tr>
 <tr><td>输入 latent</td><td>[4, 64, 64]</td><td>采样循环里的 x</td></tr>
 <tr><td>切块并拉平</td><td>[1024, 16]</td><td>每个 2 × 2 块含 16 个数</td></tr>
@@ -159,21 +179,23 @@ for i in range(steps):
 </table></div>
 <p>中间那几层里有三种信息在流动。以课上讲解的一种文本条件 DiT 为例，图像 token 通过 self-attention 交换信息，左上角的块能知道右下角画了什么。用图像做 Query、文字做 Key 和 Value 的 cross-attention，让不同区域能读到描述。时间 t 会变成一组向量，用来调整各层归一化后的缩放和偏移，这样同一套参数在 t = 0.1 和 t = 0.9 可以有不同的行为。最后，把每个 patch 的预测拼回网格，求解器就能更新同一块 latent。</p>
 <p>另一种常见骨干是 U-Net。它通过下采样、上采样和跳连在不同分辨率间传递信息。两种骨干都可以放在反复更新状态的那一行，具体接口和条件注入方式随模型而变。</p>
-<details class="chat" id="q8"><summary><span class="kicker">等一下</span><span>少了 48 倍的数，是不是就快了 48 倍？</span></summary><p>这个比值只数输入元素。一次 forward 还要看 token 数、隐藏维度、层数和注意力实现。比如把 patch 边长从 2 加到 4，token 数变成四分之一，完整注意力矩阵的元素数变成十六分之一，整个模型的耗时不会跟着等比缩放。</p></details>
-<details class="chat" id="q9"><summary><span class="kicker">等一下</span><span>文字一直没变，KV Cache 能复用吗？</span></summary><p>如果文本表示和投影固定，纯文本交叉注意力中的 K/V 可以跨步复用。视觉 token 每步都在变，视觉 self-attention 的旧 K/V 一般不能直接使用。若模型联合更新图像和文字，连文字侧也需要重新判断。</p></details>
-<h3 id="c07"><span class="sec-no">C07</span>如果我想让它写出「月亮」两个字呢？</h3>
+<details class="howto chat" id="q8"><summary><span class="kicker">等一下</span>少了 48 倍的数，是不是就快了 48 倍？</summary><p>这个比值只数输入元素。一次 forward 还要看 token 数、隐藏维度、层数和注意力实现。比如把 patch 边长从 2 加到 4，token 数变成四分之一，完整注意力矩阵的元素数变成十六分之一，整个模型的耗时不会跟着等比缩放。</p></details>
+<details class="howto chat" id="q9"><summary><span class="kicker">等一下</span>文字一直没变，KV Cache 能复用吗？</summary><p>如果文本表示和投影固定，纯文本交叉注意力中的 K/V 可以跨步复用。视觉 token 每步都在变，视觉 self-attention 的旧 K/V 一般不能直接使用。若模型联合更新图像和文字，连文字侧也需要重新判断。</p></details>
+</section>
+<section id="s4-7" class="kb-sub">
+<h3><span class="sec-no">4.7</span>如果我想让它写出「月亮」两个字呢？</h3>
 <p>到这里，图片这条线走完了。最后换一种数据，看这套思路还剩下什么。</p>
 <p>这次要输出的是词表里的离散编号。把「日」和「月」的编号相加再除以二，得到的数字没有我们想要的语义。连续空间里「走一小步」的做法用不上了，一个位置要么是这个词，要么是那个词。可以换一个问题。如果当前位置还是空的，下一小段时间里，要不要填？如果填，选哪个词？</p>
-<figure id="A02"><video controls muted playsinline preload="none" aria-label="同一句话的两种生成顺序" aria-describedby="cap2" width="1152" height="648" poster="/flow-notes/words.png" src="/flow-notes/words.mp4"></video><figcaption id="cap2"><span class="fig-no">动画 A02 · 9 秒</span><strong>同一句话的两种生成顺序</strong>。上面从左向右追加，下面按预设时刻揭开空位。为方便阅读按单字展示，实际 tokenizer 可能切得不同。两行的动画时长不用于比较推理速度。</figcaption></figure>
+<figure class="anim wide" id="A02"><div class="anim-frame"><video controls muted playsinline preload="none" aria-label="同一句话的两种生成顺序" aria-describedby="cap2" width="1152" height="648" poster="/flow-notes/words.png" src="/flow-notes/words.mp4"></video></div><figcaption id="cap2"><span class="fig-no">动画 A02 · 9 秒</span><strong>同一句话的两种生成顺序</strong>。上面从左向右追加，下面按预设时刻揭开空位。为方便阅读按单字展示，实际 tokenizer 可能切得不同。两行的动画时长不用于比较推理速度。</figcaption></figure>
 <p>先定「噪声」是什么。这里的 t = 0 是整句全是空位，t = 1 是完整的句子。中间的状态是一部分位置已经填上，其余还空着。</p>
 <p>给每个空位抽一个 0 到 1 之间均匀分布的揭开时间。到时间 t 还没揭开的概率是 1 − t。一句 8 个词的话，走到 t = 0.75 平均还剩 2 个空位。</p>
 <p>走到 t = 0.75 时，如果一个位置还空着，它的揭开时间一定落在剩下的 0.25 里，而且在这段里仍然均匀。再走 0.05，这一步填词的概率就是 0.05 / 0.25 = 20%。</p>
 <p>假设词表里只有 dog 和 cat，模型预测填词时选 dog 的概率是 70%，这一小步填 dog 的概率就是 20% × 70% = 14%。另外 20% × 30% = 6% 填 cat，剩下 80% 保持空白。三个数加起来是 100%。</p>
-<section id="I06" class="lab" data-lab="mask"><h4 class="lab-h"><span class="lab-no">动手 I06</span>先算什么时候填，再算填什么</h4><p class="lead">用初始值核对 80%、14%、6%。把时间移到 0.95，观察最后 0.05 内必须完成的变化。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></section>
+<div id="I06" class="lab" data-lab="mask"><h4 class="lab-h"><span class="lab-no">动手区 I06</span>先算什么时候填，再算填什么</h4><p class="lead">用初始值核对 80%、14%、6%。把时间移到 0.95，观察最后 0.05 内必须完成的变化。</p><noscript>此动手区需要 JavaScript，正文保留计算步骤和结论。</noscript></div>
 <p>「何时填」由日程决定，和模型无关。「填什么」由网络决定，它读入当前这句半成品，给每个空位输出一份词表上的概率。两件事相乘，就是这一小步里每种变化的概率。</p>
 <p>这种线性揭示日程下，留空状态的离开速率是 1/(1 − t)。速率的意思是，一小段时间 h 内离开的概率约等于速率乘 h。在 t = 0.75 它等于 4，单位是每单位时间，乘上 h = 0.05 得到 20%，和上面一致。速率可以比 1 大，它不是概率。越接近终点速率越高，在 t = 0.95 再走 0.05，概率是 0.05 / 0.05 = 100%，剩下的空位必须全部填上。到达终点后直接停止。</p>
 <p>把采样循环写出来，和上篇的欧拉循环对照着看。</p>
-<pre><code># 简化的掩码采样循环
+<pre class="code"><code># 简化的掩码采样循环
 x = [MASK] * length
 for i in range(steps):
     t = i / steps
@@ -186,7 +208,7 @@ for i in range(steps):
 <p>结构是一样的。每一圈调用一次模型，然后做一次小更新。只是更新从「加上速度乘步长」换成了「按概率决定跳不跳、跳到哪」。最后一圈 t = 1 − h，h / (1 − t) 等于 1，所有剩下的空位都会被填上。</p>
 <p>训练也和上篇对得上。从干净文本出发，抽一个时间 t，把每个位置以 1 − t 的概率遮住，让网络从剩下的上下文预测原词。这里选的是 masked diffusion 的一个版本，用交叉熵训练，只在被遮住的位置上算损失。不需要模拟整个过程，抽一个时间、遮一次、算一次损失，和上篇抽一个 t、插值一次是同一个套路。</p>
 <p><a class="term" href="#g-ctmc">连续时间马尔可夫链</a>给出各状态之间的跳转规则。想知道某个词的总体概率怎么变化，仍然是统计流入和流出，和上篇的连续性方程是同一个想法。</p>
-<div class="table-wrap"><table>
+<div class="table-wrap"><table class="data">
 <tr><th>　</th><th>连续的图片</th><th>离散的文字</th></tr>
 <tr><td>状态</td><td>一组实数</td><td>一串词的编号，含空位</td></tr>
 <tr><td>起点</td><td>高斯噪声</td><td>全是空位</td></tr>
@@ -195,16 +217,21 @@ for i in range(steps):
 <tr><td>训练时怎么出题</td><td>噪声和数据做直线插值</td><td>按比例遮住一部分词</td></tr>
 <tr><td>损失</td><td>均方误差</td><td>交叉熵</td></tr>
 </table></div>
-<details class="chat" id="q10"><summary><span class="kicker">等一下</span><span>能一起填好几个词，为什么不一次填完？</span></summary><p>相邻选择可能互相依赖。「左手拿杯子，右手拿杯盖」里，前半句选了什么会改变后半句的合理答案。网络给每个空位的概率是各自独立给出的，同一步里填的几个词彼此看不到对方。分轮填写给了模型重新读取上下文的机会。一次并行填多少还会影响计算成本和质量。这和上篇「为什么不一步走完」是同一个道理。</p></details>
-<h2 id="s5"><span class="sec-no">5</span>综合练习</h2>
-<details class="exercise" id="q11"><summary><span class="kicker">试一试</span><span>同一份初始噪声和 prompt，w = 1 时能不能省掉空条件分支？</span></summary><p>按本文的公式可以。空条件项抵消，只需要有条件预测。遇到额外的归一化或其他 guidance 变体，需要先看具体公式。</p></details>
-<details class="exercise" id="q12"><summary><span class="kicker">试一试</span><span>网格还是 [4, 64, 64]，patch 边长改成 4。一共有多少个 token，每块包含多少个数？</span></summary><p>每行 16 块，共 256 个 <a class="term" href="#g-patch-token">token</a>。每块包含 4 × 4 × 4 = 64 个数。切块前后都是 16,384 个数，线性投影还没开始。</p></details>
-<details class="exercise" id="q13"><summary><span class="kicker">试一试</span><span>在 t = 0.5，一个位置还没揭开，模型预测填词时选 dog 的概率是 70%。接下来 0.05 内有 70% 的机会填上 dog 吗？</span></summary><p>在本文日程下，先揭开的概率是 0.05 / 0.5 = 10%。再乘条件概率 70%，得到 7%。</p></details>
-<details class="exercise" id="q14"><summary><span class="kicker">试一试</span><span>一道训练题里 ε = −1，z = 3，t = 0.5。xₜ、条件 Score 和条件速度各是多少？</span></summary><p>xₜ = 0.5 × (−1) + 0.5 × 3 = 1。条件 <a class="term" href="#g-score">Score</a> 是 −(−1) ÷ 0.5 = 2。条件速度是 3 − (−1) = 4。用换算公式验算，(1 − (−1)) ÷ 0.5 = 4。</p></details>
-<details class="exercise" id="q15"><summary><span class="kicker">试一试</span><span>空条件预测 [2, 1]，有条件预测 [2, 3]，w = 2，当前位置 [0, 0]，步长 0.25。下一步在哪里？</span></summary><p>差是 [0, 2]。引导速度是 [2, 1] + 2 × [0, 2] = [2, 5]。位移是 [0.5, 1.25]，所以下一步在 [0.5, 1.25]。</p></details>
-<details class="exercise" id="q16"><summary><span class="kicker">试一试</span><span>用 20 步、w = 3 生成一张图。文本编码器、去噪网络、VAE 解码器各运行几次？</span></summary><p>文本编码器对 prompt 和空字符串各编码一次。去噪网络每步两次，共 40 次。<a class="term" href="#g-vae">VAE</a> 解码器在最后运行 1 次。</p></details>
+<details class="howto chat" id="q10"><summary><span class="kicker">等一下</span>能一起填好几个词，为什么不一次填完？</summary><p>相邻选择可能互相依赖。「左手拿杯子，右手拿杯盖」里，前半句选了什么会改变后半句的合理答案。网络给每个空位的概率是各自独立给出的，同一步里填的几个词彼此看不到对方。分轮填写给了模型重新读取上下文的机会。一次并行填多少还会影响计算成本和质量。这和上篇「为什么不一步走完」是同一个道理。</p></details>
+</section>
+</section>
+<section id="s5" class="kb-sec">
+<h2><span class="sec-no">5</span>综合练习</h2>
+<div class="quiz" id="q11"><p class="quiz-q">同一份初始噪声和 prompt，w = 1 时能不能省掉空条件分支？</p><details class="quiz-ans"><summary>查看答案</summary><p>按本文的公式可以。空条件项抵消，只需要有条件预测。遇到额外的归一化或其他 guidance 变体，需要先看具体公式。</p></details></div>
+<div class="quiz" id="q12"><p class="quiz-q">网格还是 [4, 64, 64]，patch 边长改成 4。一共有多少个 token，每块包含多少个数？</p><details class="quiz-ans"><summary>查看答案</summary><p>每行 16 块，共 256 个 <a class="term" href="#g-patch-token">token</a>。每块包含 4 × 4 × 4 = 64 个数。切块前后都是 16,384 个数，线性投影还没开始。</p></details></div>
+<div class="quiz" id="q13"><p class="quiz-q">在 t = 0.5，一个位置还没揭开，模型预测填词时选 dog 的概率是 70%。接下来 0.05 内有 70% 的机会填上 dog 吗？</p><details class="quiz-ans"><summary>查看答案</summary><p>在本文日程下，先揭开的概率是 0.05 / 0.5 = 10%。再乘条件概率 70%，得到 7%。</p></details></div>
+<div class="quiz" id="q14"><p class="quiz-q">一道训练题里 ε = −1，z = 3，t = 0.5。xₜ、条件 Score 和条件速度各是多少？</p><details class="quiz-ans"><summary>查看答案</summary><p>xₜ = 0.5 × (−1) + 0.5 × 3 = 1。条件 <a class="term" href="#g-score">Score</a> 是 −(−1) ÷ 0.5 = 2。条件速度是 3 − (−1) = 4。用换算公式验算，(1 − (−1)) ÷ 0.5 = 4。</p></details></div>
+<div class="quiz" id="q15"><p class="quiz-q">空条件预测 [2, 1]，有条件预测 [2, 3]，w = 2，当前位置 [0, 0]，步长 0.25。下一步在哪里？</p><details class="quiz-ans"><summary>查看答案</summary><p>差是 [0, 2]。引导速度是 [2, 1] + 2 × [0, 2] = [2, 5]。位移是 [0.5, 1.25]，所以下一步在 [0.5, 1.25]。</p></details></div>
+<div class="quiz" id="q16"><p class="quiz-q">用 20 步、w = 3 生成一张图。文本编码器、去噪网络、VAE 解码器各运行几次？</p><details class="quiz-ans"><summary>查看答案</summary><p>文本编码器对 prompt 和空字符串各编码一次。去噪网络每步两次，共 40 次。<a class="term" href="#g-vae">VAE</a> 解码器在最后运行 1 次。</p></details></div>
 <p>现在再看开头的「画月亮」。一句话可以始终保持不变，却让每一步预测的速度不同。换成写一句话，prompt 改变的就不再是速度，而是每个空位在揭开时的选词概率，从而改变每一步从空白跳到每个词的机会。读下一个模型时，我会先找循环里反复被改写的那个变量，再问每一圈调用了几次网络、网络返回的量是什么。</p>
-<h2 id="s6"><span class="sec-no">6</span>参考资料</h2>
+</section>
+<section id="s6" class="kb-sec">
+<h2><span class="sec-no">6</span>参考资料</h2>
 <ul>
 <li><a href="https://diffusion.csail.mit.edu/2026/docs/20260123_Lecture_03.pdf">MIT Lecture 3</a> · 第 7–23 页讲 Score 与随机采样，第 24–37 页讲引导。</li>
 <li><a href="https://diffusion.csail.mit.edu/2026/docs/20260128_Lecture_04_edited.pdf">MIT Lecture 4</a> · 第 10–19 页讲 VAE 和 latent，第 21–31 页讲条件与 DiT。</li>
@@ -212,4 +239,5 @@ for i in range(steps):
 <li><a href="https://arxiv.org/abs/2207.12598">Classifier-Free Diffusion Guidance</a> · 对照不同作者对引导权重的定义。</li>
 <li><a href="https://arxiv.org/abs/2112.10752">Latent Diffusion</a> · <a href="https://arxiv.org/abs/2212.09748">DiT</a> · <a href="https://arxiv.org/abs/2407.15595">Discrete Flow Matching</a>。</li>
 </ul>
+</section>
 </div>
