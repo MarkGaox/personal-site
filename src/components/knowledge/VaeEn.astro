@@ -1,0 +1,17 @@
+---
+// Interactive article: Why a VAE needs two loss terms (one bright pixel, KL, the ELBO and a PyTorch step).
+// It reuses the action-models stylesheet and timeline engine; src/knowledge/vae-en/ holds the text, the
+// numbers (calc.js), the animations and the labs. Formulas are typeset here, at build time, by KaTeX.
+// Bundle it standalone with: node scripts/build-standalone.mjs vae-en
+import raw from '../../knowledge/vae-en/article.html?raw';
+import { renderMath } from '../../knowledge/vae-en/math.mjs';
+import 'katex/dist/katex.min.css';
+import '../../knowledge/action-models/article.css';
+import '../../knowledge/action-models-en/article.css';
+import '../../knowledge/vae-en/article.css';
+const html = renderMath(raw);
+---
+<Fragment set:html={html} />
+<script>
+  import '../../knowledge/vae-en/main.js';
+</script>
