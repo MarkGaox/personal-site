@@ -1,0 +1,18 @@
+---
+// Interactive article, Chinese edition: VAE 为什么需要两项损失 (one bright pixel, KL, the ELBO and a PyTorch step).
+// src/knowledge/vae-zh/ holds the Chinese text, animations and labs; the numbers (calc.js), the drawing helpers,
+// the formula renderer and the styles are shared with the English edition in src/knowledge/vae-en/.
+// timeline-en.css is deliberately not imported, so the labels that timeline.css generates stay Chinese.
+// Bundle it standalone with: node scripts/build-standalone.mjs vae-zh
+import raw from '../../knowledge/vae-zh/article.html?raw';
+import { renderMath } from '../../knowledge/vae-en/math.mjs';
+import 'katex/dist/katex.min.css';
+import '../../knowledge/shared/timeline.css';
+import '../../knowledge/vae-en/article.css';
+import '../../knowledge/vae-zh/article.css';
+const html = renderMath(raw);
+---
+<Fragment set:html={html} />
+<script>
+  import '../../knowledge/vae-zh/main.js';
+</script>

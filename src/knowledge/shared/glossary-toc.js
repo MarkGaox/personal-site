@@ -1,5 +1,5 @@
 // Glossary search and the table of contents with its reading-progress bar, shared by timeline articles.
-import { clamp } from './engine.js';
+import { clamp, uiStrings } from './engine.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -9,12 +9,13 @@ export function initGlossary() {
   const input = $('#glossary-search');
   const rows = $$('#glossary tbody tr');
   const count = $('#glossary-count');
+  const ui = uiStrings(input || $('#glossary') || $('.kb.am'));
   if (input) {
     const run = () => {
       const q = input.value.trim().toLowerCase();
       let n = 0;
       rows.forEach((r) => { const hit = !q || r.textContent.toLowerCase().includes(q); r.hidden = !hit; if (hit) n++; });
-      count.textContent = q ? `${n} terms found` : `${rows.length} terms`;
+      count.textContent = q ? ui.termsFound(n) : ui.terms(rows.length);
     };
     input.addEventListener('input', run);
     run();
@@ -26,7 +27,7 @@ export function initGlossary() {
     if (!row) return;
     if (input && row.hidden) { input.value = ''; input.dispatchEvent(new Event('input')); }
     $$('.term-back').forEach((x) => x.remove());
-    const back = h('<button type="button" class="term-back">↩ Back to text</button>');
+    const back = h(`<button type="button" class="term-back">${ui.back}</button>`);
     back.addEventListener('click', () => {
       if (!from) return;
       from.scrollIntoView({ block: 'center' });

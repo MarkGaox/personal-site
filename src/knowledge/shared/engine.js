@@ -59,6 +59,33 @@ export function drawArrow(g, p) {
   op(g, p > 0 ? 1 : 0);
 }
 
+/* ---------- UI strings ---------- */
+
+// English is the default. An element inside a root whose lang starts with "zh" gets the Chinese table.
+const UI = {
+  en: {
+    mode: { idle: '', auto: 'Auto demo', playing: 'Playing', paused: 'Paused · holding this frame', scrub: 'Scrubbing', step: 'Step by step', done: 'Finished · holding the final frame', reduced: 'Reduced motion: showing the final frame; use ‹ › to step' },
+    play: 'Play', pause: 'Pause', replay: 'Replay default', replayAria: 'Replay the default example from the start',
+    progress: 'Progress', seconds: (t) => `${t} seconds`, speed: 'Playback speed',
+    steps: 'Step through', prev: 'Previous keyframe', next: 'Next keyframe', start: 'start',
+    labPaused: 'Paused: you are exploring the lab below',
+    termsFound: (n) => `${n} terms found`, terms: (n) => `${n} terms`, back: '↩ Back to text',
+  },
+  zh: {
+    mode: { idle: '', auto: '自动演示', playing: '播放中', paused: '已暂停 · 停在这一帧', scrub: '拖动中', step: '逐步查看', done: '已播完 · 停在最后一帧', reduced: '已减少动态效果：显示最后一帧，可用 ‹ › 逐步查看' },
+    play: '播放', pause: '暂停', replay: '重播默认示例', replayAria: '从头重播默认示例',
+    progress: '进度', seconds: (t) => `${t} 秒`, speed: '播放速度',
+    steps: '逐步查看', prev: '上一个关键帧', next: '下一个关键帧', start: '起始画面',
+    labPaused: '已暂停：你正在操作下方的动手区',
+    termsFound: (n) => `找到 ${n} 个术语`, terms: (n) => `共 ${n} 个术语`, back: '↩ 回到正文',
+  },
+};
+/** String table for the language of the nearest ancestor that declares one. */
+export function uiStrings(el) {
+  const host = el && el.closest ? el.closest('[lang]') : null;
+  return /^zh\b/i.test((host && host.getAttribute('lang')) || '') ? UI.zh : UI.en;
+}
+
 /* ---------- player ---------- */
 
 const narrowMQ = window.matchMedia('(max-width: 600px)');
@@ -81,6 +108,7 @@ const players = [];
 export class Player {
   constructor(fig, def) {
     this.fig = fig;
+    this.ui = uiStrings(fig);
     this.def = def;
     this.duration = def.duration;
     this.keys = def.keys || [];
@@ -110,7 +138,7 @@ export class Player {
 
   setMode(m) {
     this.mode = m;
-    const txt = { idle: '', auto: 'Auto demo', playing: 'Playing', paused: 'Paused · holding this frame', scrub: 'Scrubbing', step: 'Step by step', done: 'Finished · holding the final frame', reduced: 'Reduced motion: showing the final frame; use ‹ › to step' }[m] || '';
+    const txt = this.ui.mode[m] || '';
     if (this.modeEl) this.modeEl.textContent = txt;
     this.fig.dataset.mode = m;
   }
@@ -118,23 +146,24 @@ export class Player {
   buildControls() {
     const bar = this.fig.querySelector('.anim-controls');
     const id = this.uid;
+    const ui = this.ui;
     bar.innerHTML = `
-      <button type="button" class="ac-btn ac-play" aria-label="Play"><span class="ac-ico" aria-hidden="true"></span><span class="ac-txt">Play</span></button>
-      <button type="button" class="ac-btn ac-replay" aria-label="Replay the default example from the start"><span aria-hidden="true">↺</span><span class="ac-txt">Replay default</span></button>
-      <label class="ac-range"><span class="sr-only">Progress</span>
-        <input type="range" min="0" max="${this.duration}" step="0.05" value="0" aria-valuetext="0 seconds">
+      <button type="button" class="ac-btn ac-play" aria-label="${ui.play}"><span class="ac-ico" aria-hidden="true"></span><span class="ac-txt">${ui.play}</span></button>
+      <button type="button" class="ac-btn ac-replay" aria-label="${ui.replayAria}"><span aria-hidden="true">↺</span><span class="ac-txt">${ui.replay}</span></button>
+      <label class="ac-range"><span class="sr-only">${ui.progress}</span>
+        <input type="range" min="0" max="${this.duration}" step="0.05" value="0" aria-valuetext="${ui.seconds(0)}">
       </label>
       <span class="ac-time" aria-hidden="true">0.0 / ${this.duration.toFixed(1)} s</span>
-      <label class="ac-speed"><span class="sr-only">Playback speed</span>
+      <label class="ac-speed"><span class="sr-only">${ui.speed}</span>
         <select>
           <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option>
         </select>
       </label>
       <span class="ac-mode" aria-live="polite"></span>
-      <div class="ac-steps" role="group" aria-label="Step through">
-        <button type="button" class="ac-btn ac-prev" aria-label="Previous keyframe">‹</button>
+      <div class="ac-steps" role="group" aria-label="${ui.steps}">
+        <button type="button" class="ac-btn ac-prev" aria-label="${ui.prev}">‹</button>
         <span class="ac-step" aria-live="polite"></span>
-        <button type="button" class="ac-btn ac-next" aria-label="Next keyframe">›</button>
+        <button type="button" class="ac-btn ac-next" aria-label="${ui.next}">›</button>
       </div>`;
     this.btnPlay = bar.querySelector('.ac-play');
     this.range = bar.querySelector('input[type=range]');
@@ -205,15 +234,15 @@ export class Player {
     this.t = clamp(t, 0, this.duration);
     this.render(this.t);
     this.range.value = this.t;
-    this.range.setAttribute('aria-valuetext', `${this.t.toFixed(1)} seconds`);
+    this.range.setAttribute('aria-valuetext', this.ui.seconds(this.t.toFixed(1)));
     this.timeEl.textContent = `${this.t.toFixed(1)} / ${this.duration.toFixed(1)} s`;
     const k = this.keyIndex();
     const n = this.keys.length;
-    this.stepEl.textContent = k >= 0 ? `${k + 1}/${n} ${this.keys[k].label}` : `0/${n} start`;
+    this.stepEl.textContent = k >= 0 ? `${k + 1}/${n} ${this.keys[k].label}` : `0/${n} ${this.ui.start}`;
     this.fig.style.setProperty('--prog', (this.t / this.duration).toFixed(4));
   }
   syncButton() {
-    const txt = this.playing ? 'Pause' : (this.t >= this.duration - 0.01 ? 'Play' : 'Play');
+    const txt = this.playing ? this.ui.pause : this.ui.play;
     this.btnPlay.querySelector('.ac-txt').textContent = txt;
     this.btnPlay.setAttribute('aria-label', txt);
     this.btnPlay.classList.toggle('is-playing', this.playing);
@@ -257,7 +286,7 @@ export function initPlayers(defs, root = document) {
 /** Pause the animation inside a figure (used when the reader starts exploring a lab). */
 export function pauseFigure(id) {
   const p = players.find((x) => x.fig.id === id);
-  if (p && p.playing) { p.pause(true); p.setMode('paused'); if (p.modeEl) p.modeEl.textContent = 'Paused: you are exploring the lab below'; }
+  if (p && p.playing) { p.pause(true); p.setMode('paused'); if (p.modeEl) p.modeEl.textContent = p.ui.labPaused; }
 }
 
 /* ---------- shared drawing helpers ---------- */

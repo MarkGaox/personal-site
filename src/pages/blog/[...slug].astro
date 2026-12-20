@@ -7,6 +7,7 @@ import Goodput from '../../components/knowledge/Goodput.astro';
 import MultimodalityEn from '../../components/knowledge/MultimodalityEn.astro';
 import GoodputEn from '../../components/knowledge/GoodputEn.astro';
 import VaeEn from '../../components/knowledge/VaeEn.astro';
+import VaeZh from '../../components/knowledge/VaeZh.astro';
 import FlowStart from '../../components/knowledge/FlowStart.astro';
 import FlowInside from '../../components/knowledge/FlowInside.astro';
 import Comments from '../../components/Comments.astro';
@@ -59,6 +60,8 @@ const translation = post.data.translation ? allPosts.find((p) => p.id === post.d
       <GoodputEn />
     ) : interactive === 'vae-en' ? (
       <VaeEn />
+    ) : interactive === 'vae-zh' ? (
+      <VaeZh />
     ) : interactive === 'flow-start' ? (
       <FlowStart />
     ) : interactive === 'flow-inside' ? (
