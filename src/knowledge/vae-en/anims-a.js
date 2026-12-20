@@ -1,6 +1,6 @@
 // Teaching animations A00–A06. Each build(svg, player, narrow) draws once and returns render(t),
 // a pure function of the timeline position t (seconds). Every number shown comes from calc.js.
-import { s, set, op, lerp, prog, rect, T, panels, frame, arrow, drawArrow, polyD } from '../action-models-en/engine.js';
+import { s, set, op, lerp, prog, rect, T, panels, frame, arrow, drawArrow, polyD } from '../shared/engine.js';
 import * as C from './calc.js';
 import { sc, fade, fx, pixel, sw, lamp, box, bar, setW } from './draw.js';
 

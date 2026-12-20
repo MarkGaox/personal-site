@@ -1,4 +1,5 @@
-/* Interactive knowledge article: 从预测到行动（shared base copied from the Goodput article, then article-specific rules）.
+/* Shared stylesheet for timeline articles (root class .kb.am): layout, animation player, labs, quizzes, glossary.
+   Started as a copy of the Goodput article's base rules.
    Uses the site's tokens (--bg, --surface, --text, --muted, --faint, --border, --accent). */
 
 .kb {
@@ -173,7 +174,7 @@ html, body { overflow-x: clip; }
 .quiz-verdict { font-weight: 700; color: var(--text); }
 
 
-/* ================= 从预测到行动 specific ================= */
+/* ================= timeline, labs and exercises ================= */
 .kb.am {
   --c-img: #2f6fd6;    /* 观察 / 图像 */
   --c-lang: #0b8586;   /* 语言 */

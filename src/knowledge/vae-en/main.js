@@ -1,7 +1,7 @@
 // Entry point for the interactive article "Why a VAE needs two loss terms".
-// The timeline player, glossary search and table of contents are the ones the action-models article uses.
-import { initPlayers, pauseFigure } from '../action-models-en/engine.js';
-import { initGlossary, initToc } from '../action-models-en/widgets.js';
+// The timeline player, glossary search and table of contents come from ../shared/.
+import { initPlayers, pauseFigure } from '../shared/engine.js';
+import { initGlossary, initToc } from '../shared/glossary-toc.js';
 import { A00, A01, A02, A03, A04, A05, A06 } from './anims-a.js';
 import { A07, A08, A09, A10, A11, A12 } from './anims-b.js';
 import {
