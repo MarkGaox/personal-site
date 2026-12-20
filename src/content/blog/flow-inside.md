@@ -5,6 +5,7 @@ summary: '打开采样循环里的黑盒：Score 与速度的换算、随机采�
 lang: zh
 tags: [interactive, diffusion, flow-matching]
 interactive: flow-inside
+translation: flow-inside-en
 timeNote: '建议阅读 30 分钟'
 draft: false
 ---
