@@ -4,9 +4,9 @@ export const site = {
   name: 'Xiaxuan Gao',
   firstName: 'Xiaxuan',
   title: 'Xiaxuan Gao',
-  description: 'Xiaxuan Gao writes about systems, machine learning infrastructure, and the things in between.',
+  description: 'Xiaxuan Gao writes about machine learning infrastructure (inference, training, and RL systems) and the distributed systems underneath.',
   // Shown under "Hey, I'm …" on the home page.
-  intro: 'I’m a software engineer working on the systems underneath machine learning: inference runtimes, distributed storage, and the networks between them. I write here about what I build and what I learn.',
+  intro: 'I’m a software engineer working on machine learning infrastructure: inference, training, and reinforcement learning systems, and the distributed systems they run on. I write here about what I build and what I learn.',
   // Put a square photo at public/avatar.jpg and set this to '/avatar.jpg'.
   avatar: '',
   links: [
@@ -16,11 +16,12 @@ export const site = {
     { label: 'RSS', href: '/rss.xml', icon: 'rss' },
   ],
   projects: [
-    { name: 'vllm-metal', blurb: 'Running vLLM inference on Apple silicon through Metal.', href: 'https://github.com/MarkGaox/vllm-metal' },
+    { name: 'verl-omni', blurb: 'A multimodal RL training framework for diffusion and omni models. I’m adding FlowGRPO training for Cosmos3.', href: 'https://github.com/verl-project/verl-omni' },
+    { name: 'Apache Helix', blurb: 'A cluster management framework for partitioned, replicated distributed systems. I contributed on-demand rebalance, zone-aware stoppable checks, and virtual topology assignment.', href: 'https://github.com/apache/helix' },
+    { name: 'vllm-metal', blurb: 'A community plugin that runs vLLM inference on Apple silicon through Metal.', href: 'https://github.com/MarkGaox/vllm-metal' },
     { name: 'Xline', blurb: 'A geo-distributed key-value store built on the CURP consensus protocol.', href: 'https://github.com/MarkGaox/Xline' },
-    { name: 'Helix', blurb: 'Serving large language models across heterogeneous GPU clusters.', href: 'https://github.com/MarkGaox/helix' },
   ],
-  stack: ['Rust', 'Python', 'C++', 'CUDA', 'Metal', 'PyTorch', 'Kubernetes', 'DPDK'],
+  stack: ['Python', 'Rust', 'C++', 'Java', 'PyTorch', 'CUDA', 'Metal', 'Kubernetes', 'DPDK'],
 };
 
 
