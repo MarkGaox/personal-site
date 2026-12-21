@@ -12,7 +12,7 @@ export const site = {
   links: [
     { label: 'GitHub', href: 'https://github.com/MarkGaox', icon: 'github' },
     { label: 'X', href: 'https://x.com/XiaxuanG', icon: 'x' },
-    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/MarkGaox', icon: 'linkedin' },
+    { label: 'LinkedIn', href: 'https://www.linkedin.com/in/xiaxuan-gao-2069a4194/', icon: 'linkedin' },
     { label: 'RSS', href: '/rss.xml', icon: 'rss' },
   ],
   projects: [
