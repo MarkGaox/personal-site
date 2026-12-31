@@ -116,7 +116,7 @@ export function initI00() {
     T(svg, 164, 40, gen ? 'p(x | z)' : 'p(z | x)', gen ? 'lbl-b t-lik' : 'lbl-b t-post', 'middle');
     T(svg, 164, 106, gen ? '已知：开关 → 要问：像素' : '已知：像素 → 要问：开关', 'tag', 'middle');
     panel.innerHTML = gen
-      ? '<p><strong>生成一帧。</strong>开关已知，问题从左往右问：像素出现每种读数的可能性有多大？这就是似然 <b>p(x | z)</b>。灯开着时，像素有 80% 的时候读作「亮」。</p>'
+      ? '<p><strong>生成一帧。</strong>开关已知，问题从左往右问：像素出现每种读数的可能性有多大？这就是似然 <b>p(x | z)</b>。灯开着时，像素有 80% 的时候读数为「亮」。</p>'
       : '<p><strong>解释这一帧。</strong>像素已知，开关被遮住，问题反过来问：开关处于每种状态的可能性有多大？这就是后验 <b>p(z | x)</b>。4.5 节会用数帧的办法把它算出来。</p>';
   };
   segmented($('.seg-ctl', box), draw);

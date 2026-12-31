@@ -67,7 +67,7 @@
 <figure class="anim wide" id="A00" data-anim="A00">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A00-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A00-cap"><span class="fig-no">Animation A00 · 13 s</span>One frame, two questions. A light that is on sends light through the sensor and the pixel reads BRIGHT. Then the switch is covered and a second possible cause appears: the light is off and a reflection lights the pixel. Finally both causes sit side by side and an arrow points from the pixel back to the hidden switch: how often was the light on?<span class="flag">Teaching example</span></figcaption>
+  <figcaption id="A00-cap"><span class="fig-no">Animation A00 · 13 s</span>One frame, two questions. The light is on, its beam reaches the sensor, and the pixel reads BRIGHT. Then the switch is covered and a second possible cause appears: the light is off and a reflection lights the pixel. Finally both causes sit side by side and an arrow points from the pixel back to the hidden switch: how often was the light on?<span class="flag">Teaching example</span></figcaption>
 </figure>
 
 <div class="lab" id="I00">
@@ -121,7 +121,7 @@
   <li>Read the bar in \(p(z\mid x)\) as “given.” Cover the right-hand side with your hand, then ask what information you’ve just hidden.</li>
   <li>Read the <strong>left</strong> distribution in a KL first. It decides how much weight each outcome gets in the average.</li>
   <li>Two different KLs appear in a VAE. The KL to the <strong>posterior</strong> measures the gap between the lower bound (the ELBO) and the log evidence. The KL to the <strong>prior</strong> is in the training loss.</li>
-  <li>For a fixed generative model, finding a better posterior approximation tightens the bound. Training the decoder moves both the bound and the log evidence it bounds, and not necessarily by the same amount.</li>
+  <li>For a fixed generative model, finding a better posterior approximation tightens the bound. Training the decoder changes both the bound and the log evidence above it, not necessarily by the same amount.</li>
   <li>The encoder usually outputs two tensors. The decoder receives one sampled tensor. Which distribution you sample it from depends on whether you have an input to reconstruct.</li>
   <li>A one-sample training loss is a noisy estimate. We can check its behavior exactly in a small enough model.</li>
 </ul>
@@ -196,7 +196,7 @@ L_{\rm AE}=\|x-\hat x\|^2.
   <h4 class="lab-h"><span class="lab-no">Lab I02</span>The expectation stays put; the average moves</h4>
   <p class="small">The expected payout stays fixed while the running average changes with each toss.</p>
   <div class="lab-ui"></div>
-  <p class="lab-note">The ten tosses in the animation are preset. The draws in this lab are real pseudo-random draws from your browser at the probability you set, so the sample average is free to land above or below the line.</p>
+  <p class="lab-note">The ten tosses in the animation are preset. In this lab your browser generates new tosses at the probability you set, using pseudo-random numbers, so the sample average can land above or below the line.</p>
 </div>
 <div class="quiz">
   <p class="quiz-q">After ten tosses I got eight heads, so my average payout is eight points. What changed?</p>
@@ -557,7 +557,7 @@ R=\tfrac12[\ln(2\pi)+(2-1)^2+0.25]=1.543939.
 <figure class="anim wide" id="A08" data-anim="A08">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A08-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A08-cap"><span class="fig-no">Animation A08 · 16 s</span>Fit the width. Three named density curves share one pair of axes: the prior N(0, 1), the posterior N(1, 0.5) and the encoder. The encoder curve first slides its center from 0 to 1 and narrows to N(1, 0.25), keeping the same area. Then its standard deviation widens from 0.5 to √0.5: R goes up, K goes down, and the total loss goes down to 2.2655. The last frame shows the closed form of K after the two ln(2π) terms cancel.<span class="flag">Teaching example · curves are exact densities</span></figcaption>
+  <figcaption id="A08-cap"><span class="fig-no">Animation A08 · 16 s</span>Fit the width. Three named density curves share one pair of axes: the prior N(0, 1), the posterior N(1, 0.5) and the encoder. The encoder curve first slides its center from 0 to 1 and narrows to N(1, 0.25), keeping the same area. Then the curve widens as its standard deviation goes from 0.5 to √0.5: R goes up, K goes down, and the total loss goes down to 2.2655. The last frame shows the closed form of K after the two ln(2π) terms cancel.<span class="flag">Teaching example · curves are exact densities</span></figcaption>
 </figure>
 <div class="lab" id="I08">
   <h4 class="lab-h"><span class="lab-no">Lab I08</span>Match the prior, then the posterior</h4>
@@ -797,7 +797,7 @@ L_\beta=R+\beta K.
   <h4 class="lab-h"><span class="lab-no">Lab I12</span>Trace the source of the decoder input</h4>
   <p class="small">Trace the source of the decoder input in each path. All three paths end in pixels.</p>
   <div class="lab-ui"></div>
-  <p class="lab-note">The shapes are illustrative. Fewer scalar entries is a statement about counts; it does not translate into a 48× speedup. This post stops here and does not derive diffusion or flow-matching training objectives.</p>
+  <p class="lab-note">The shapes are illustrative. The latent has 48× fewer scalar entries, but that does not make the system 48× faster. This post stops here and does not derive diffusion or flow-matching training objectives.</p>
 </div>
 <div class="quiz">
   <p class="quiz-q">A text-to-image model starts with Gaussian noise. Can I send that initial tensor straight to its image decoder and expect a prompt-matching image?</p>

@@ -42,7 +42,7 @@
 <h2><span class="sec-no">1</span>概要</h2>
 <p>想象一台只有一个像素的相机，对着一盏灯。像素读数是「亮」。灯是开着的吗？</p>
 <p>也许是。反光可以把像素照亮，遮挡也可以把灯挡住。哪怕是这么小的一台相机，问一句「这张图像可能是怎么产生的？」，说得通的答案也不止一个。</p>
-<p>按我们接下来要用的数字，所有帧里有 20% 灯是开着的。在像素亮的那些帧里，灯开着的约占 67%。现在设想有一个编码器，也就是一个看了像素之后给出「灯开着的概率」的网络。它看到亮像素，回答 90%。VAE 给这个回答打分时，有一部分看的是重建，也就是它给出的灯的状态能不能很好地解释这个像素。只看这一项，90% 比 67% 得分更好。<strong>但 90% 也比证据所能支持的更自信。</strong></p>
+<p>按我们接下来要用的数字，所有帧里有 20% 灯是开着的。在像素亮的那些帧里，灯开着的约占 67%。现在设想有一个编码器，也就是一个看了像素之后给出「灯开着的概率」的网络。它看到亮像素，回答 90%。VAE 给这个回答打分时，有一部分看的是重建，也就是它给出的灯的状态能不能很好地解释这个像素。只看这一项，90% 比 67% 得分更好。<strong>但只凭一个亮像素，其实没有把握说到 90%。</strong></p>
 <p>下面是我想回答的四个问题。</p>
 <ol>
   <li>两种结果都可能出现时，怎样给一个概率预测打分？</li>
@@ -103,7 +103,7 @@
     <tr id="g-likelihood"><th scope="row">似然（likelihood）\(p_\theta(x\mid z)\)</th><td>一个候选的隐藏状态能把观测到的这一帧解释得多好。</td><td><a href="#s4-5">4.5</a></td></tr>
     <tr id="g-evidence"><th scope="row">证据（evidence）\(p_\theta(x)\)</th><td>模型给这一帧分配的概率或密度，是按先验加权、对所有隐藏状态取平均的结果。</td><td><a href="#s4-5">4.5</a></td></tr>
     <tr id="g-posterior"><th scope="row">后验（posterior）\(p_\theta(z\mid x)\)</th><td>给定这一帧之后，模型对隐藏状态更新过的分布。</td><td><a href="#s4-5">4.5</a></td></tr>
-    <tr id="g-encoder"><th scope="row">编码器（encoder）\(q_\phi(z\mid x)\)</th><td>对上面那个后验的一个学出来的近似。</td><td><a href="#s4-6">4.6</a></td></tr>
+    <tr id="g-encoder"><th scope="row">编码器（encoder）\(q_\phi(z\mid x)\)</th><td>通过训练学出来的分布，用来近似上面的后验。</td><td><a href="#s4-6">4.6</a></td></tr>
     <tr id="g-decoder"><th scope="row">解码器（decoder）</th><td>给定一个潜变量的取值，规定观测服从什么分布的网络。</td><td><a href="#s4-6">4.6</a></td></tr>
     <tr id="g-elbo"><th scope="row">ELBO</th><td>证据下界（evidence lower bound），一个永远不会超过对数证据的量。</td><td><a href="#s4-7">4.7</a></td></tr>
     <tr id="g-gaussian"><th scope="row">高斯分布（Gaussian）</th><td>一种钟形分布，又叫正态分布，本文里由均值和方差确定。</td><td><a href="#s4-8">4.8</a></td></tr>
@@ -196,7 +196,7 @@ L_{\rm AE}=\|x-\hat x\|^2.
   <h4 class="lab-h"><span class="lab-no">动手区 I02</span>期望不动，平均值在动</h4>
   <p class="small">期望得分保持不变，累计平均值则随每次抛掷而变化。</p>
   <div class="lab-ui"></div>
-  <p class="lab-note">动画里的十次抛掷是预设的。这个动手区里的抽样，则是浏览器按你设定的概率真正抽出来的伪随机数，所以样本平均值落在这条线的上方还是下方，都是有可能的。</p>
+  <p class="lab-note">动画里的十次抛掷是预设的。这个动手区里的抛掷，则由浏览器按你设定的概率当场生成（用的是伪随机数），所以样本平均值可能高于这条线，也可能低于它。</p>
 </div>
 <div class="quiz">
   <p class="quiz-q">抛了十次，我得到八次正面，所以平均得分是八分。什么变了？</p>
@@ -286,7 +286,7 @@ D_{\rm KL}(P\|Q)
 0.5\ln(0.5/0.9)+0.5\ln(0.5/0.1)
 =-0.2939+0.8047=0.5108.
 \]
-<p>那个负的贡献曾经让我很困惑。出正面时，第二个预测器确实做得更好。要<strong>取平均之后</strong>，多付的代价才保证不是负数。概率都为正时，证明很短。把比值倒过来，\(\ln(P/Q)=-\ln(Q/P)\)，再用初等不等式 \(-\ln t\ge 1-t\)，其中 \(t=Q(u)/P(u)\)。这个不等式说的是，曲线 \(\ln t\) 永远不会高过它的切线 \(t-1\)。</p>
+<p>那个负的贡献曾经让我很困惑。出正面时，第二个预测器确实做得更好。只有<strong>取平均之后</strong>，多付的代价才保证不是负数。概率都为正时，证明很短。把比值倒过来，\(\ln(P/Q)=-\ln(Q/P)\)，再用初等不等式 \(-\ln t\ge 1-t\)，其中 \(t=Q(u)/P(u)\)。这个不等式说的是，曲线 \(\ln t\) 永远不会高过它的切线 \(t-1\)。</p>
 \[
 \sum_u P(u)\left[-\ln\frac{Q(u)}{P(u)}\right]
 \ge \sum_u P(u)\left[1-\frac{Q(u)}{P(u)}\right]
@@ -557,7 +557,7 @@ R=\tfrac12[\ln(2\pi)+(2-1)^2+0.25]=1.543939.
 <figure class="anim wide" id="A08" data-anim="A08">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A08-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A08-cap"><span class="fig-no">动画 A08 · 16 秒</span>调整宽度。三条带名称的密度曲线画在同一个坐标系里：先验 N(0, 1)、后验 N(1, 0.5) 和编码器。编码器的曲线先把中心从 0 滑到 1，并收窄为 N(1, 0.25)，面积保持不变。然后它的标准差从 0.5 加宽到 √0.5：R 上升，K 下降，总损失降到 2.2655。最后一帧显示两个 ln(2π) 项消去之后 K 的精确公式。<span class="flag">教学示例 · 曲线是精确的密度</span></figcaption>
+  <figcaption id="A08-cap"><span class="fig-no">动画 A08 · 16 秒</span>调整宽度。三条带名称的密度曲线画在同一个坐标系里：先验 N(0, 1)、后验 N(1, 0.5) 和编码器。编码器的曲线先把中心从 0 滑到 1，并收窄为 N(1, 0.25)，面积保持不变。然后曲线变宽，标准差从 0.5 增大到 √0.5：R 上升，K 下降，总损失降到 2.2655。最后一帧显示两个 ln(2π) 项消去之后 K 的精确公式。<span class="flag">教学示例 · 曲线是精确的密度</span></figcaption>
 </figure>
 <div class="lab" id="I08">
   <h4 class="lab-h"><span class="lab-no">动手区 I08</span>先对齐先验，再对齐后验</h4>
