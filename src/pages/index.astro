@@ -20,11 +20,9 @@ const articles = (await getArticles()).slice(0, 6);
     <ul class="socials" data-reveal style="--i: 3">
       {site.links.map((l) => (
         <li>
-          {(l.hrefZh ? [['en', l.href], ['zh', l.hrefZh]] : [[undefined, l.href]]).map(([only, href]) => (
-            <a href={href!.startsWith('/') ? url(href) : href} data-only={only} aria-label={l.label} title={l.label}>
-              <Icon name={l.icon} />
-            </a>
-          ))}
+          <a href={l.href.startsWith('/') ? url(l.href) : l.href} aria-label={l.label} title={l.label}>
+            <Icon name={l.icon} />
+          </a>
         </li>
       ))}
     </ul>

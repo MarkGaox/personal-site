@@ -27,7 +27,6 @@ const onBlog = path.startsWith(url('/blog/'));
     <meta property="og:type" content={title ? 'article' : 'website'} />
     <link rel="icon" href={url('/favicon.svg')} type="image/svg+xml" />
     <link rel="alternate" type="application/rss+xml" title={site.title} href={url('/rss.xml')} />
-    <link rel="alternate" type="application/rss+xml" title={`${site.title}（中文）`} href={url('/rss-zh.xml')} />
     {post && translation && [post, translation].map((p) => (
       <link rel="alternate" hreflang={HTML_LANG[p.data.lang]} href={new URL(url(`/blog/${p.id}/`), Astro.site)} />
     ))}
@@ -66,7 +65,7 @@ const onBlog = path.startsWith(url('/blog/'));
       <slot />
       <footer class="footer" data-reveal style="--i: 8">
         <span>© {new Date().getFullYear()} {site.name}</span>
-        <a href={url('/rss.xml')} data-only="en">RSS feed</a><a href={url('/rss-zh.xml')} data-only="zh">RSS 订阅</a>
+        <a href={url('/rss.xml')}><T en="RSS feed" zh="RSS 订阅" /></a>
       </footer>
     </main>
 

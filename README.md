@@ -33,7 +33,7 @@ When it's ready, set `draft: false` (or remove the line), commit, and push to `m
 
 Each post sets `lang: en` or `lang: zh`. An article written in both languages is two files that name each other in `translation:`; the site treats them as one article. It appears once in every list, its page has an English / 中文 switch that keeps the reader at the same section (so both files must use the same section ids), and older/newer links stay in the language being read. An article with one language shows up for everyone.
 
-The language button in the dock switches the home page, lists, and tag pages, and the choice is remembered. A link with `?lang=zh` or `?lang=en` opens in that language. Interface text lives in `<T en="…" zh="…" />`; the home page text in `src/site.ts` has an `en` and a `zh` version. There is one feed per language: `/rss.xml` and `/rss-zh.xml`.
+The language button in the dock switches the home page, lists, and tag pages, and the choice is remembered. A link with `?lang=zh` or `?lang=en` opens in that language. Interface text lives in `<T en="…" zh="…" />`; the home page text in `src/site.ts` has an `en` and a `zh` version. The feed at `/rss.xml` carries every post in both languages.
 
 Tags are broad topics, listed with their English and Chinese names in `src/tags.ts`. Give each post one or two, the same in both languages. The build fails on a tag that is not in the list, so add a topic there first, and only when more than one article will use it. The Writing page has a row of topic chips that filter the list, e.g. `/blog/?tag=ml-systems`, and every topic has a page at `/blog/tags/<tag>/`.
 
