@@ -1,5 +1,6 @@
 ---
 // One article, listed once. Both titles are in the page; CSS shows the reader's language.
+import { TAGS } from '../tags';
 import { formatDate, url, LANG_CODES, HTML_LANG, type Article } from '../lib';
 
 interface Props { article: Article; brief?: boolean }
@@ -13,7 +14,7 @@ const { article, brief = false } = Astro.props;
         <span class="t">
           {post.data.title}
           {!brief && post.data.summary && <span class="s">{post.data.summary}</span>}
-          {!brief && <span class="tagline">{article.tags.map((t) => <span>#{t}</span>)}</span>}
+          {!brief && <span class="tagline">{article.tags.map((t) => <span>{TAGS[t][l]}</span>)}</span>}
         </span>
         <time class="d" datetime={article.date.toISOString()}>{formatDate(article.date, 'short', l)}</time>
       </a>

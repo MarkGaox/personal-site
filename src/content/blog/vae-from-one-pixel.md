@@ -3,7 +3,7 @@ title: VAE 为什么需要两项损失：从一个亮像素到 ELBO
 date: 2026-12-19
 summary: 从一个亮像素出发，讲到 KL 散度、ELBO 和一步 PyTorch 训练，配有 13 段动画和 14 个动手区，每个数字都在浏览器里重新计算。
 lang: zh
-tags: [generative-models, vae]
+tags: [generative-models]
 interactive: vae-zh
 translation: vae-from-one-pixel-en
 timeNote: '建议阅读 40 分钟'

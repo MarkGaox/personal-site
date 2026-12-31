@@ -1,8 +1,8 @@
 ---
 import Base from '../../layouts/Base.astro';
 import PostRow from '../../components/PostRow.astro';
-import Icon from '../../components/Icon.astro';
 import T from '../../components/T.astro';
+import { TAGS } from '../../tags';
 import { getArticles, getTags, tagUrl, url, LANGS, HTML_LANG, type Lang } from '../../lib';
 
 const articles = await getArticles();
@@ -30,9 +30,8 @@ for (const a of articles) {
       </div>
       <ul class="chips" aria-label="Filter by tag" data-label-zh="按标签筛选">
         {tags.map(({ tag }) => (
-          <li><a href={tagUrl(tag)} data-tag={tag} aria-pressed="false">#{tag}</a></li>
+          <li><a href={tagUrl(tag)} data-tag={tag} aria-pressed="false"><T {...TAGS[tag]} /></a></li>
         ))}
-        <li><a class="all-tags" href={url('/blog/tags/')}><T en="All tags" zh="全部标签" /> <Icon name="arrow" /></a></li>
       </ul>
       <p class="status" aria-live="polite" hidden></p>
     </div>
@@ -78,9 +77,10 @@ for (const a of articles) {
         if (on) { pill.style.width = `${b.offsetWidth}px`; pill.style.transform = `translateX(${b.offsetLeft}px)`; }
       }
       status.hidden = !tag;
+      const name = chips.find((c) => c.dataset.tag === tag)?.querySelector(`[data-only=${html.dataset.l}]`)?.textContent;
       if (tag) status.innerHTML = zh
-        ? `<strong>#${tag}</strong> 下有 ${shown} 篇 <button type="button" class="link" data-clear-tag>清除</button>`
-        : `${shown} post${shown === 1 ? '' : 's'} tagged <strong>#${tag}</strong> <button type="button" class="link" data-clear-tag>Clear</button>`;
+        ? `<strong>${name}</strong>：${shown} 篇 <button type="button" class="link" data-clear-tag>清除</button>`
+        : `${shown} post${shown === 1 ? '' : 's'} on <strong>${name}</strong> <button type="button" class="link" data-clear-tag>Clear</button>`;
       const q = new URLSearchParams();
       if (tag) q.set('tag', tag);
       history.replaceState(null, '', q.size ? `?${q}` : location.pathname);
@@ -144,8 +144,6 @@ for (const a of articles) {
     color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
     background: color-mix(in srgb, var(--accent) 8%, var(--surface));
   }
-  .chips .all-tags { border-color: transparent; background: none; }
-  .chips :global(svg) { width: 12px; height: 12px; }
 
   .status { margin: 1rem 0 0; font-size: 0.9rem; color: var(--muted); }
   .status :global(strong) { color: var(--text); font-weight: 600; }

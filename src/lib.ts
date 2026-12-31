@@ -1,5 +1,7 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 
+import type { Tag } from './tags';
+
 export type Post = CollectionEntry<'blog'>;
 export type Comment = CollectionEntry<'comments'>;
 
@@ -38,7 +40,7 @@ export const HTML_LANG: Record<Lang, string> = { en: 'en', zh: 'zh-CN' };
 
 // An article is one piece of writing with an edition per language. A post without a
 // translation stands in for both, so every reader sees every article exactly once.
-export interface Article { date: Date; tags: string[]; editions: Record<Lang, Post> }
+export interface Article { date: Date; tags: Tag[]; editions: Record<Lang, Post> }
 
 export function toArticles(posts: Post[]): Article[] {
   const byId = new Map(posts.map((p) => [p.id, p]));
@@ -57,14 +59,14 @@ export function toArticles(posts: Post[]): Article[] {
 
 export const getArticles = async () => toArticles(await getPosts());
 
-// URL for a tag's page. Tags may contain non-ASCII characters.
-export function tagUrl(tag: string) {
-  return url(`/blog/tags/${encodeURIComponent(tag)}/`);
+// URL for a tag's page.
+export function tagUrl(tag: Tag) {
+  return url(`/blog/tags/${tag}/`);
 }
 
 // Every tag in use, most used first, then alphabetical.
 export function getTags(articles: Article[]) {
-  const counts = new Map<string, number>();
+  const counts = new Map<Tag, number>();
   for (const a of articles) for (const t of a.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag, count]) => ({ tag, count }));
 }

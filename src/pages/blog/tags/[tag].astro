@@ -3,6 +3,7 @@ import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/Icon.astro';
 import PostRow from '../../../components/PostRow.astro';
 import T from '../../../components/T.astro';
+import { TAGS, type Tag } from '../../../tags';
 import { getArticles, getTags, url, type Article } from '../../../lib';
 
 export async function getStaticPaths() {
@@ -13,12 +14,12 @@ export async function getStaticPaths() {
   }));
 }
 
-interface Props { tag: string; articles: Article[] }
+interface Props { tag: Tag; articles: Article[] }
 const { tag, articles } = Astro.props;
 ---
-<Base title={`#${tag}`} description={`Posts tagged #${tag}.`}>
+<Base title={TAGS[tag].en} titleZh={TAGS[tag].zh} description={`Posts on ${TAGS[tag].en}.`}>
   <a class="back" href={url('/blog/tags/')} data-reveal style="--i: 0"><Icon name="back" /> <T en="All tags" zh="全部标签" /></a>
-  <h1 data-reveal style="--i: 1">#{tag}</h1>
+  <h1 data-reveal style="--i: 1"><T {...TAGS[tag]} /></h1>
   <p class="lead muted" data-reveal style="--i: 2"><T en={`${articles.length} post${articles.length === 1 ? '' : 's'}.`} zh={`${articles.length} 篇文章。`} /></p>
   <ul class="rows" data-reveal style="--i: 3">
     {articles.map((a) => <PostRow article={a} />)}

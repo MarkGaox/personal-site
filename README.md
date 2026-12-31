@@ -20,7 +20,7 @@ title: Notes on Raft log compaction
 date: 2026-11-02
 summary: One sentence shown in the post list and in link previews.
 lang: en      # en or zh: the language this file is written in
-tags: [distributed-systems]
+tags: [ml-systems]   # topics from src/tags.ts
 draft: true   # drafts show up locally but are not published
 ---
 ```
@@ -35,7 +35,7 @@ Each post sets `lang: en` or `lang: zh`. An article written in both languages is
 
 The language button in the dock switches the home page, lists, and tag pages, and the choice is remembered. A link with `?lang=zh` or `?lang=en` opens in that language. Interface text lives in `<T en="…" zh="…" />`; the home page text in `src/site.ts` has an `en` and a `zh` version. There is one feed per language: `/rss.xml` and `/rss-zh.xml`.
 
-The Writing page has a row of tag chips that filter the list and are reflected in the URL, e.g. `/blog/?tag=cs336`. Every tag also has its own page at `/blog/tags/<tag>/`, and `/blog/tags/` lists them all. Keep tags lowercase and hyphenated, and use the same tags in both languages.
+Tags are broad topics, listed with their English and Chinese names in `src/tags.ts`. Give each post one or two, the same in both languages. The build fails on a tag that is not in the list, so add a topic there first, and only when more than one article will use it. The Writing page has a row of topic chips that filter the list, e.g. `/blog/?tag=ml-systems`, and every topic has a page at `/blog/tags/<tag>/`.
 
 ## Comments
 

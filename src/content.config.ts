@@ -1,6 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { TAG_IDS } from './tags';
 
 // Every Markdown file in src/content/blog becomes a post.
 // The file name (minus .md) is the URL: my-post.md -> /blog/my-post/
@@ -12,8 +13,8 @@ const blog = defineCollection({
     summary: z.string().optional(),
     // Language of the post: 'zh' (中文) or 'en' (English).
     lang: z.enum(['zh', 'en']).default('en'),
-    // Lowercase, hyphenated topic tags. Each tag gets a page at /blog/tags/<tag>/.
-    tags: z.array(z.string()).default([]),
+    // Topics from src/tags.ts. Each one in use gets a page at /blog/tags/<tag>/.
+    tags: z.array(z.enum(TAG_IDS)).default([]),
     draft: z.boolean().default(false),
     // Render a custom interactive article instead of the Markdown body.
     interactive: z.enum(['multimodality', 'goodput', 'multimodality-en', 'goodput-en', 'vae-en', 'vae-zh', 'flow-start', 'flow-inside', 'flow-start-en', 'flow-inside-en']).optional(),

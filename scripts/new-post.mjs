@@ -20,7 +20,7 @@ title: ${JSON.stringify(title)}
 date: ${date}
 summary: ""
 lang: ${lang}   # zh or en
-tags: []    # e.g. [ml-systems, rust]
+tags: []    # topics from src/tags.ts, e.g. [ml-systems]
 draft: true
 ---
 

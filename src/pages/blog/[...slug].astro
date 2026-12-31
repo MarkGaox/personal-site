@@ -13,6 +13,7 @@ import FlowInside from '../../components/knowledge/FlowInside.astro';
 import FlowStartEn from '../../components/knowledge/FlowStartEn.astro';
 import FlowInsideEn from '../../components/knowledge/FlowInsideEn.astro';
 import T from '../../components/T.astro';
+import { TAGS } from '../../tags';
 import Comments from '../../components/Comments.astro';
 import { getPosts, formatDate, readingMinutes, url, tagUrl, LANGS, LANG_CODES, HTML_LANG, toArticles, type Post } from '../../lib';
 
@@ -79,7 +80,7 @@ const interactive = post.data.interactive;
       </div>
     )}
     {post.data.tags.length > 0 && (
-      <ul class="tags" aria-label={post.data.lang === 'zh' ? '标签' : 'Tags'}>{post.data.tags.map((t) => <li><a href={tagUrl(t)}>#{t}</a></li>)}</ul>
+      <ul class="tags" aria-label={post.data.lang === 'zh' ? '标签' : 'Tags'}>{post.data.tags.map((t) => <li><a href={tagUrl(t)}>{TAGS[t][post.data.lang]}</a></li>)}</ul>
     )}
     <Comments postId={post.id} lang={post.data.lang} />
   </article>
