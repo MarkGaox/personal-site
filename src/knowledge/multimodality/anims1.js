@@ -21,7 +21,7 @@ export const A00 = {
     const u = P.uid;
     defMenu(svg, u + '-menu', 150, 170);
     const root = s('g', {}, svg);
-    label(root, 20, 38, '原始图片 Image', 'lbl-b');
+    label(root, 20, 38, '原始图片', 'lbl-b');
     const imgG = s('g', { 'data-part': 'img' }, root);
     const menu = s('use', { href: `#${u}-menu`, x: 20, y: 50 }, imgG);
     s('rect', { x: 20, y: 50, width: 150, height: 170, class: 'img-frame' }, imgG);
@@ -29,7 +29,7 @@ export const A00 = {
     const qG = s('g', { 'data-part': 'img' }, root);
     s('rect', { x: 20, y: 250, width: 150, height: 40, rx: 10, class: 'bubble' }, qG);
     label(qG, 95, 276, '哪个最便宜？', 'lbl', 'middle');
-    label(qG, 20, 310, '用户问题 Question', 'lbl-s');
+    label(qG, 20, 310, '用户问题', 'lbl-s');
 
     const note = label(root, 190, 34, '图像块 → 视觉特征（连续向量，不是先做 OCR 再读文字）', 'lbl-s');
 
@@ -216,7 +216,7 @@ export const A02 = {
   duration: 10,
   keys: [
     { t: 0, label: '一张 224×224 图片' },
-    { t: 1, label: '按 16×16 画出网格' },
+    { t: 1, label: '按每块 16×16 像素画网格' },
     { t: 3.5, label: '放大其中 4 块' },
     { t: 5.5, label: '每块压成向量，加位置' },
     { t: 7, label: '块之间交换信息' },
@@ -245,7 +245,7 @@ export const A02 = {
       const bend = 40 + Math.abs(b - a) * 22;
       return s('path', { d: `M404 ${y1} C ${404 + bend} ${y1}, ${404 + bend} ${y2}, 404 ${y2}`, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1 }, lines);
     });
-    const attnLbl = label(root, 300, 372, '注意力 Attention：不同位置的块交换信息（示意连线）', 'lbl-s lbl-em');
+    const attnLbl = label(root, 300, 372, '注意力：不同位置的块交换信息（示意连线）', 'lbl-s lbl-em');
     const arrowsG = picks.map((_, i) => arrow(root, 344, ys[i] + 24, 372, ys[i] + 24));
 
     return (t) => {

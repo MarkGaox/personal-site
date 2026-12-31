@@ -389,7 +389,7 @@ export function initI07() {
     sl.setAttribute('aria-valuetext', `输入 ${n} 个特征`);
     ad.innerHTML = `<div class="i07-io"><span>输入特征</span><span class="i07-bar in" style="width:${(n / 2304) * 100}%"></span><strong>${n}</strong></div>
       <div class="i07-io"><span>adapter 输出</span><span class="i07-bar out" style="width:${(256 / 2304) * 100}%"></span><strong>256</strong></div>
-      <p class="small">输入越长，${n > 256 ? `每个输出 token 平均要汇总约 ${(n / 256).toFixed(1)} 个输入特征的信息` : '输入与输出数量相同'}；输出长度固定为 256。数量是抽象示意。</p>`;
+      <p class="small">输出长度固定为 256，所以${n > 256 ? `每个输出 token 平均要汇总约 ${(n / 256).toFixed(1)} 个输入特征的信息` : '这时输入和输出数量相同'}。数量是抽象示意。</p>`;
   };
   sl.addEventListener('input', draw); draw();
 }

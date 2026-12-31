@@ -218,7 +218,7 @@ export const A02 = {
   duration: 10,
   keys: [
     { t: 0, label: 'A 224×224 image' },
-    { t: 1, label: 'Draw a 16×16 grid' },
+    { t: 1, label: 'Draw a grid of 16×16-pixel patches' },
     { t: 3.5, label: 'Enlarge 4 of the patches' },
     { t: 5.5, label: 'Each patch → vector, plus position' },
     { t: 7, label: 'Patches exchange information' },

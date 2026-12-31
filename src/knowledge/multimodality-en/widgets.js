@@ -389,7 +389,7 @@ export function initI07() {
     sl.setAttribute('aria-valuetext', `${n} input features`);
     ad.innerHTML = `<div class="i07-io"><span>Input features</span><span class="i07-bar in" style="width:${(n / 2304) * 100}%"></span><strong>${n}</strong></div>
       <div class="i07-io"><span>Adapter output</span><span class="i07-bar out" style="width:${(256 / 2304) * 100}%"></span><strong>256</strong></div>
-      <p class="small">The longer the input, the more each output summarizes: ${n > 256 ? `each output token summarizes about ${(n / 256).toFixed(1)} input features on average` : 'input and output counts are equal'}; the output length is fixed at 256. The counts are an abstract illustration.</p>`;
+      <p class="small">The output length is fixed at 256, so ${n > 256 ? `each output token summarizes about ${(n / 256).toFixed(1)} input features on average` : 'here the input and output counts are equal'}. The counts are an abstract illustration.</p>`;
   };
   sl.addEventListener('input', draw); draw();
 }
@@ -525,7 +525,7 @@ export function initI11() {
     $$('[data-node="enc"]', box).forEach((n) => { $('text', n).textContent = 'Vision encoder'; });
     let verdict;
     if (t === 'describe') verdict = '✓ Works: all three structures have a text output path. Describing an image only needs the visual information read in and text written out.';
-    else if (!d.img) verdict = '✗ No image output path: this structure’s output side has only text tokens; adding a vision encoder only means it “can read images”. To generate images it needs an image generation module, or predictable image tokens and a decoder.';
+    else if (!d.img) verdict = '✗ No image output path: this structure’s output side has only text tokens; adding a vision encoder only lets it read images. To generate images it needs an image generation module, or image tokens the model can predict plus a decoder.';
     else verdict = '✓ The structure has a complete image output path (lit up). This only checks whether the path exists, not generation quality.';
     info.innerHTML = `<p><strong>${d.n}</strong>: ${d.how}</p><p class="${verdict.startsWith('✓') ? 'ok' : 'bad'}">${verdict}</p>`;
   };
@@ -574,7 +574,7 @@ export function initI13() {
     { id: 'order', title: 'Order of actions in a video reversed', ev: 'Evidence: the question was “pick up the cup first or open the door first?”. Checking the sampling shows the 4 frames sent to the model were in time order 3, 1, 4, 2, with no timestamps.', best: 'input',
       why: 'The frames were out of order before entering the model and had no time markers, so the order of events was lost at the input stage. Check frame sampling and ordering (and time position information) first. The time position encoding in the visual representation is the second place worth checking.', also: ['repr'] },
     { id: 'draw', title: 'Asked to draw a cat, got only text', ev: 'Evidence: the structure is “vision encoder + connector + language model”, and the output vocabulary has only text tokens.', best: 'output',
-      why: 'This structure has no image output path. It is not a data or reasoning problem; it needs an image generation module, or predictable image tokens and a decoder.' },
+      why: 'This structure has no image output path. It is not a data or reasoning problem; it needs an image generation module, or image tokens the model can predict plus a decoder.' },
     { id: 'math', title: 'Numbers read right, difference wrong', ev: 'Evidence: the model correctly repeats “Shop A ¥86.50, Shop B ¥72.00”, but answers “the difference is ¥24.50”.', best: 'reason',
       why: 'Both numbers were read correctly, so input, visual representation and connection are most likely fine. The error happened during comparison and calculation; check the answering process first.' },
   ];
