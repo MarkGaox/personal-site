@@ -5,12 +5,13 @@
 // Bundle it standalone with: node scripts/build-standalone.mjs vae-en
 import raw from '../../knowledge/vae-en/article.html?raw';
 import { renderMath } from '../../knowledge/vae-en/math.mjs';
-import 'katex/dist/katex.min.css';
-import '../../knowledge/shared/timeline.css';
-import '../../knowledge/shared/timeline-en.css';
-import '../../knowledge/vae-en/article.css';
+import katexCss from 'katex/dist/katex.min.css?url';
+import timelineCss from '../../knowledge/shared/timeline.css?url';
+import timelineEnCss from '../../knowledge/shared/timeline-en.css?url';
+import vaeEnCss from '../../knowledge/vae-en/article.css?url';
 const html = renderMath(raw);
 ---
+{[katexCss, timelineCss, timelineEnCss, vaeEnCss].map((href) => <link rel="stylesheet" href={href} />)}
 <Fragment set:html={html} />
 <script>
   import '../../knowledge/vae-en/main.js';

@@ -66,6 +66,7 @@
 .vae .i04-col { min-width: 0; overflow-x: auto; }
 .vae .i04-h { margin: 0 0 0.2rem; }
 .vae .i04-col table.data { font-size: 0.82rem; }
+.vae .i04-col th, .vae .i04-col td { white-space: nowrap; }
 .vae .i04-col td.i04-lr { white-space: normal; }
 .vae .i04-col td.i04-lr span { white-space: nowrap; display: inline-block; }
 .vae .i04-col table.data th, .vae .i04-col table.data td { padding-left: 0.3em; padding-right: 0.3em; }

@@ -4,11 +4,12 @@
 // Links and media in article.html are written from the site root, so prefix them with the deploy base path.
 import raw from '../../knowledge/flow-start/article.html?raw';
 import { url } from '../../lib';
-import '../../knowledge/shared/timeline.css';
+import timelineCss from '../../knowledge/shared/timeline.css?url';
 // timeline-en.css is not imported, so the labels that timeline.css generates stay Chinese.
-import '../../knowledge/flow-start/article.css';
+import flowStartCss from '../../knowledge/flow-start/article.css?url';
 const html = raw.replaceAll('"/flow-notes/', '"' + url('/flow-notes/')).replaceAll('"/blog/', '"' + url('/blog/'));
 ---
+{[timelineCss, flowStartCss].map((href) => <link rel="stylesheet" href={href} />)}
 <Fragment set:html={html} />
 <script>
   import '../../knowledge/flow-start/main.js';
