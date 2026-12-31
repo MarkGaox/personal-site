@@ -16,7 +16,7 @@ export const site = {
     { label: 'GitHub', href: 'https://github.com/MarkGaox', icon: 'github' },
     { label: 'X', href: 'https://x.com/XiaxuanG', icon: 'x' },
     { label: 'LinkedIn', href: 'https://www.linkedin.com/in/xiaxuan-gao-2069a4194/', icon: 'linkedin' },
-    { label: 'RSS', href: '/rss.xml', icon: 'rss' },
+    { label: 'RSS', href: '/rss.xml', hrefZh: '/rss-zh.xml', icon: 'rss' },
   ],
   projects: [
     { name: 'verl-omni', blurb: {

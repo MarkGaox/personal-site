@@ -93,7 +93,7 @@ html, body { overflow-x: clip; }
 .anim svg.stage { width: 100%; height: auto; display: block; aspect-ratio: 640 / 400; }
 .anim figcaption { padding: 0.8rem 1.1rem 1rem; font-size: 0.9rem; line-height: 1.65; color: var(--muted); border-top: 1px solid var(--border); }
 .fig-no { display: inline-block; font-weight: 600; color: var(--text); margin-right: 0.5em; }
-.flag { display: inline-block; margin-left: 0.4em; padding: 0 0.5em; border-radius: 999px; font-size: 0.78rem; color: var(--mm-grad); border: 1px solid color-mix(in srgb, var(--mm-grad) 40%, transparent); white-space: nowrap; }
+.flag { display: inline-block; margin-left: 0.4em; padding: 0 0.5em; border-radius: 999px; font-size: 0.78rem; color: var(--mm-grad); border: 1px solid color-mix(in srgb, var(--mm-grad) 40%, transparent); }
 .anim-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); }
 .anim-mode button, .seg-ctl button { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; transition: color .15s, background-color .15s, border-color .15s; }
 .anim-mode button[aria-pressed='true'], .seg-ctl button[aria-pressed='true'] { color: var(--text); border-color: var(--text); background: var(--hover); font-weight: 600; }
@@ -219,7 +219,7 @@ svg g.is-hl { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, 
 .lab-h { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; align-items: baseline; }
 .lab-no { font-family: var(--mono, monospace); font-size: 0.78rem; font-weight: 600; color: var(--accent); padding: 0.05rem 0.5rem; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 999px; }
 .lab-note { font-size: 0.82rem; color: var(--muted); margin: 0.8rem 0 0 !important; line-height: 1.6; }
-.lab-note::before { content: 'Note · '; color: var(--mm-grad); font-weight: 600; }
+.kb[lang='en'] .lab-note::before { content: 'Note · '; color: var(--mm-grad); font-weight: 600; }
 .lab-panel { margin: 0.8rem 0 0; padding: 0.75rem 0.9rem; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); font-size: 0.93rem; line-height: 1.7; }
 .lab-panel p:last-child { margin-bottom: 0; }
 .lab-panel dl { display: grid; grid-template-columns: auto 1fr; gap: 0.2rem 0.8rem; margin: 0.3rem 0 0; }
@@ -265,15 +265,15 @@ svg g.is-hl { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, 
 /* quizzes */
 .quiz { margin: 1.4rem 0; padding: 1rem 1.1rem; border-radius: 14px; border: 1px solid var(--border); border-left: 3px solid var(--mm-vec); background: var(--surface); }
 .quiz-q { font-weight: 600; color: var(--text); margin-bottom: 0.7rem !important; }
-.quiz-q::before { content: 'Check your understanding · '; color: var(--mm-vec); font-weight: 700; font-size: 0.85em; }
+.kb[lang='en'] .quiz-q::before { content: 'Check your understanding · '; color: var(--mm-vec); font-weight: 700; font-size: 0.85em; }
 .quiz-opts { display: flex; flex-direction: column; gap: 0.45rem; }
 .quiz-opts button, .i13-opts button { font: inherit; font-size: 0.93rem; text-align: left; padding: 0.55rem 0.85rem; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; line-height: 1.5; }
 .quiz-opts button:hover:not(:disabled), .i13-opts button:hover:not(:disabled) { border-color: var(--text); }
 .quiz-opts button:disabled, .i13-opts button:disabled { cursor: default; opacity: 0.65; }
 .quiz-opts button.is-correct, .i13-opts button.is-correct { opacity: 1; border-color: var(--mm-ok); background: color-mix(in srgb, var(--mm-ok) 10%, var(--surface)); }
-.quiz-opts button.is-correct::after, .i13-opts button.is-correct::after { content: '  ✓ Correct answer'; color: var(--mm-ok); font-weight: 600; font-size: 0.85em; }
+.kb[lang='en'] .quiz-opts button.is-correct::after, .kb[lang='en'] .i13-opts button.is-correct::after { content: '  ✓ Correct answer'; color: var(--mm-ok); font-weight: 600; font-size: 0.85em; }
 .quiz-opts button.is-wrong, .i13-opts button.is-wrong { opacity: 1; border-color: var(--mm-bad); background: color-mix(in srgb, var(--mm-bad) 8%, var(--surface)); }
-.quiz-opts button.is-wrong::after, .i13-opts button.is-wrong::after { content: '  ✗ Your choice'; color: var(--mm-bad); font-weight: 600; font-size: 0.85em; }
+.kb[lang='en'] .quiz-opts button.is-wrong::after, .kb[lang='en'] .i13-opts button.is-wrong::after { content: '  ✗ Your choice'; color: var(--mm-bad); font-weight: 600; font-size: 0.85em; }
 .quiz-fb, .i13-fb { margin-top: 0.8rem; font-size: 0.93rem; line-height: 1.7; outline: none; }
 .quiz-fb p, .i13-fb p { margin: 0 0 0.4em !important; }
 .quiz-verdict { font-weight: 700; color: var(--text); }

@@ -23,17 +23,16 @@ export async function getStaticPaths() {
   return posts.map((post) => {
     const i = articles.findIndex((a) => a.editions[post.data.lang].id === post.id);
     const at = (n: number) => articles[n]?.editions[post.data.lang];
-    return { params: { slug: post.id }, props: { post, newer: at(i - 1), older: at(i + 1) } };
+    const translation = Object.values(articles[i].editions).find((p) => p.id !== post.id);
+    return { params: { slug: post.id }, props: { post, translation, newer: at(i - 1), older: at(i + 1) } };
   });
 }
 
-interface Props { post: Post; newer?: Post; older?: Post }
-const { post, newer, older } = Astro.props;
+interface Props { post: Post; translation?: Post; newer?: Post; older?: Post }
+const { post, translation, newer, older } = Astro.props;
 const { Content } = await render(post);
 const minutes = post.data.minutes ?? readingMinutes(post.body);
 const interactive = post.data.interactive;
-const allPosts = await getPosts();
-const translation = post.data.translation ? allPosts.find((p) => p.id === post.data.translation) : undefined;
 ---
 <Base title={post.data.title} description={post.data.summary} post={post} translation={translation}>
   <article>
@@ -80,13 +79,13 @@ const translation = post.data.translation ? allPosts.find((p) => p.id === post.d
       </div>
     )}
     {post.data.tags.length > 0 && (
-      <ul class="tags" aria-label="Tags">{post.data.tags.map((t) => <li><a href={tagUrl(t)}>#{t}</a></li>)}</ul>
+      <ul class="tags" aria-label={post.data.lang === 'zh' ? '标签' : 'Tags'}>{post.data.tags.map((t) => <li><a href={tagUrl(t)}>#{t}</a></li>)}</ul>
     )}
     <Comments postId={post.id} lang={post.data.lang} />
   </article>
 
   {(older || newer) && (
-    <nav class="pager" aria-label="More posts">
+    <nav class="pager" aria-label={post.data.lang === 'zh' ? '更多文章' : 'More posts'}>
       {older ? <a href={url(`/blog/${older.id}/`)} rel="prev"><span><T en="Older" zh="上一篇" /></span>{older.data.title}</a> : <span />}
       {newer && <a class="newer" href={url(`/blog/${newer.id}/`)} rel="next"><span><T en="Newer" zh="下一篇" /></span>{newer.data.title}</a>}
     </nav>

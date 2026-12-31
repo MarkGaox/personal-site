@@ -20,16 +20,18 @@ const articles = (await getArticles()).slice(0, 6);
     <ul class="socials" data-reveal style="--i: 3">
       {site.links.map((l) => (
         <li>
-          <a href={l.href.startsWith('/') ? url(l.href) : l.href} aria-label={l.label} title={l.label}>
-            <Icon name={l.icon} />
-          </a>
+          {(l.hrefZh ? [['en', l.href], ['zh', l.hrefZh]] : [[undefined, l.href]]).map(([only, href]) => (
+            <a href={href!.startsWith('/') ? url(href) : href} data-only={only} aria-label={l.label} title={l.label}>
+              <Icon name={l.icon} />
+            </a>
+          ))}
         </li>
       ))}
     </ul>
   </header>
 
   <section class="section" data-reveal style="--i: 4" data-tabs>
-    <div class="tabs" role="tablist" aria-label="Sections">
+    <div class="tabs" role="tablist" aria-label="Sections" data-label-zh="栏目">
       <span class="pill" aria-hidden="true"></span>
       <button role="tab" id="tab-writing" aria-controls="panel-writing" aria-selected="true"><T en="Writing" zh="文章" /></button>
       <button role="tab" id="tab-projects" aria-controls="panel-projects" aria-selected="false" tabindex="-1"><T en="Projects" zh="项目" /></button>

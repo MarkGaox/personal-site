@@ -5,8 +5,8 @@ import T from '../components/T.astro';
 import { url, HTML_LANG, type Lang, type Post } from '../lib';
 
 // `post` fixes the page to that post's language; other pages follow the reader's choice.
-interface Props { title?: string; description?: string; post?: Post; translation?: Post }
-const { title, description = site.description, post, translation } = Astro.props;
+interface Props { title?: string; titleZh?: string; description?: string; post?: Post; translation?: Post }
+const { title, titleZh, description = site.description, post, translation } = Astro.props;
 const lang: Lang = post?.data.lang ?? 'en';
 const pageTitle = title ? `${title} | ${site.title}` : site.title;
 const path = Astro.url.pathname;
@@ -15,11 +15,11 @@ const onHome = path === url('/');
 const onBlog = path.startsWith(url('/blog/'));
 ---
 <!doctype html>
-<html lang={HTML_LANG[lang]} data-l={lang} data-fixed={post ? '' : undefined}>
+<html lang={HTML_LANG[lang]} data-l={lang} data-fixed={post ? '' : undefined} data-single={post && !translation ? '' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{pageTitle}</title>
+    <title data-en={titleZh && pageTitle} data-zh={titleZh && `${titleZh} | ${site.title}`}>{pageTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <meta property="og:title" content={title ?? site.title} />
@@ -40,14 +40,22 @@ const onBlog = path.startsWith(url('/blog/'));
       (() => {
         const root = document.documentElement, KEY = 'post-lang';
         const read = (f) => { try { return f(); } catch { return null; } };
+        const ok = (l) => (l === 'en' || l === 'zh') && l;
+        const stored = () => ok(read(() => localStorage.getItem(KEY)));
+        const title = document.querySelector('title');
         window.setLang = (l) => {
           root.dataset.l = l; root.lang = l === 'zh' ? 'zh-CN' : 'en';
-          read(() => localStorage.setItem(KEY, l));
+          if (title.dataset.zh) title.textContent = title.dataset[l];
+          // A post with no translation says nothing about which language the reader prefers.
+          if (!('single' in root.dataset)) read(() => localStorage.setItem(KEY, l));
           document.dispatchEvent(new CustomEvent('langchange'));
         };
-        const ok = (l) => (l === 'en' || l === 'zh') && l;
-        window.setLang('fixed' in root.dataset ? root.dataset.l
-          : ok(new URLSearchParams(location.search).get('lang')) || ok(read(() => localStorage.getItem(KEY))) || 'en');
+        // ?lang= sets the language once. It then leaves the URL, so a reload keeps any later choice.
+        const params = new URLSearchParams(location.search), asked = ok(params.get('lang'));
+        if (params.has('lang')) { params.delete('lang'); history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : '') + location.hash); }
+        window.setLang('fixed' in root.dataset ? root.dataset.l : asked || stored() || 'en');
+        // Back and forward can restore a page from memory, as it was before the last choice.
+        addEventListener('pageshow', (e) => { if (e.persisted) window.setLang('fixed' in root.dataset ? root.dataset.l : stored() || root.dataset.l); });
         // Arriving from the language switch: skip the entrance animation so only the words change.
         if (read(() => sessionStorage.getItem('switched'))) { root.dataset.still = ''; sessionStorage.removeItem('switched'); }
       })();
@@ -64,14 +72,15 @@ const onBlog = path.startsWith(url('/blog/'));
 
     <div class="bottom-blur" aria-hidden="true"><div></div><div></div><div></div><div></div></div>
 
-    <nav class="dock" aria-label="Main">
+    <nav class="dock" aria-label="Main" data-label-zh="主导航">
       <a href={url('/')} aria-current={onHome ? 'page' : undefined}><T en="Home" zh="首页" /></a>
       <a href={url('/blog/')} aria-current={onBlog ? 'page' : undefined}><T en="Writing" zh="文章" /></a>
       <span class="sep" aria-hidden="true"></span>
       {post
-        ? translation && <a class="lang-btn" href={url(`/blog/${translation.id}/`)} data-switch hreflang={HTML_LANG[translation.data.lang]}><T en="中文" zh="EN" /></a>
-        : <button type="button" class="lang-btn" id="lang-toggle"><T en="中文" zh="EN" /></button>}
-      <button type="button" id="theme-toggle" aria-label="Toggle dark mode">
+        ? translation && <a class="lang-btn" href={url(`/blog/${translation.id}/`)} data-switch hreflang={HTML_LANG[translation.data.lang]}><span data-only="en" lang="zh-CN">中文</span><span data-only="zh" lang="en">EN</span></a>
+        : <button type="button" class="lang-btn" id="lang-toggle"><span data-only="en" lang="zh-CN">中文</span><span data-only="zh" lang="en">EN</span></button>}
+      <button type="button" id="theme-toggle">
+        <span class="sr-only"><T en="Toggle dark mode" zh="切换深色模式" /></span>
         <svg class="theme-moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg>
         <svg class="theme-sun" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg>
       </button>
@@ -85,10 +94,14 @@ const onBlog = path.startsWith(url('/blog/'));
           root.dataset.theme = isDark() ? 'light' : 'dark';
           try { localStorage.setItem('theme', root.dataset.theme); } catch {}
         });
+        const labels = [...document.querySelectorAll('[data-label-zh]')].map((el) => [el, el.getAttribute('aria-label')]);
+        const relabel = () => labels.forEach(([el, en]) => el.setAttribute('aria-label', root.dataset.l === 'zh' ? el.dataset.labelZh : en));
+        document.addEventListener('langchange', relabel);
+        relabel();
         document.getElementById('lang-toggle')?.addEventListener('click', () => window.setLang(root.dataset.l === 'zh' ? 'en' : 'zh'));
         // Both editions of a post share section ids, so switching language lands on the same section.
         for (const a of document.querySelectorAll('a[data-switch]')) a.addEventListener('click', () => {
-          const above = [...document.querySelectorAll('article :is(h2, h3, section)[id]')].filter((h) => h.offsetParent && h.getBoundingClientRect().top < 140);
+          const above = [...document.querySelectorAll('article :is(h2, h3, section, figure, .lab)[id]')].filter((h) => h.offsetParent && !h.closest('.comments') && h.getBoundingClientRect().top < 140);
           a.hash = scrollY > 200 && above.length ? above.at(-1).id : '';
           try { sessionStorage.setItem('switched', '1'); } catch {}
         });

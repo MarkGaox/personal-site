@@ -6,7 +6,7 @@ import { getArticles, getTags, tagUrl, url } from '../../../lib';
 
 const tags = getTags(await getArticles());
 ---
-<Base title="Tags" description="Browse Xiaxuan Gao's writing by topic.">
+<Base title="Tags" titleZh="标签" description="Browse Xiaxuan Gao's writing by topic.">
   <a class="back" href={url('/blog/')} data-reveal style="--i: 0"><Icon name="back" /> <T en="Writing" zh="文章" /></a>
   <h1 data-reveal style="--i: 1"><T en="Tags" zh="标签" /></h1>
   <p class="lead muted" data-reveal style="--i: 2"><T en="Every topic I’ve written about. Pick one to see its posts." zh="我写过的所有主题，点一个看对应的文章。" /></p>

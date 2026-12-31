@@ -13,7 +13,7 @@ for (const a of articles) {
   years.set(y, [...(years.get(y) ?? []), a]);
 }
 ---
-<Base title="Writing" description="Everything Xiaxuan Gao has written, newest first.">
+<Base title="Writing" titleZh="文章" description="Everything Xiaxuan Gao has written, newest first.">
   <h1 data-reveal style="--i: 0"><T en="Writing" zh="文章" /></h1>
   <p class="lead muted" data-reveal style="--i: 1">
     <span data-only="en" lang="en">Notes on systems, machine learning infrastructure, and things I’m figuring out. You can <a href={url('/rss.xml')}>subscribe with RSS</a>.</span>
@@ -22,13 +22,13 @@ for (const a of articles) {
 
   {articles.length > 0 && (
     <div class="filters" data-reveal style="--i: 2" data-filters>
-      <div class="seg" role="group" aria-label="Language">
+      <div class="seg" role="group" aria-label="Language" data-label-zh="语言">
         <span class="pill" aria-hidden="true"></span>
         {Object.entries(LANGS).map(([code, label]) => (
           <button type="button" data-lang={code} aria-pressed="false" lang={HTML_LANG[code as Lang]}>{label}</button>
         ))}
       </div>
-      <ul class="chips" aria-label="Filter by tag">
+      <ul class="chips" aria-label="Filter by tag" data-label-zh="按标签筛选">
         {tags.map(({ tag }) => (
           <li><a href={tagUrl(tag)} data-tag={tag} aria-pressed="false">#{tag}</a></li>
         ))}
@@ -82,7 +82,6 @@ for (const a of articles) {
         ? `<strong>#${tag}</strong> 下有 ${shown} 篇 <button type="button" class="link" data-clear-tag>清除</button>`
         : `${shown} post${shown === 1 ? '' : 's'} tagged <strong>#${tag}</strong> <button type="button" class="link" data-clear-tag>Clear</button>`;
       const q = new URLSearchParams();
-      if (zh) q.set('lang', 'zh');
       if (tag) q.set('tag', tag);
       history.replaceState(null, '', q.size ? `?${q}` : location.pathname);
     };
@@ -126,7 +125,6 @@ for (const a of articles) {
     color: var(--muted); cursor: pointer; transition: color .25s ease;
   }
   .seg button[aria-pressed='true'] { color: var(--text); }
-  .seg .n { color: var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; margin-left: 0.15rem; }
   .pill {
     position: absolute; top: 0.25rem; bottom: 0.25rem; left: 0; width: 0;
     background: var(--surface); border-radius: 999px; box-shadow: var(--shadow), 0 0 0 1px var(--border);
@@ -156,6 +154,5 @@ for (const a of articles) {
     text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px;
   }
   :global(.link:hover) { color: var(--text); }
-  .empty { margin-top: 3rem; }
   [hidden] { display: none !important; }
 </style>

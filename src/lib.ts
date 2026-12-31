@@ -46,10 +46,11 @@ export function toArticles(posts: Post[]): Article[] {
   const articles: Article[] = [];
   for (const post of posts) {
     if (seen.has(post.id)) continue;
-    const other = (post.data.translation && byId.get(post.data.translation)) || post;
+    // The link counts from either side, so a one-sided `translation:` still pairs the two.
+    const other = byId.get(post.data.translation ?? '') ?? posts.find((p) => p.data.translation === post.id) ?? post;
     seen.add(post.id).add(other.id);
     const [en, zh] = post.data.lang === 'en' ? [post, other] : [other, post];
-    articles.push({ date: post.data.date, tags: post.data.tags, editions: { en, zh } });
+    articles.push({ date: post.data.date, tags: [...new Set([...post.data.tags, ...other.data.tags])], editions: { en, zh } });
   }
   return articles;
 }

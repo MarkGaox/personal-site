@@ -19,7 +19,7 @@ That creates a draft with today's date. Each post starts with a short header:
 title: Notes on Raft log compaction
 date: 2026-11-02
 summary: One sentence shown in the post list and in link previews.
-lang: en      # en or zh — drives the 中文 / English switch on /blog/
+lang: en      # en or zh: the language this file is written in
 tags: [distributed-systems]
 draft: true   # drafts show up locally but are not published
 ---
@@ -33,9 +33,9 @@ When it's ready, set `draft: false` (or remove the line), commit, and push to `m
 
 Each post sets `lang: en` or `lang: zh`. An article written in both languages is two files that name each other in `translation:`; the site treats them as one article. It appears once in every list, its page has an English / 中文 switch that keeps the reader at the same section (so both files must use the same section ids), and older/newer links stay in the language being read. An article with one language shows up for everyone.
 
-The language button in the dock switches the home page, lists, and tag pages, and the choice is remembered. Interface text lives in `<T en="…" zh="…" />`; the home page text in `src/site.ts` has an `en` and a `zh` version. There is one feed per language: `/rss.xml` and `/rss-zh.xml`.
+The language button in the dock switches the home page, lists, and tag pages, and the choice is remembered. A link with `?lang=zh` or `?lang=en` opens in that language. Interface text lives in `<T en="…" zh="…" />`; the home page text in `src/site.ts` has an `en` and a `zh` version. There is one feed per language: `/rss.xml` and `/rss-zh.xml`.
 
-The Writing page has a row of tag chips that filter the list and are reflected in the URL, e.g. `/blog/?lang=zh&tag=cs336`. Every tag also has its own page at `/blog/tags/<tag>/`, and `/blog/tags/` lists them all. Keep tags lowercase and hyphenated, and use the same tags in both languages.
+The Writing page has a row of tag chips that filter the list and are reflected in the URL, e.g. `/blog/?tag=cs336`. Every tag also has its own page at `/blog/tags/<tag>/`, and `/blog/tags/` lists them all. Keep tags lowercase and hyphenated, and use the same tags in both languages.
 
 ## Comments
 

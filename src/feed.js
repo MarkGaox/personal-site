@@ -7,7 +7,7 @@ export async function feed(context, lang) {
   const articles = await getArticles();
   return rss({
     title: lang === 'zh' ? `${site.title}（中文）` : site.title,
-    description: site.description,
+    description: lang === 'zh' ? site.intro.zh : site.description,
     site: new URL(import.meta.env.BASE_URL, context.site).href,
     items: articles.map(({ editions: { [lang]: p } }) => ({
       title: p.data.title,

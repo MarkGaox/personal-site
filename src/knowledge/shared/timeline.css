@@ -42,7 +42,7 @@ html, body { overflow-x: clip; }
 .kb h2 { font-size: 1.45rem; margin: 3.2em 0 0.9em; color: var(--text); letter-spacing: -0.01em; display: flex; gap: 0.6em; align-items: baseline; scroll-margin-top: 1.5rem; }
 .kb h3 { font-size: 1.2rem; margin: 3em 0 0.6em; color: var(--text); display: flex; gap: 0.55em; align-items: baseline; scroll-margin-top: 1.5rem; }
 .kb h4 { font-size: 1rem; margin: 0 0 0.8em; color: var(--text); }
-.kb .sec-no { font-family: var(--mono, monospace); font-size: 0.8em; color: var(--accent); font-weight: 500; }
+.kb .sec-no { white-space: nowrap; flex-shrink: 0; font-family: var(--mono, monospace); font-size: 0.8em; color: var(--accent); font-weight: 500; }
 .kb-sec, .kb-sub { scroll-margin-top: 1.5rem; }
 .kb .oneline { font-weight: 600; color: var(--text); border-left: 3px solid var(--accent); padding: 0.1em 0 0.1em 0.9em; }
 .kb .keyline { text-align: center; font-weight: 600; color: var(--text); padding: 0.9em 1em; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
@@ -87,7 +87,7 @@ html, body { overflow-x: clip; }
 .anim svg.stage { width: 100%; height: auto; display: block; }
 .anim figcaption { padding: 0.8rem 1.1rem 1rem; font-size: 0.9rem; line-height: 1.65; color: var(--muted); border-top: 1px solid var(--border); }
 .fig-no { display: inline-block; font-weight: 600; color: var(--text); margin-right: 0.5em; }
-.flag { display: inline-block; margin-left: 0.4em; padding: 0 0.5em; border-radius: 999px; font-size: 0.78rem; color: var(--mm-grad); border: 1px solid color-mix(in srgb, var(--mm-grad) 40%, transparent); white-space: nowrap; }
+.flag { display: inline-block; margin-left: 0.4em; padding: 0 0.5em; border-radius: 999px; font-size: 0.78rem; color: var(--mm-grad); border: 1px solid color-mix(in srgb, var(--mm-grad) 40%, transparent); }
 .anim-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); }
 .anim-mode button, .seg-ctl button { font: inherit; font-size: 0.85rem; padding: 0.3rem 0.8rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); cursor: pointer; transition: color .15s, background-color .15s, border-color .15s; }
 .anim-mode button[aria-pressed='true'], .seg-ctl button[aria-pressed='true'] { color: var(--text); border-color: var(--text); background: var(--hover); font-weight: 600; }

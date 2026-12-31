@@ -10,7 +10,7 @@ const blog = defineCollection({
     title: z.string(),
     date: z.coerce.date(),
     summary: z.string().optional(),
-    // Language of the post: 'zh' (中文) or 'en' (English). Drives the language switch on /blog/.
+    // Language of the post: 'zh' (中文) or 'en' (English).
     lang: z.enum(['zh', 'en']).default('en'),
     // Lowercase, hyphenated topic tags. Each tag gets a page at /blog/tags/<tag>/.
     tags: z.array(z.string()).default([]),
@@ -18,6 +18,7 @@ const blog = defineCollection({
     // Render a custom interactive article instead of the Markdown body.
     interactive: z.enum(['multimodality', 'goodput', 'multimodality-en', 'goodput-en', 'vae-en', 'vae-zh', 'flow-start', 'flow-inside', 'flow-start-en', 'flow-inside-en']).optional(),
     // Id (file name without .md) of the same post in the other language, if there is one.
+    // The two are listed as one article with a language switch.
     translation: z.string().optional(),
     // Override the estimated reading time (useful for non-English posts).
     minutes: z.number().optional(),
