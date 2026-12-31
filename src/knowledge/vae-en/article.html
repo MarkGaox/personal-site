@@ -3,9 +3,9 @@
 <p class="kb-dek">From one bright pixel to KL divergence, the ELBO, and a PyTorch training step.</p>
 
 <p>I got stuck on a missing \(x\).</p>
-<p>While reading Lilian Weng’s <a href="https://lilianweng.github.io/posts/2018-08-12-vae/">From Autoencoder to Beta-VAE</a>, I could follow the picture of an encoder and a decoder. Then I reached the loss function. The derivation starts by comparing the encoder to \(p(z\mid x)\), the distribution of the hidden code \(z\) given an image \(x\). A few lines later the training code compares it to \(p(z)\). Where did the \(x\) go?</p>
-<p>That little change matters. One distribution has seen the image. The other is the distribution we start with before seeing anything. If the training code pulls the encoder toward the one that has seen nothing, why would it bother looking at the image? And how could that ever bring it close to the one that has?</p>
-<p>I want to work through an example small enough that we can calculate <strong>both</strong> quantities, including the one we usually can’t compute. If you know what a neural network and a loss function are, you have enough background. We’ll build the probability along the way.</p>
+<p>While reading Lilian Weng’s <a href="https://lilianweng.github.io/posts/2018-08-12-vae/">From Autoencoder to Beta-VAE</a>, I could follow the picture of an encoder and a decoder. Then I reached the loss function. The derivation starts by comparing the encoder to \(p(z\mid x)\), the distribution of the hidden code \(z\) given an image \(x\). A few lines later, the loss we actually train on compares it to \(p(z)\). Where did the \(x\) go?</p>
+<p>That little change matters. One distribution has seen the image. The other is the distribution we start with before seeing anything. If the loss pulls the encoder toward the one that has seen nothing, why would the encoder bother looking at the image? And how could that ever bring it close to the one that has?</p>
+<p>I want to work through an example small enough that we can calculate <strong>both</strong> quantities, including the one we usually can’t compute. If you know what a neural network and a loss function are, you have enough background. I’ll explain the probability when we need it.</p>
 <p class="kb-src">The camera, coins, scalar sensor, code assignments and tensor dimensions in this post are teaching examples. The numbers are calculations under the stated assumptions, not measurements from a trained image model. The animations and labs compute them in your browser from the same formulas; nothing is trained and no model service is called.</p>
 
 <nav class="kb-toc" aria-label="Contents">
@@ -42,7 +42,7 @@
 <h2><span class="sec-no">1</span>Summary</h2>
 <p>Imagine a camera with a single pixel pointed at a light. The pixel reads bright. Was the light on?</p>
 <p>Maybe. A reflection can light up the pixel. An obstruction can hide the light. Even for a camera this small, asking “what could have produced this image?” has more than one plausible answer.</p>
-<p>With the numbers we’ll use, the light is on in 20% of all frames. Among frames with a bright pixel, it’s on in about 67%. Now imagine an encoder that sees a bright pixel and answers 90%. It can get a better reconstruction score than an encoder that answers 67%. <strong>It is also more confident than the evidence warrants.</strong></p>
+<p>With the numbers we’ll use, the light is on in 20% of all frames. Among frames with a bright pixel, it’s on in about 67%. Now imagine an encoder: a network that looks at the pixel and answers with the probability that the light is on. Say it sees a bright pixel and answers 90%. A VAE scores that answer partly on reconstruction, meaning how well the proposed light state explains the pixel. On that score alone, 90% beats 67%. <strong>But 90% is also more confident than the evidence warrants.</strong></p>
 <p>Here are the four questions I want to answer.</p>
 <ol>
   <li>How do we score a probability prediction when either outcome is possible?</li>
@@ -50,10 +50,10 @@
   <li>How can two terms we can compute tell us about that updated distribution \(p(z\mid x)\), called the <a class="term" href="#g-posterior">posterior</a>, which we usually can’t compute?</li>
   <li>In a real training step, where do the random numbers come from, and how does a gradient get back to the encoder?</li>
 </ol>
-<p>The light is a teaching example. I chose its probabilities so we can check the arithmetic. Later we’ll replace the switch with a continuous variable and walk through the same calculation with tensors.</p>
+<p>The light is a teaching example. I chose its probabilities so we can check the arithmetic. Later we’ll replace the switch with a continuous variable and do the same calculation with tensors.</p>
 
 <div class="legend" aria-label="Legend">
-  <p class="legend-h">Legend: every figure uses the same camera, the same light and the same pixel. Each term is defined in the glossary below.</p>
+  <p class="legend-h">Legend: the camera figures all use the same light and the same pixel. Each term is defined in the glossary below.</p>
   <ul>
     <li><span class="lg"><svg viewBox="0 0 34 20" aria-hidden="true"><rect x="9" y="2" width="16" height="16" class="px-bright"/></svg></span>Observation \(x\): a small square, labelled BRIGHT or DARK</li>
     <li><span class="lg"><svg viewBox="0 0 34 20" aria-hidden="true"><rect x="3" y="3" width="28" height="14" rx="7" class="sw-box"/><circle cx="24" cy="10" r="5" class="sw-knob"/></svg></span>Hidden variable \(z\): a switch labelled ON or OFF, or a dot on an axis</li>
@@ -98,15 +98,15 @@
     <tr id="g-nll"><th scope="row">Negative log-likelihood (NLL)</th><td>The score \(-\ln p\) assigned to an observed outcome, also called log loss. Lower is better.</td><td><a href="#s4-3">4.3</a></td></tr>
     <tr id="g-entropy"><th scope="row">Entropy</th><td>Expected log loss when we score outcomes with the very distribution that produces them.</td><td><a href="#s4-3">4.3</a></td></tr>
     <tr id="g-xent"><th scope="row">Cross-entropy</th><td>Expected log loss under the distribution that produces the outcomes, when we score with the predictor we’re evaluating.</td><td><a href="#s4-3">4.3</a></td></tr>
-    <tr id="g-kl"><th scope="row">KL divergence</th><td>The extra average log loss from using one distribution in place of another, written \(D_{\rm KL}(P\|Q)\). The left argument does the averaging.</td><td><a href="#s4-4">4.4</a></td></tr>
+    <tr id="g-kl"><th scope="row">KL divergence</th><td>The extra average log loss from using one distribution in place of another, written \(D_{\rm KL}(P\|Q)\). The average is taken under the distribution on the left.</td><td><a href="#s4-4">4.4</a></td></tr>
     <tr id="g-prior"><th scope="row">Prior \(p(z)\)</th><td>What the model assumes about the hidden state before seeing a frame.</td><td><a href="#s4-5">4.5</a></td></tr>
     <tr id="g-likelihood"><th scope="row">Likelihood \(p_\theta(x\mid z)\)</th><td>How well a candidate hidden state explains the observed frame.</td><td><a href="#s4-5">4.5</a></td></tr>
     <tr id="g-evidence"><th scope="row">Evidence \(p_\theta(x)\)</th><td>The probability or density the model assigns to the frame, averaging over hidden states weighted by the prior.</td><td><a href="#s4-5">4.5</a></td></tr>
     <tr id="g-posterior"><th scope="row">Posterior \(p_\theta(z\mid x)\)</th><td>The model’s updated distribution over hidden states given the frame.</td><td><a href="#s4-5">4.5</a></td></tr>
     <tr id="g-encoder"><th scope="row">Encoder \(q_\phi(z\mid x)\)</th><td>A learned approximation to that posterior.</td><td><a href="#s4-6">4.6</a></td></tr>
     <tr id="g-decoder"><th scope="row">Decoder</th><td>The network specifying the observation distribution given a latent value.</td><td><a href="#s4-6">4.6</a></td></tr>
-    <tr id="g-elbo"><th scope="row">ELBO</th><td>Evidence lower bound, a lower bound on the log evidence.</td><td><a href="#s4-7">4.7</a></td></tr>
-    <tr id="g-gaussian"><th scope="row">Gaussian</th><td>A bell-shaped distribution specified here by a mean and a variance.</td><td><a href="#s4-8">4.8</a></td></tr>
+    <tr id="g-elbo"><th scope="row">ELBO</th><td>Evidence lower bound: a quantity that never exceeds the log evidence.</td><td><a href="#s4-7">4.7</a></td></tr>
+    <tr id="g-gaussian"><th scope="row">Gaussian</th><td>A bell-shaped distribution, also called the normal distribution, specified here by a mean and a variance.</td><td><a href="#s4-8">4.8</a></td></tr>
     <tr id="g-reparam"><th scope="row">Reparameterization</th><td>Drawing independent noise and transforming it with the encoder’s outputs, so gradients can reach the encoder.</td><td><a href="#s4-9">4.9</a></td></tr>
     <tr id="g-collapse"><th scope="row">Posterior collapse</th><td>A failure mode in which the encoder carries little information about the input and the decoder largely ignores the latent.</td><td><a href="#s4-11">4.11</a></td></tr>
   </tbody>
@@ -119,8 +119,8 @@
 <h2><span class="sec-no">3</span>TLDR: what I learned</h2>
 <ul class="tldr">
   <li>Read the bar in \(p(z\mid x)\) as “given.” Cover the right-hand side with your hand, then ask what information you’ve just hidden.</li>
-  <li>Read the <strong>left</strong> argument of KL first. It tells you which outcomes get counted often.</li>
-  <li>Two different KLs appear in a VAE. The KL to the <strong>posterior</strong> measures the gap in a bound. The KL to the <strong>prior</strong> is in the training loss.</li>
+  <li>Read the <strong>left</strong> distribution in a KL first. It decides how much weight each outcome gets in the average.</li>
+  <li>Two different KLs appear in a VAE. The KL to the <strong>posterior</strong> measures the gap between the lower bound (the ELBO) and the log evidence. The KL to the <strong>prior</strong> is in the training loss.</li>
   <li>For a fixed generative model, finding a better posterior approximation tightens the bound. Training the decoder moves both the bound and the log evidence it bounds, and not necessarily by the same amount.</li>
   <li>The encoder usually outputs two tensors. The decoder receives one sampled tensor. Which distribution you sample it from depends on whether you have an input to reconstruct.</li>
   <li>A one-sample training loss is a noisy estimate. We can check its behavior exactly in a small enough model.</li>
@@ -140,11 +140,11 @@
 z=g_\phi(x),\qquad \hat x=f_\theta(z),\qquad
 L_{\rm AE}=\|x-\hat x\|^2.
 \]
-<p>Take a picture (the <a class="term" href="#g-observation">observation</a> \(x\)), run it through the encoder \(g\), then hand the result to the decoder \(f\). The code \(z\) in the middle is a <a class="term" href="#g-latent">latent variable</a>: a value the model uses internally that we never observe directly. The decoder’s output \(\hat x\) is the reconstructed image, and the loss is the squared difference between it and the original. The letters \(\phi\) and \(\theta\) just name the two sets of trainable weights.</p>
+<p>Take a picture (the <a class="term" href="#g-observation">observation</a> \(x\)), run it through the encoder \(g\), then hand the result to the decoder \(f\). The code \(z\) in the middle is a <a class="term" href="#g-latent">latent variable</a>: a value the model uses internally that we never observe directly. The decoder’s output \(\hat x\) is the reconstructed image, and the loss adds up the squared differences between it and the original over all pixels. The letters \(\phi\) and \(\theta\) just name the two sets of trainable weights.</p>
 <p>Now take the picture away. I can still call the decoder. What numbers should I put in?</p>
 <p>Suppose I trained a tiny autoencoder on dark and bright pixels. It learned to map dark to \(-4\) and bright to \(4\). It reconstructs both perfectly. Another version maps dark to \(100\) and bright to \(101\). Its own decoder also reconstructs both perfectly. The reconstruction scores give me no reason to prefer one set of coordinates.</p>
-<p>Say I try the obvious thing and feed the decoder a random number from a standard normal, the bell curve centered at zero with spread one. Such a draw rarely lands near \(\pm4\), and essentially never near \(100\). Nothing in training told the encoder where to put its codes, so I don’t know where to sample.</p>
-<p>A latent-variable generative model gives me a sampling procedure. First draw a hidden state from a distribution we fix in advance, so we always know where to sample. Then let the decoder turn that state into a distribution over observations, instead of one fixed output, and draw the observation from it. A variational autoencoder also learns how to go backwards, using an observed image to propose plausible hidden states. We’ll pin down what “plausible” means with a camera in section 4.5. First we need three tools for scoring and comparing distributions: expectation (4.2), log loss (4.3) and KL divergence (4.4).</p>
+<p>Say I try the obvious thing and feed the decoder a random number from a standard normal, the bell curve with mean zero and standard deviation one. Such a draw rarely lands near \(\pm4\), and essentially never near \(100\). Nothing in training told the encoder where to put its codes, so I don’t know where to sample.</p>
+<p>A latent-variable generative model gives me a sampling procedure. First draw a hidden state from a distribution we fix in advance, so we always know where to sample. Then let the decoder turn that state into a distribution over observations, instead of one fixed output, and draw the observation from it. A variational autoencoder (VAE) also learns how to go backwards, using an observed image to propose plausible hidden states. We’ll pin down what “plausible” means with a camera in section 4.5. First we need three tools for scoring and comparing distributions: expectation (4.2), log loss (4.3) and KL divergence (4.4).</p>
 <figure class="anim wide" id="A01" data-anim="A01">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A01-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -186,7 +186,7 @@ L_{\rm AE}=\|x-\hat x\|^2.
 \[
 \widehat m_N=\frac{1}{N}\sum_{i=1}^N h(u_i),\qquad u_i\sim P.
 \]
-<p>This is a Monte Carlo estimate. Keep the distinction in mind. Later the “payout” will be a reconstruction loss, and the code may take just one draw per image.</p>
+<p>This is a Monte Carlo estimate. The expectation is fixed, and the estimate changes with the draws. Keep them apart. Later the “payout” will be a reconstruction loss, and the code may take just one draw per image.</p>
 <figure class="anim wide" id="A02" data-anim="A02">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A02-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -214,7 +214,7 @@ L_{\rm AE}=\|x-\hat x\|^2.
 <!-- 4.3 -->
 <section id="s4-3" class="kb-sub">
 <h3><span class="sec-no">4.3</span>Why put a logarithm in the loss?</h3>
-<p>Let’s keep the coin and change the game. You tell me the probability of each outcome before I flip it. Call your prediction \(Q\), so \(Q(u)\) is the probability you gave to outcome \(u\). I score you on the outcome that actually happened. With natural logarithms the score is \(-\ln Q(u)\), measured in <strong>nats</strong>. This score is the <a class="term" href="#g-nll">negative log-likelihood</a>, or log loss. “Likelihood” here just means the probability your prediction gave to what was observed.</p>
+<p>Let’s keep the coin and change the game. You tell me the probability of each outcome before I flip it. Call your prediction \(Q\), so \(Q(u)\) is the probability you gave to outcome \(u\). I score you on the outcome that actually happened. With natural logarithms the score is \(-\ln Q(u)\), measured in <strong>nats</strong>. This score is the <a class="term" href="#g-nll">negative log-likelihood</a> (NLL), or log loss. “Likelihood” here just means the probability your prediction gave to what was observed.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col" class="num">Probability assigned to the observed outcome</th><th scope="col" class="num">Log loss</th></tr></thead>
   <tbody>
@@ -225,11 +225,11 @@ L_{\rm AE}=\|x-\hat x\|^2.
     <tr><td class="num">0.01</td><td class="num">4.6052</td></tr>
   </tbody>
 </table></div>
-<p>Why this particular score? Suppose you give two independent outcomes probabilities \(0.5\) and \(0.1\). Together they have probability \(0.05\). The bill for predicting both is the sum of the two individual bills.</p>
+<p>Why this particular score? Suppose you give two independent outcomes probabilities \(0.5\) and \(0.1\). Together they have probability \(0.05\). The loss for both outcomes together is the sum of the two individual losses.</p>
 \[
 -\ln(0.5\cdot0.1)=-\ln 0.5-\ln 0.1=2.9957.
 \]
-<p>That’s handy when a model has to score many pixels and treats them as independent once the code is given. Multiplying a long list of tiny numbers becomes adding individual losses. The minus sign means we can minimize the result.</p>
+<p>That’s handy when a model has to score many pixels and treats them as independent once the code is given. Multiplying a long list of tiny numbers becomes adding individual losses. The minus sign makes a higher probability a lower loss, so training can minimize it.</p>
 <p>Now switch to a <strong>fair</strong> coin. Call its distribution \(P=(0.5,0.5)\). We compare two predictors on the same outcomes.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col">Actual outcome</th><th scope="col" class="num">Frequency under \(P\)</th><th scope="col" class="num">Loss using \(P\)</th><th scope="col" class="num">Loss using \(Q=(0.9,0.1)\)</th></tr></thead>
@@ -297,8 +297,8 @@ D_{\rm KL}(P\|Q)
 \[
 D_{\rm KL}(Q\|P)=0.9\ln(0.9/0.5)+0.1\ln(0.1/0.5)=0.3681.
 \]
-<p>So the order matters: the first argument is the distribution that does the averaging. This also explains the two-hump picture you may have seen, where \(D_{\rm KL}(P\|Q)\) is called forward KL and \(D_{\rm KL}(Q\|P)\) reverse KL. Suppose \(P\) has two well-separated peaks and we’re forced to fit a \(Q\) with a single bump. Under \(P\), both peaks get a vote, so minimizing \(D_{\rm KL}(P\|Q)\) tends to spread \(Q\) across both. Under \(Q\), putting probability in the valley, where \(P\) is near zero, can be expensive, so minimizing \(D_{\rm KL}(Q\|P)\) can favor one peak. The result depends on the separation and the family of distributions we allow.</p>
-<p>Keep the question “who does the averaging?” in mind. In section 4.7 the average will be taken under the one distribution we can actually sample from.</p>
+<p>So the order matters: the average is taken under the distribution written first. This also explains the two-hump picture you may have seen, where \(D_{\rm KL}(P\|Q)\) is called forward KL and \(D_{\rm KL}(Q\|P)\) reverse KL. Suppose \(P\) has two well-separated peaks and we’re forced to fit a \(Q\) with a single bump. Under \(P\), both peaks carry weight in the average, so minimizing \(D_{\rm KL}(P\|Q)\) tends to spread \(Q\) across both. Under \(Q\), putting probability in the valley, where \(P\) is near zero, can be expensive, so minimizing \(D_{\rm KL}(Q\|P)\) can favor one peak. The result depends on the separation and the family of distributions we allow.</p>
+<p>Keep the question “which distribution does the averaging?” in mind. In section 4.7 we’ll compare the encoder with a posterior we can’t sample from directly. The average will be taken under the encoder, which we can.</p>
 <figure class="anim wide" id="A04" data-anim="A04">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A04-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -382,18 +382,18 @@ p(z=1\mid x=1)=\frac{p(x=1\mid z=1)p(z=1)}{p(x=1)}
 <!-- 4.6 -->
 <section id="s4-6" class="kb-sub">
 <h3><span class="sec-no">4.6</span>Where the encoder enters the picture</h3>
-<p>We got away with two multiplications and an addition. For a real image the model might have 128 continuous latent coordinates. Even a crude grid of ten values per coordinate would have \(10^{128}\) points. That’s an illustration of the cost of a naive grid. Actual algorithms have better options.</p>
+<p>For the camera, the evidence took two multiplications and an addition. For a real image the model might have 128 continuous latent coordinates. Even a crude grid of ten values per coordinate would have \(10^{128}\) points. That’s an illustration of the cost of a naive grid. Actual algorithms have better options.</p>
 <p>In section 4.1 the decoder returned one image for each code. From here on it returns a <em>distribution</em> over images for each code, the way our camera gives a bright pixel 80% of the time when the light is on. Write \(p_\theta(x\mid z)\) for that observation distribution specified by the <a class="term" href="#g-decoder">decoder</a>. The subscript \(\theta\) is a reminder that it depends on the decoder’s weights. I’ll drop the subscripts whenever the numbers are fixed, as they are for the camera. To score an image, average over all the ways the model could have produced it.</p>
 \[
 p_\theta(x)=\int p_\theta(x\mid z)p(z)\,dz.
 \]
 <p>The integral does the job of the two-term sum above. For continuous variables the functions are densities. Probability comes from integrating over a region. A density at a point can even exceed one, so a negative log density can be negative. Expectations and KL carry over the same way: replace each sum over outcomes with an integral over \(z\). The proof in section 4.4 goes through unchanged, so a KL between two densities is still never negative.</p>
-<p>Why not draw a few \(z\)’s from the prior and average their likelihoods? That’s a valid estimator of the evidence. But if very few draws explain this particular image, most evaluations contribute almost nothing and the estimate can be noisy. The same evidence appears downstairs when we work backwards. Dividing by \(p_\theta(x)\) is what makes the posterior’s probabilities over \(z\) add up to one, which is why the evidence is also called the normalizing constant.</p>
+<p>Why not draw a few \(z\)’s from the prior and average their likelihoods? That’s a valid estimator of the evidence. But if very few draws explain this particular image, most evaluations contribute almost nothing and the estimate can be noisy. The same evidence appears in the denominator when we work backwards. Dividing by \(p_\theta(x)\) is what makes the posterior’s probabilities over \(z\) add up to one, which is why the evidence is also called the normalizing constant.</p>
 \[
 p_\theta(z\mid x)=\frac{p_\theta(x\mid z)p(z)}{p_\theta(x)}.
 \]
-<p>Here is the idea I find useful. Train a second network that sees the image first. In section 4.1 the encoder returned a single code. Now let it propose a whole distribution over plausible values of \(z\). Call it \(q_\phi(z\mid x)\): this is the <a class="term" href="#g-encoder">encoder</a>. We choose a family we can sample from and evaluate cheaply. A single set of encoder weights \(\phi\) serves many images. That’s what <em>amortized inference</em> means here.</p>
-<p>For the camera, suppose the encoder says \(q_\phi(z=1\mid x=1)=0.6\) and gives the other state \(0.4\). One caution before we use it. Averaging the likelihood over draws from \(q\) does not give the evidence. With this 60% encoder that average is \(0.6(0.8)+0.4(0.1)=0.52\), not \(0.24\). The encoder’s job is different: it supplies the distribution we average under in the next section.</p>
+<p>Here is the idea I find useful. Train a second network that sees the image first. In section 4.1 the encoder returned a single code. Now let it propose a whole distribution over plausible values of \(z\). Call it \(q_\phi(z\mid x)\): this is the <a class="term" href="#g-encoder">encoder</a>. We choose a family of distributions, such as Gaussians, that we can sample from and whose density is cheap to compute. A single set of encoder weights \(\phi\) serves many images, so the cost of training it is spread over all of them instead of running a separate fit for each image. That’s what <em>amortized inference</em> means here.</p>
+<p>For the camera, suppose the encoder says \(q_\phi(z=1\mid x=1)=0.6\) and gives the other state \(0.4\). One caution first: averaging the likelihood over draws from \(q\) does not give the evidence. With this 60% encoder that average is \(0.6(0.8)+0.4(0.1)=0.52\), not \(0.24\). The encoder’s job is different: it supplies the distribution we average under in the next section.</p>
 <p>How could we score that 60% answer if we covered up the \(2/3\) we computed earlier?</p>
 <figure class="anim wide" id="A06" data-anim="A06">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A06-cap"></svg></div>
@@ -422,7 +422,7 @@ p_\theta(z\mid x)=\frac{p_\theta(x\mid z)p(z)}{p_\theta(x)}.
 <!-- 4.7 -->
 <section id="s4-7" class="kb-sub">
 <h3><span class="sec-no">4.7</span>Where did the \(x\) go?</h3>
-<p>For one observed frame, keep the decoder and prior fixed. Write \(q(z)\) as shorthand for \(q_\phi(z\mid x)\) and \(\mathbb E_q\) for averaging over that distribution. The \(x\) hasn’t gone anywhere: \(q\) is always the encoder’s answer for this particular frame, and the shorthand only keeps the lines short. Let’s call the KL from the encoder to the true posterior the <strong>gap</strong>.</p>
+<p>For one observed frame, keep the decoder and prior fixed. Write \(q(z)\) as shorthand for \(q_\phi(z\mid x)\) and \(\mathbb E_q\) for averaging over that distribution. The \(x\) hasn’t gone anywhere: \(q\) is always the encoder’s answer for this particular frame, and the shorthand only keeps the lines short. Let’s call the KL from the encoder to the exact posterior the <strong>gap</strong>.</p>
 \[
 G=D_{\rm KL}\!\left(q(z)\,\|\,p_\theta(z\mid x)\right).
 \]
@@ -442,17 +442,17 @@ G=D_{\rm KL}\!\left(q(z)\,\|\,p_\theta(z\mid x)\right).
     \[\boxed{\ln p_\theta(x)=\underbrace{-R-K}_{\rm ELBO}+G}\]</li>
   </ol>
 </div>
-<p>Written out in full, the two KLs are \(K=D_{\rm KL}(q_\phi(z\mid x)\,\|\,p(z))\) and \(G=D_{\rm KL}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x))\). Both average under the encoder, which is the distribution we can sample from. Only their second arguments differ: the prior in \(K\), the posterior in \(G\).</p>
-<p>There’s the missing \(x\). Conditioning on the observation introduced a likelihood and a normalizing constant. After rearranging, the likelihood supplies the reconstruction term and the normalizer gives us the log evidence. The encoder still sees \(x\) in both \(R\) and \(K\). The name <a class="term" href="#g-elbo">ELBO</a> stands for evidence lower bound.</p>
+<p>Written out in full, the two KLs are \(K=D_{\rm KL}(q_\phi(z\mid x)\,\|\,p(z))\) and \(G=D_{\rm KL}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x))\). Both average under the encoder, which we can sample from. Only the distribution on the right differs: the prior in \(K\), the posterior in \(G\).</p>
+<p>There’s the missing \(x\). In step 2, Bayes’ rule replaced the posterior with a likelihood, the prior and a normalizing constant. After rearranging, the likelihood supplies the reconstruction term \(R\), the prior goes into \(K\), and the normalizing constant gives us the log evidence. The encoder still sees \(x\) in both \(R\) and \(K\). The name <a class="term" href="#g-elbo">ELBO</a> stands for evidence lower bound.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col">Quantity</th><th scope="col">What it asks</th><th scope="col">Can we compute it in a typical VAE?</th></tr></thead>
   <tbody>
     <tr><th scope="row">\(R\)</th><td>Do the proposed states explain this image?</td><td>We estimate it using samples from the encoder.</td></tr>
-    <tr><th scope="row">\(K\)</th><td>How far did the encoder move from the prior?</td><td>Often exactly, for the Gaussian pair below.</td></tr>
+    <tr><th scope="row">\(K\)</th><td>How far did the encoder move from the prior?</td><td>Often exactly, as for the pair of Gaussians in section 4.8.</td></tr>
     <tr><th scope="row">\(G\)</th><td>How far is the encoder from the model posterior?</td><td>Usually inaccessible because of the evidence.</td></tr>
   </tbody>
 </table></div>
-<p>Since \(G\ge0\), the ELBO sits at or below the log evidence. Minimizing \(R+K\) maximizes this lower bound. For fixed \(\theta\), minimizing \(R+K\) also minimizes \(G\), because \(\ln p_\theta(x)\) stays fixed. When we update \(\theta\) too, the evidence can move. Raising a lower bound alone doesn’t guarantee the evidence improved at every optimizer step.</p>
+<p>Since \(G\ge0\), the ELBO sits at or below the log evidence. Minimizing \(R+K\) maximizes this lower bound. For fixed \(\theta\), minimizing \(R+K\) also minimizes \(G\), because \(\ln p_\theta(x)\) stays fixed. When we update \(\theta\) too, the evidence itself can change. A higher lower bound doesn’t guarantee that the evidence increased at every optimizer step.</p>
 
 <h4 class="h-plain">Let’s put the numbers back</h4>
 <p>The encoder answers 60%. On a bright frame, the decoder assigns probability \(0.8\) to what we saw if the light was on and \(0.1\) if it was off.</p>
@@ -463,7 +463,7 @@ R=-0.6\ln 0.8-0.4\ln 0.1=1.054920.
 \[
 K=0.6\ln\frac{0.6}{0.2}+0.4\ln\frac{0.4}{0.8}=0.381909.
 \]
-<p>Together these give an ELBO of \(-1.436829\). We can uncover the answer now. The log evidence is \(\ln 0.24=-1.427116\). The difference is about \(0.009712\) nats, using unrounded values. Let’s check it independently.</p>
+<p>The ELBO is \(-R-K=-1.436829\). We can uncover the answer now. The log evidence is \(\ln 0.24=-1.427116\). The difference is about \(0.009712\) nats, using unrounded values. It should equal \(G\), so let’s compute \(G\) on its own.</p>
 \[
 G=0.6\ln\frac{0.6}{2/3}+0.4\ln\frac{0.4}{1/3}=0.009712.
 \]
@@ -478,7 +478,9 @@ G=0.6\ln\frac{0.6}{2/3}+0.4\ln\frac{0.4}{1/3}=0.009712.
   </tbody>
 </table></div>
 <p>At 20%, the encoder can get a zero prior KL by ignoring the bright pixel. At 90%, reconstruction looks great, but we’re giving too little weight to reflections. At exactly \(2/3\), the gap vanishes while the KL in the training loss is still \(0.5108\).</p>
-<p>That’s the row I wish I’d seen when I first read the derivation.</p>
+<p>I wish I’d seen that ⅔ row when I first read the derivation. It answers my two opening questions.</p>
+<p>Why would the encoder look at the image? Because ignoring it costs more. Moving from 20% to ⅔ adds \(0.5108\) to \(K\) but takes \(0.9704\) off \(R\).</p>
+<p>And how can a pull toward the prior bring the encoder close to the posterior? \(K\) alone can’t. But with the decoder fixed, \(R+K\) and \(G\) differ only by the constant \(-\ln p(x)\), so whatever \(R+K\) loses, \(G\) loses too. From 20% to ⅔, both drop by \(0.4596\).</p>
 <figure class="anim wide" id="A07" data-anim="A07">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A07-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -506,12 +508,12 @@ G=0.6\ln\frac{0.6}{2/3}+0.4\ln\frac{0.4}{1/3}=0.009712.
 <!-- 4.8 -->
 <section id="s4-8" class="kb-sub">
 <h3><span class="sec-no">4.8</span>From a switch to a Gaussian</h3>
-<p>Let’s replace the switch with a continuous light level \(z\). Our sensor now reports a real number \(x\) in arbitrary units. We can use negative values because we’re measuring deviations from a baseline. For this example the decoder reports mean \(z\) and adds sensor noise of variance one.</p>
+<p>Let’s replace the switch with a continuous light level \(z\). Our sensor now reports a real number \(x\) in arbitrary units. We can use negative values because we’re measuring deviations from a baseline. For this example the decoder says the reading has mean \(z\) plus sensor noise of variance one.</p>
 \[
 p(z)=\mathcal N(0,1),\qquad p(x\mid z)=\mathcal N(z,1).
 \]
 <p>A <a class="term" href="#g-gaussian">Gaussian</a> \(\mathcal N(\mu,\sigma^2)\) has mean \(\mu\) and variance \(\sigma^2\). Moving \(\mu\) shifts the center. Increasing the standard deviation \(\sigma\) spreads the same total probability over a wider range. The second argument is the <strong>variance</strong>. We’ll need the <strong>standard deviation</strong> when sampling.</p>
-<p>Suppose we observe \(x=2\). Our encoder gives \(q(z\mid 2)=\mathcal N(1,0.25)\). Its mean is one and its standard deviation is \(0.5\). What’s the prior KL?</p>
+<p>Suppose we observe \(x=2\). Our encoder gives \(q(z\mid 2)=\mathcal N(1,0.25)\). Its mean is one and its standard deviation is \(0.5\). What’s \(K\), the KL to the prior?</p>
 
 <h4 class="h-plain">Where the one-line KL formula comes from</h4>
 <p>The log density of a Gaussian is</p>
@@ -540,17 +542,18 @@ K=\tfrac12(\mu^2+\sigma^2-1-\ln\sigma^2).
 \[
 R=\tfrac12[\ln(2\pi)+(2-1)^2+0.25]=1.543939.
 \]
-<p>The total is \(R+K=2.362086\). For this special sensor we can also compute the exact posterior. By Bayes’ rule the posterior is proportional to prior times likelihood. Undo the logarithm in the Gaussian log density and set aside the constant factors that don’t involve \(z\). At \(x=2\) that leaves \(\exp(-\tfrac12z^2)\cdot\exp(-\tfrac12(2-z)^2)\). Multiplying exponentials adds their exponents. Expand \(z^2+(2-z)^2=2z^2-4z+4=2(z-1)^2+2\), so the combined exponent is</p>
+<p>The total is \(R+K=2.362086\). For this special sensor we can also compute the exact posterior. By Bayes’ rule the posterior is proportional to prior times likelihood. Exponentiate the two Gaussian log densities and set aside the constant factors that don’t involve \(z\). At \(x=2\) that leaves \(\exp(-\tfrac12z^2)\cdot\exp(-\tfrac12(2-z)^2)\). Multiplying exponentials adds their exponents. Expand \(z^2+(2-z)^2=2z^2-4z+4=2(z-1)^2+2\), so the combined exponent is</p>
 \[
 -\tfrac12\left[z^2+(2-z)^2\right]=-\tfrac12\left[2(z-1)^2+2\right]=-(z-1)^2-1.
 \]
-<p>Back inside the exponential this is \(\exp[-(z-1)^2-1]=e^{-1}\exp[-(z-1)^2]\). The factor \(e^{-1}\) doesn’t involve \(z\), so it joins the other constants in the normalizing constant. The posterior density is proportional to \(\exp[-(z-1)^2]\). Compare that with the Gaussian shape \(\exp[-(z-\mu)^2/(2\sigma^2)]\): the center is \(\mu=1\) and \(2\sigma^2=1\), so \(\sigma^2=0.5\). The posterior is \(\mathcal N(1,0.5)\). The encoder got the center right and made the distribution too narrow. Set its standard deviation to \(\sqrt{0.5}\approx0.7071\). The loss drops to \(2.265512\), even though the expected reconstruction loss goes <strong>up</strong>: \(R\) rises from \(1.543939\) to \(1.668939\) while \(K\) falls from \(0.818147\) to \(0.596574\). The total is computed from unrounded values.</p>
+<p>Back inside the exponential this is \(\exp[-(z-1)^2-1]=e^{-1}\exp[-(z-1)^2]\). The factor \(e^{-1}\) doesn’t involve \(z\), so it joins the other constants in the normalizing constant. The posterior density is proportional to \(\exp[-(z-1)^2]\). Compare that with the Gaussian shape \(\exp[-(z-\mu)^2/(2\sigma^2)]\): the center is \(\mu=1\) and \(2\sigma^2=1\), so \(\sigma^2=0.5\). The posterior is \(\mathcal N(1,0.5)\).</p>
+<p>The encoder got the center right and made the distribution too narrow. Set its standard deviation to \(\sqrt{0.5}\approx0.7071\). The loss drops to \(2.265512\), even though the expected reconstruction loss goes <strong>up</strong>: \(R\) rises from \(1.543939\) to \(1.668939\) while \(K\) falls from \(0.818147\) to \(0.596574\). The total is computed from unrounded values.</p>
 <p>We can check that minimum directly. The observation is a standard normal latent plus independent standard normal noise. Adding independent Gaussians gives a Gaussian whose variances add, so \(x\sim\mathcal N(0,2)\). Put \(x=2\), \(\mu=0\) and \(\sigma^2=2\) into the log density above and flip its sign.</p>
 \[
 -\ln p(2)=\tfrac12\ln(2\pi)+\tfrac12\ln 2+\frac{2^2}{2\cdot2}=\tfrac12\ln(4\pi)+1=2.265512.
 \]
 <p>The loss \(R+K\) equals \(-\ln p(x)+G\), and it now matches \(-\ln p(2)\) exactly. The gap closed again.</p>
-<p>Both of my examples are small enough that the encoder’s family contains the exact posterior. With a neural decoder the posterior is usually not Gaussian, and one encoder has to serve every image, so in a real VAE the gap generally stays above zero.</p>
+<p>Both of my examples are small enough that the exact posterior is one of the distributions the encoder can output. With a neural decoder the posterior is usually not Gaussian, and one encoder has to serve every image, so in a real VAE the gap generally stays above zero.</p>
 <figure class="anim wide" id="A08" data-anim="A08">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A08-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -578,7 +581,7 @@ R=\tfrac12[\ln(2\pi)+(2-1)^2+0.25]=1.543939.
 <!-- 4.9 -->
 <section id="s4-9" class="kb-sub">
 <h3><span class="sec-no">4.9</span>How can a gradient pass through a random sample?</h3>
-<p>In section 4.8 we could write \(R\) as a formula only because the sensor was so simple. With a neural decoder there is no such formula. We estimate \(R\) by drawing a sample \(z\) from the encoder’s distribution and scoring the decoder on it. Training then needs gradients that pass through that draw back to \(\mu\) and \(\sigma\). Asking a random number generator for a draw from \(\mathcal N(\mu,\sigma^2)\) gives autograd nothing to differentiate, because no formula links the result to \(\mu\) and \(\sigma\).</p>
+<p>In section 4.8 we could write \(R\) as a formula only because the sensor was so simple. With a neural decoder there is no such formula. We estimate \(R\) by drawing a sample \(z\) from the encoder’s distribution and scoring the decoder on it. Training then needs gradients that pass through that draw back to \(\mu\) and \(\sigma\). Asking a random number generator for a draw from \(\mathcal N(\mu,\sigma^2)\) gives autograd (PyTorch’s automatic differentiation) nothing to differentiate, because no formula links the result to \(\mu\) and \(\sigma\).</p>
 <p>Let’s keep the scalar sensor so we can check the arithmetic. We need a draw from \(\mathcal N(1,0.25)\). Start with noise from a standard normal, scale it by \(0.5\), and shift it by one.</p>
 \[
 \epsilon\sim\mathcal N(0,1),\qquad z=\mu+\sigma\epsilon.
@@ -589,7 +592,7 @@ R=\tfrac12[\ln(2\pi)+(2-1)^2+0.25]=1.543939.
 \frac{\partial z}{\partial\sigma}=\epsilon.
 \]
 <p>We moved the random draw into a variable whose distribution doesn’t depend on the encoder. Autograd can follow the multiplication and addition back to the encoder. This is the <a class="term" href="#g-reparam">reparameterization</a> trick. The same trick doesn’t carry over directly to our earlier on/off switch. A discrete draw jumps from one state to the other, so it has no useful derivative with respect to the encoder’s probability.</p>
-<p>Let’s follow the gradient one step further. For this one sample, the negative log-likelihood from section 4.8 is \(\ell=-\ln p(2\mid z)=\tfrac12(2-z)^2+\tfrac12\ln(2\pi)\), so \(\partial\ell/\partial z=z-2=-1.6\). Multiplying along the two paths gives</p>
+<p>Now let’s follow the gradient from the loss back to \(\mu\) and \(\sigma\). For this one sample, the negative log-likelihood from section 4.8 is \(\ell=-\ln p(2\mid z)=\tfrac12(2-z)^2+\tfrac12\ln(2\pi)\), so \(\partial\ell/\partial z=z-2=-1.6\). By the chain rule, multiply by \(\partial z/\partial\mu=1\) on one path and by \(\partial z/\partial\sigma=\epsilon=-1.2\) on the other.</p>
 \[
 \frac{\partial\ell}{\partial\mu}=-1.6,\qquad
 \frac{\partial\ell}{\partial\sigma}=(-1.6)(-1.2)=1.92.
@@ -606,11 +609,11 @@ R=\mathbb E_{\epsilon\sim\mathcal N(0,1)}\big[\ell(\mu+\sigma\epsilon)\big]
 \quad\Longrightarrow\quad
 \frac{\partial R}{\partial\mu}=\mathbb E_{\epsilon}\!\left[\frac{\partial}{\partial\mu}\,\ell(\mu+\sigma\epsilon)\right].
 \]
-<p>The gradient of the average is the average of the per-draw gradients, and the same holds for \(\sigma\). One draw is a noisy estimate of the true gradient that is right on average. The noise evens out over many training steps. From \(\mu\) and \(\sigma\), autograd keeps going back into the encoder’s weights.</p>
+<p>The gradient of the average is the average of the per-draw gradients, and the same holds for \(\sigma\). One draw gives a noisy estimate of the true gradient, and that estimate is right on average. The noise evens out over many training steps. From \(\mu\) and \(\sigma\), autograd keeps going back into the encoder’s weights.</p>
 <figure class="anim wide" id="A09" data-anim="A09">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A09-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A09-cap"><span class="fig-no">Animation A09 · 15 s</span>Hold the noise still. Three inputs are drawn: μ, σ and ε. With ε fixed at −1.2, the noise is scaled to −0.6 and shifted by 1 to give z = 0.4, and an edge leads on to the NLL. The backward pass then lights up NLL → z → the two encoder outputs, showing −1.6 and 1.92. Finally the direct KL gradients +1 and −1.5 are added, giving −0.6 and 0.42. The noise source has no edge to the encoder weights.<span class="flag">Teaching example</span></figcaption>
+  <figcaption id="A09-cap"><span class="fig-no">Animation A09 · 15 s</span>Hold the noise still. Three inputs appear: μ, σ and ε. With ε fixed at −1.2, the noise is scaled to −0.6 and shifted by 1 to give z = 0.4, and an edge leads on to the NLL. The backward pass then lights up NLL → z → the two encoder outputs, showing −1.6 and 1.92. Finally the direct KL gradients +1 and −1.5 are added, giving −0.6 and 0.42. The noise source has no edge to the encoder weights.<span class="flag">Teaching example</span></figcaption>
 </figure>
 <div class="lab" id="I09">
   <h4 class="lab-h"><span class="lab-no">Lab I09</span>Freeze the noise, move the encoder outputs</h4>
@@ -634,11 +637,11 @@ R=\mathbb E_{\epsilon\sim\mathcal N(0,1)}\big[\ell(\mu+\sigma\epsilon)\big]
 <!-- 4.10 -->
 <section id="s4-10" class="kb-sub">
 <h3><span class="sec-no">4.10</span>A training step I can check with a calculator</h3>
-<p>Here’s the code for a batch of observations. In code, the encoder and decoder are networks that output the <em>parameters</em> of the distributions we’ve been writing. The encoder network returns the mean and log variance of \(q_\phi(z\mid x)\). The decoder network returns the mean of \(p_\theta(x\mid z)\). So the encoder returns a mean and a log variance for every latent coordinate. A real-valued log variance lets us recover a positive variance by exponentiating. Taking the square root explains the factor \(0.5\).</p>
+<p>Here’s the code for a batch of observations. In code, the encoder and decoder are networks that output the <em>parameters</em> of the distributions we’ve been writing. The encoder network returns the mean and log variance of \(q_\phi(z\mid x)\). The decoder network returns the mean of \(p_\theta(x\mid z)\). Every latent coordinate gets its own mean and log variance. Why the logarithm? A network output can be any real number, but a variance has to be positive. Exponentiating the output always gives a positive variance. The square root then halves the exponent, which is the <code>0.5</code> in the first line of the function.</p>
 \[
 v=\ln\sigma^2,\qquad \sigma=\exp(v/2).
 \]
-<p>We’ll keep the decoder variance fixed at one, including the Gaussian constant so that the printed numbers match the arithmetic. Both losses sum over the dimensions of one example, then average over the batch, so every tensor needs a leading batch dimension. The argument <code>beta</code> stays at one here; section 4.11 explains what changing it does.</p>
+<p>We’ll keep the decoder variance fixed at one. We’ll also keep the constant \(\tfrac12\ln(2\pi)\), so that the printed numbers match the ones we worked out by hand. Both losses sum over the dimensions of one example, then average over the batch, so the first dimension of every tensor is the batch. The argument <code>beta</code> stays at one here; section 4.11 explains what changing it does.</p>
 <pre class="code" id="code-loss"><code>import math
 import torch
 
@@ -669,7 +672,7 @@ def train_step(x, encoder, decoder, optimizer):
     optimizer.step()
     return loss.item(), recon.item(), kl.item()</code></pre>
 <p>The optimizer passed to <code>train_step</code> has to hold the weights of both networks. Averaging over the batch estimates the average negative ELBO over the dataset: the bound in section 4.7 holds for each image, so it holds for their average too.</p>
-<p>Here’s a complete input for the loss function, to run after the block above. The decoder in our sensor model returns \(z\) itself as the observation mean, so an identity module is enough.</p>
+<p>Here’s a complete input for the loss function, to run after the block above. The decoder in our sensor model returns \(z\) itself as the observation mean, so <code>torch.nn.Identity()</code>, which returns its input unchanged, is enough.</p>
 <pre class="code"><code>x = torch.tensor([[2.0]])
 mu = torch.tensor([[1.0]], requires_grad=True)
 logvar = torch.tensor([[math.log(0.25)]], requires_grad=True)
@@ -691,7 +694,7 @@ print(mu.grad.item(), logvar.grad.item())</code></pre>
   </tbody>
 </table></div>
 <p>The two <code>print</code> lines output the last five rows in the order reconstruction, KL, total, then the two gradients. PyTorch’s default 32-bit floats agree with the table to about six decimals.</p>
-<p>Why did we get \(3.017086\) when we just calculated \(2.362086\)? The code used one draw to estimate \(R\). Its average over repeated noise draws approaches the expected loss. \(K\) is analytic and stays fixed between draws. A particular sampled ELBO can even exceed the exact log evidence. Equivalently, a one-draw loss can dip below \(-\ln p(2)=2.265512\). The lower-bound statement applies to the expectation.</p>
+<p>Why did we get \(3.017086\) when section 4.8 gave \(2.362086\)? The code used one draw to estimate \(R\). Repeat it with fresh noise many times, and the average of those one-draw losses approaches the expected loss. \(K\) is analytic and stays fixed between draws. A particular sampled ELBO can even exceed the exact log evidence. Equivalently, a one-draw loss can dip below \(-\ln p(2)=2.265512\). The lower bound holds for the expectation, not for each draw.</p>
 <p>For an image example with a vector latent, the shapes might be as follows.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col">Tensor</th><th scope="col">Illustrative shape</th></tr></thead>
@@ -702,8 +705,8 @@ print(mu.grad.item(), logvar.grad.item())</code></pre>
     <tr><th scope="row">Batch loss</th><td>Scalar</td></tr>
   </tbody>
 </table></div>
-<p>A small implementation detail can change the objective dramatically. If I average reconstruction over pixels and channels while summing KL over latents, I divide the reconstruction contribution by \(3\times64\times64=12{,}288\). Relative to reconstruction, KL just got 12,288 times as strong. Check the reductions before tuning a KL weight.</p>
-<p>For a Gaussian decoder with fixed variance \(\tau^2\), each entry costs \(\tfrac12\ln(2\pi\tau^2)+(x-\hat x)^2/(2\tau^2)\), so the squared error coefficient is \(1/(2\tau^2)\). This is why a squared-error loss shows up so often. Dropping the constant first term changes the number that gets logged and leaves the gradients alone. Note that it’s a <em>sum</em> of squared errors over the entries of an image: an off-the-shelf MSE with mean reduction also divides by the number of entries, which is the reduction bug again. If we learn the variance, we also need its log term. For a binary observation such as our bright pixel, a Bernoulli (coin-flip) decoder instead gives binary cross-entropy.</p>
+<p>A small implementation detail can change the objective dramatically. If I average reconstruction over pixels and channels while summing KL over latents, I divide the reconstruction contribution by \(3\times64\times64=12{,}288\). Relative to reconstruction, KL just got 12,288 times as strong. Before tuning a KL weight, check the <em>reduction</em> of each term, meaning whether it is summed or averaged.</p>
+<p>For a Gaussian decoder with fixed variance \(\tau^2\), each entry costs \(\tfrac12\ln(2\pi\tau^2)+(x-\hat x)^2/(2\tau^2)\), so the squared error coefficient is \(1/(2\tau^2)\). That’s where the familiar squared-error loss comes from. Dropping the constant first term changes the number that gets logged and leaves the gradients alone. Note that it’s a <em>sum</em> of squared errors over the entries of an image: an off-the-shelf MSE with mean reduction also divides by the number of entries, which is the mismatch we just saw. If we learn the variance, we also need its log term. For a binary observation such as our bright pixel, a Bernoulli (coin-flip) decoder instead gives binary cross-entropy.</p>
 <figure class="anim wide" id="A10" data-anim="A10">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A10-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -731,11 +734,11 @@ print(mu.grad.item(), logvar.grad.item())</code></pre>
 <!-- 4.11 -->
 <section id="s4-11" class="kb-sub">
 <h3><span class="sec-no">4.11</span>How much should the encoder be allowed to remember?</h3>
-<p>Go back to the bright pixel. Suppose we put a weight \(\beta\) on the price the encoder pays for moving away from the prior.</p>
+<p>Go back to the bright pixel. The encoder pays a price for moving away from the prior. Suppose we put a weight \(\beta\) on that price.</p>
 \[
 L_\beta=R+\beta K.
 \]
-<p>At \(\beta=1\) we recover the usual negative ELBO. Changing \(\beta\) changes the objective. With \(\beta\gt 1\) the loss only gets larger, so it still sits above \(-\ln p_\theta(x)\), just more loosely. With \(\beta\lt 1\) that guarantee is gone: the table below has a loss of \(0.7175\), well under \(-\ln 0.24=1.4271\). Let’s compare the same two proposed answers on the same bright frame.</p>
+<p>At \(\beta=1\) we recover the usual negative ELBO. Changing \(\beta\) changes the objective. With \(\beta\gt 1\) the loss only gets larger, so it still sits above \(-\ln p_\theta(x)\), just more loosely. With \(\beta\lt 1\) that guarantee is gone: the table below has a loss of \(0.7175\), well under \(-\ln 0.24=1.4271\). Let’s compare two fixed encoders on the same bright frame. One gives “on” a probability of 20%, and the other gives it 90%.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col">Encoder</th><th scope="col" class="num">\(R\)</th><th scope="col" class="num">\(K\)</th><th scope="col" class="num">\(L_{0.25}\)</th><th scope="col" class="num">\(L_1\)</th><th scope="col" class="num">\(L_4\)</th></tr></thead>
   <tbody>
@@ -743,8 +746,8 @@ L_\beta=R+\beta K.
     <tr><th scope="row">90%</th><td class="num">0.4311</td><td class="num">1.1457</td><td class="num"><strong>0.7175</strong></td><td class="num"><strong>1.5768</strong></td><td class="num">5.0140</td></tr>
   </tbody>
 </table></div>
-<p>At \(\beta=4\) the encoder that copies the prior wins. It keeps nothing about this particular frame, which is the sense of “remember” in this section’s title. The bold values win <strong>among these two candidates</strong>. The best answer over all probabilities need not be either of them. At \(\beta=1\) we already know it lies between them. Each column is computed from unrounded \(R\) and \(K\).</p>
-<p>If the encoder produces the same prior for every frame, samples from it convey nothing about which frame we saw. A powerful decoder may still model the data while largely ignoring the latent. This is called <a class="term" href="#g-collapse">posterior collapse</a>. Inspect per-coordinate KL across many inputs and compare reconstructions before and after shuffling latents between examples. An almost unchanged result is a reason to investigate. A single small KL value can’t diagnose the whole model.</p>
+<p>At \(\beta=4\) the encoder that copies the prior wins. It keeps nothing about this particular frame, which is the sense of “remember” in this section’s title. The bold values win <strong>among these two candidates</strong>. The best answer over all probabilities need not be either of them. At \(\beta=1\) we already know it’s ⅔, which lies between them. Each column is computed from unrounded \(R\) and \(K\).</p>
+<p>If the encoder produces the same prior for every frame, samples from it convey nothing about which frame we saw. A powerful decoder may still model the data while largely ignoring the latent. This is called <a class="term" href="#g-collapse">posterior collapse</a>. Inspect per-coordinate KL across many inputs and compare reconstructions before and after shuffling latents between examples. If the reconstructions barely change, the decoder may not be using the latent, and that’s a reason to investigate. A single small KL value can’t diagnose the whole model.</p>
 <p>A larger \(\beta\) can encourage some models to separate factors of variation, which is often called disentanglement. It doesn’t guarantee a particular coordinate will encode lighting, motion, or any other human-readable feature.</p>
 <figure class="anim wide" id="A11" data-anim="A11">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A11-cap"></svg></div>
@@ -773,7 +776,7 @@ L_\beta=R+\beta K.
 <!-- 4.12 -->
 <section id="s4-12" class="kb-sub">
 <h3><span class="sec-no">4.12</span>When can I leave the encoder out?</h3>
-<p>Section 4.1 asked what to feed the decoder once the image is gone. We can answer that now. In my <a href="../multimodality-vision-video-en/">earlier post on multimodal models</a>, I ended up asking how an image could come back out of a model. Now I can be more precise about the input to the image decoder.</p>
+<p>Section 4.1 asked what to feed the decoder once the image is gone. We can answer that now. My <a href="../multimodality-vision-video-en/">earlier post on multimodal models</a> also asked how a model can output an image instead of only reading one. Now I can say more precisely what goes into the image decoder.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col">Task</th><th scope="col">Where the decoder input comes from</th></tr></thead>
   <tbody>
@@ -782,8 +785,8 @@ L_\beta=R+\beta K.
     <tr><th scope="row">Generate with a latent diffusion system, which learns to turn noise into latents over many small steps</th><td>Start with noise, run the learned generative process in latent space, then decode its final latent. In training, such systems usually multiply the encoded latents by a fixed constant so the generator works with values of roughly unit spread. Generated latents are divided by the same constant before decoding.</td></tr>
   </tbody>
 </table></div>
-<p>Why spend computation on that middle process? The image autoencoder in a latent generation system can be trained primarily to preserve useful detail under compression, with comparatively weak regularization. Its encoded images can have a complicated distribution. The generative model learns how to produce latents in that distribution, often conditioned on text. The decoder turns those latents into pixels.</p>
-<p>For a concrete size comparison, a hypothetical <code>[3, 512, 512]</code> image has 786,432 scalar entries. A <code>[4, 64, 64]</code> latent has 16,384. That’s 48 times fewer scalar entries. Actual memory depends on dtype and activations, and the ratio says little by itself about latency.</p>
+<p>Why spend computation on that middle process? The image autoencoder in a latent generation system can be trained mainly to keep useful detail under compression, with only a small weight on the KL term. Nothing then pushes its codes hard toward a standard normal, so the encoded images can have a complicated distribution, and a draw from \(\mathcal N(0,I)\) may not land where the decoder was trained. The generative model learns how to produce latents in that distribution, often conditioned on text. The decoder turns those latents into pixels.</p>
+<p>For a concrete size comparison, a hypothetical <code>[3, 512, 512]</code> image has 786,432 scalar entries. A <code>[4, 64, 64]</code> latent has 16,384. That’s 48 times fewer scalar entries. Actual memory use also depends on the number format (dtype) and on the intermediate activations, and the ratio by itself says little about latency.</p>
 <p>One question now helps me read these diagrams. <strong>When I see a box labeled “sample,” what distribution is being sampled, and which network, if any, produced its parameters?</strong> A draw from an encoder, a draw from a prior, and the starting noise of a diffusion sampler can have identical tensor shapes while doing three different jobs.</p>
 <figure class="anim wide" id="A12" data-anim="A12">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A12-cap"></svg></div>
@@ -862,7 +865,7 @@ L_\beta=R+\beta K.
       <button type="button" data-why="Nothing says they got worse either. The two numbers are simply on different scales.">No. They got worse</button>
     </div>
     <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
-    <details class="quiz-ans"><summary>Show the answer</summary><p>The two loss scales are different. Re-evaluate the same checkpoint and batch with consistent reductions, and compare reconstructions before attributing any improvement to training.</p></details>
+    <details class="quiz-ans"><summary>Show the answer</summary><p>The two loss scales are different. Re-evaluate the same checkpoint and batch with the same reduction, and compare reconstructions before attributing any improvement to training.</p></details>
     <p class="small"><a href="#I10">Back to Lab I10</a> and open “Reduction bug”. <button type="button" class="link-btn quiz-retry" hidden>Try again</button></p>
   </div>
 
