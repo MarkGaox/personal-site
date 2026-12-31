@@ -88,7 +88,7 @@ export const A00 = {
 export const A01 = {
   duration: 12,
   keys: [
-    { t: 0, label: '四个同口径的量' },
+    { t: 0, label: '四个量，同一单位' },
     { t: 4, label: '写成三个分数' },
     { t: 8, label: '中间项相消 → 30/100' },
   ],
@@ -213,7 +213,7 @@ export const A03 = {
   keys: [
     { t: 0, label: '训练到 step 100' },
     { t: 5, label: '故障，回到 80' },
-    { t: 8, label: '重做到 110' },
+    { t: 8, label: '从 80 跑到 110' },
     { t: 12, label: '执行 130，净进展 110' },
   ],
   build(svg, P) {
@@ -241,9 +241,9 @@ export const A03 = {
     const ax2 = s('g', { class: 'axis' }, svg);
     for (const v of [0, 50, 100, 130]) { s('line', { x1: X(v), y1: yE + BH, x2: X(v), y2: yE + BH + 5 }, ax2); T(ax2, X(v), yE + BH + 19, String(v), 'lbl-tag', 'middle'); }
     const waitT = T(svg, X(130), yE - 10, '⏸ 恢复等待另计，不算 step 工作', 'lbl-tag', 'end');
-    const redoT = T(svg, X(115), yE + BH + 38, '重做 80→110', 'lbl-tag', 'middle');
+    const redoT = T(svg, X(115), yE + BH + 38, '从 80 跑到 110', 'lbl-tag', 'middle');
     const sum1 = T(svg, X0, 356, '执行的 step 工作 = 100 + 30 = 130', 'lbl-b');
-    const sum2 = T(svg, X0, 380, '净保留进展 = 110 · 差额 20 = 回滚后重做的工作，不能重复计入', 'lbl-b lbl-out');
+    const sum2 = T(svg, X0, 380, '净保留进展 = 110 · 多出的 20 = 80→100 算了两遍', 'lbl-b lbl-out');
     return (t) => {
       let p, e1w, e2w;
       if (t < 5) { p = 100 * lin(t, 0, 5); e1w = p; e2w = 0; }
@@ -270,7 +270,7 @@ export const A04 = {
   duration: 15,
   keys: [
     { t: 0, label: '三种保存间隔' },
-    { t: 5, label: '故障时的潜在回滚' },
+    { t: 5, label: '故障时平均重做多少' },
     { t: 9, label: '两项损耗相加' },
   ],
   build(svg, P) {
@@ -278,7 +278,7 @@ export const A04 = {
     const c = 1, m = 200;
     const X0 = 110, K = 5.5, BH = 22, ys = [58, 112, 166];
     const X = (v) => X0 + v * K;
-    T(svg, 20, 24, '0–80 分钟示意 · 每次同步保存 c = 1 min · 平均故障间隔 m = 200 min', 'lbl-s');
+    T(svg, 20, 24, '前 80 分钟示意 · 每次同步保存 c = 1 min · 平均故障间隔 m = 200 min', 'lbl-s');
     const taus = [10, 20, 40];
     const fails = [60, 52, 61]; // midpoint of one compute segment, i.e. τ/2 after the last save
     const rows = taus.map((tau, i) => {
@@ -346,14 +346,14 @@ export const A05 = {
     { t: 0, label: '串行：7 ms' },
     { t: 4, label: '确认依赖允许重叠' },
     { t: 5, label: '重新排程：4 ms' },
-    { t: 9, label: '理想分子 2 ms 不变' },
+    { t: 9, label: '理想耗时 2 ms 不变' },
   ],
   build(svg, P) {
     void P;
     const X0 = 150, K = 52, BH = 34, yC = 84, yM = 140, yI = 286;
     const X = (v) => X0 + v * K;
     T(svg, 20, 28, '同一个训练 step 的教学示例 · 单位：毫秒', 'lbl-s');
-    T(svg, 20, yC + 22, '计算 lane', 'lbl-b'); T(svg, 20, yM + 22, '通信 lane', 'lbl-b');
+    T(svg, 20, yC + 22, '计算', 'lbl-b'); T(svg, 20, yM + 22, '通信', 'lbl-b');
     rect(svg, X0, yC, 8 * K, BH, { class: 'track' }); rect(svg, X0, yM, 8 * K, BH, { class: 'track' });
     const comp = rect(svg, X0, yC, 0, BH, { rx: 4, class: 'f-prod' });
     const compT = T(svg, X(2), yC + 23, '计算 4 ms', 'lbl-b lbl-inv', 'middle');
@@ -373,12 +373,12 @@ export const A05 = {
     rect(banner, 150, 40, 330, 30, { rx: 15, class: 'banner' });
     T(banner, 315, 60, '✓ 本例两段数据独立，依赖允许重叠', 'lbl-b', 'middle');
     const ideal = s('g', {}, svg);
-    T(ideal, 20, yI + 18, '理想分子', 'lbl-b lbl-ideal');
+    T(ideal, 20, yI + 18, '理想耗时', 'lbl-b lbl-ideal');
     rect(ideal, X0, yI, 2 * K, 26, { rx: 3, class: 'f-ideal' });
     T(ideal, X(2) + 10, yI + 18, '2 ms：同一工作，重排前后不变', 'lbl-tag');
     const pg1 = T(svg, 20, 360, '串行：PG = 2 / 7 ≈ 28.57%', 'lbl-num');
     const pg2 = T(svg, 330, 360, '重叠：PG = 2 / 4 = 50%', 'lbl-num lbl-out');
-    const hid = T(svg, X(3) + 10, yM + 22, '← 与计算并行，被计算时间覆盖', 'lbl-tag lbl-em');
+    const hid = T(svg, X(3) + 10, yM + 22, '← 与计算同时进行，不增加总时长', 'lbl-tag lbl-em');
     return (t) => {
       const cw = 4 * prog(t, 0, 2, easeLin);
       const mw = 3 * prog(t, 2, 3.5, easeLin);

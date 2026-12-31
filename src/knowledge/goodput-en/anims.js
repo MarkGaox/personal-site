@@ -88,7 +88,7 @@ export const A00 = {
 export const A01 = {
   duration: 12,
   keys: [
-    { t: 0, label: 'Four quantities, one basis' },
+    { t: 0, label: 'Four quantities, one unit' },
     { t: 4, label: 'Write three fractions' },
     { t: 8, label: 'Middle terms cancel → 30/100' },
   ],
@@ -177,7 +177,7 @@ export const A02 = {
     s('line', { x1: X0, y1: 256, x2: X(10), y2: 256 }, ax);
     for (let h = 0; h <= 10; h += 2) { s('line', { x1: X(h), y1: 256, x2: X(h), y2: 262 }, ax); T(ax, X(h), 278, `${h} h`, 'lbl-tag', 'middle'); }
     const head = s('line', { x1: X0, y1: 48, x2: X0, y2: 252, class: 'playhead' }, svg);
-    T(svg, 20, 294, 'Grey hatching = waiting', 'lbl-tag');
+    T(svg, 20, 294, 'Gray hatching = waiting', 'lbl-tag');
     // counters
     const occT = T(svg, 20, 322, '', 'lbl-num');
     const occBar = rect(svg, 460, 310, 0, 14, { class: 'f-ready' }); rect(svg, 460, 310, 160, 14, { class: 'track-o' });
@@ -213,7 +213,7 @@ export const A03 = {
   keys: [
     { t: 0, label: 'Train to step 100' },
     { t: 5, label: 'Failure, back to 80' },
-    { t: 8, label: 'Redo up to 110' },
+    { t: 8, label: 'Run from 80 to 110' },
     { t: 12, label: 'Ran 130, net progress 110' },
   ],
   build(svg, P) {
@@ -241,9 +241,9 @@ export const A03 = {
     const ax2 = s('g', { class: 'axis' }, svg);
     for (const v of [0, 50, 100, 130]) { s('line', { x1: X(v), y1: yE + BH, x2: X(v), y2: yE + BH + 5 }, ax2); T(ax2, X(v), yE + BH + 19, String(v), 'lbl-tag', 'middle'); }
     const waitT = T(svg, X(130), yE - 10, '⏸ recovery wait counted separately', 'lbl-tag', 'end');
-    const redoT = T(svg, X(115), yE + BH + 38, 'redo 80→110', 'lbl-tag', 'middle');
+    const redoT = T(svg, X(115), yE + BH + 38, 'run 80→110', 'lbl-tag', 'middle');
     const sum1 = T(svg, X0, 356, 'Step work executed = 100 + 30 = 130', 'lbl-b');
-    const sum2 = T(svg, X0, 380, 'Net progress kept = 110 · the 20 gap is redone work, not new', 'lbl-b lbl-out');
+    const sum2 = T(svg, X0, 380, 'Net progress kept = 110 · the extra 20 = steps 80→100 run twice', 'lbl-b lbl-out');
     return (t) => {
       let p, e1w, e2w;
       if (t < 5) { p = 100 * lin(t, 0, 5); e1w = p; e2w = 0; }
@@ -270,7 +270,7 @@ export const A04 = {
   duration: 15,
   keys: [
     { t: 0, label: 'Three save intervals' },
-    { t: 5, label: 'Potential rollback on failure' },
+    { t: 5, label: 'Average rollback on failure' },
     { t: 9, label: 'Add the two losses' },
   ],
   build(svg, P) {
@@ -278,7 +278,7 @@ export const A04 = {
     const c = 1, m = 200;
     const X0 = 110, K = 5.5, BH = 22, ys = [58, 112, 166];
     const X = (v) => X0 + v * K;
-    T(svg, 20, 24, '0–80 min sketch · blocking save c = 1 min · MTBF m = 200 min', 'lbl-s');
+    T(svg, 20, 24, 'First 80 min · blocking save c = 1 min · MTBF m = 200 min', 'lbl-s');
     const taus = [10, 20, 40];
     const fails = [60, 52, 61]; // midpoint of one compute segment, i.e. τ/2 after the last save
     const rows = taus.map((tau, i) => {
@@ -346,7 +346,7 @@ export const A05 = {
     { t: 0, label: 'Serial: 7 ms' },
     { t: 4, label: 'Check dependencies allow overlap' },
     { t: 5, label: 'Reschedule: 4 ms' },
-    { t: 9, label: 'Ideal numerator stays 2 ms' },
+    { t: 9, label: 'Ideal time stays 2 ms' },
   ],
   build(svg, P) {
     void P;
@@ -378,7 +378,7 @@ export const A05 = {
     T(ideal, X(2) + 10, yI + 18, '2 ms: same work, unchanged by rescheduling', 'lbl-tag');
     const pg1 = T(svg, 20, 360, 'Serial: PG = 2 / 7 ≈ 28.57%', 'lbl-num');
     const pg2 = T(svg, 330, 360, 'Overlapped: PG = 2 / 4 = 50%', 'lbl-num lbl-out');
-    const hid = T(svg, X(3) + 10, yM + 22, '← hidden under compute', 'lbl-tag lbl-em');
+    const hid = T(svg, X(3) + 10, yM + 22, '← at the same time as compute', 'lbl-tag lbl-em');
     return (t) => {
       const cw = 4 * prog(t, 0, 2, easeLin);
       const mw = 3 * prog(t, 2, 3.5, easeLin);

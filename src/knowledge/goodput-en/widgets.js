@@ -552,7 +552,7 @@ export function initI09() {
     const [A, B] = plans;
     const va = c.f(A), vb = c.f(B);
     const win = va < vb ? 'A' : vb < va ? 'B' : null;
-    const verb = goal === 'exec' || goal === 'jct' ? 'is faster' : 'uses less';
+    const verb = goal === 'exec' || goal === 'jct' ? 'is faster' : 'is lower';
     out.innerHTML = `<p><strong>Comparing A and B by “${c.name}”:</strong></p>
       <dl><dt>A</dt><dd>${c.how(A)}</dd><dt>B</dt><dd>${c.how(B)}</dd></dl>
       <p>${win ? `Under these conditions, <b>plan ${win} ${verb}</b> (${fmt(Math.min(va, vb))} vs ${fmt(Math.max(va, vb))} ${c.u}). ` : 'The two are equal. '}Pick a different goal and the answer can change; there is no overall winner here.</p>
