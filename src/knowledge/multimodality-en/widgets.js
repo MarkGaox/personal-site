@@ -524,7 +524,7 @@ export function initI11() {
     });
     $$('[data-node="enc"]', box).forEach((n) => { $('text', n).textContent = 'Vision encoder'; });
     let verdict;
-    if (t === 'describe') verdict = '✓ Works: all three structures have a text output path. Describing an image only needs the visual information read in and text written out.';
+    if (t === 'describe') verdict = '✓ Works: all three structures have a text output path. To describe an image, a model only has to read the visual information and write text.';
     else if (!d.img) verdict = '✗ No image output path: this structure’s output side has only text tokens; adding a vision encoder only lets it read images. To generate images it needs an image generation module, or image tokens the model can predict plus a decoder.';
     else verdict = '✓ The structure has a complete image output path (lit up). This only checks whether the path exists, not generation quality.';
     info.innerHTML = `<p><strong>${d.n}</strong>: ${d.how}</p><p class="${verdict.startsWith('✓') ? 'ok' : 'bad'}">${verdict}</p>`;

@@ -305,7 +305,7 @@
 <p class="oneline">In one sentence: candidates no longer compete as a group, and each image-text pair is judged on its own as match or no match.</p>
 <p>CLIP uses softmax to compare all the candidates in a row or column. <a class="term" href="#g-siglip">SigLIP</a> scores each image-text pair separately, then uses <a class="term" href="#g-sigmoid">sigmoid</a>(s) = 1 ÷ (1 + exp(−s)) to turn the score s into a value between 0 and 1. Training treats this as binary classification. A matching pair should be close to 1 and a non-matching pair close to 0, and the <a class="term" href="#g-loss">loss</a> measures how far off the model is.</p>
 <p>Numbers make this clearer. Suppose the four scores in a row are 2.0, 0.5, −0.5 and −1.0. Softmax works on all four together and gives 0.738, 0.165, 0.061 and 0.037, which sum to 1 apart from rounding. Sigmoid takes 0.5 alone and gives 0.622, whatever the other three are. These scores have already been scaled, which is why they can go outside −1 to 1. CLIP divides the similarity by τ. SigLIP multiplies it by a learned factor and adds a learned bias.</p>
-<p>This is more than a different function. To compute the denominator of its softmax, CLIP needs every score in the row or column first. SigLIP can compute each pair on its own, so the work is more flexible to arrange and easier to split across chips. It still needs training data, positive and negative pairs, and compute, and the batch size still affects the result.</p>
+<p>This is more than a different function. To compute the denominator of its softmax, CLIP needs every score in the row or column first. SigLIP can compute each pair on its own, so the work is easier to schedule and to split across chips. It still needs training data, positive and negative pairs, and compute, and the batch size still affects the result.</p>
 <p>Now change 0.5 to 2.5. All four of CLIP’s probabilities change, to 0.360, 0.593, 0.030 and 0.018. In SigLIP only this pair moves, from 0.622 to 0.924, and the others stay put. This describes the calculation when the scores are fixed. In real training all the scores come from the same parameters, so one update can still move several SigLIP scores together.</p>
 <figure class="anim wide" id="A04" data-anim="A04">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A04-cap"></svg></div>
@@ -528,7 +528,7 @@
 <ul>
   <li><strong>Interleaved MRoPE:</strong> the earlier MRoPE assigned frequencies in blocks, so t, h and w each got one continuous band. If t gets only high frequencies, as in the animation below, two frames that are far apart are hard to tell apart. Now the three are interleaved, and each axis has dimensions from high to low frequency. Only the assignment of dimensions changes. The playback order of the video does not.</li>
   <li><strong>Explicit timestamps:</strong> a text marker with the time, such as &lt;3.0 seconds&gt;, is inserted before the visual tokens of each video segment. The model can read directly when that segment happens.</li>
-  <li><strong><a class="term" href="#g-deepstack">DeepStack</a>:</strong> the models in earlier sections feed only features from the end of the vision encoder into the language model, and only at its input. DeepStack also adds features from middle layers of the encoder to matching layers of the language model, so the fine detail in shallow layers can be used as well. The image is not read again, and the sequence does not get longer.</li>
+  <li><strong><a class="term" href="#g-deepstack">DeepStack</a>:</strong> the models in earlier sections feed only features from the end of the vision encoder into the language model, and only at its input. DeepStack also takes features from earlier layers of the encoder and adds them to matching layers of the language model, so the fine detail those layers hold can be used as well. The image is not read again, and the sequence does not get longer.</li>
   <li><strong>Training objective and context length:</strong> the losses of different samples are reweighted (see 4.12). The training <a class="term" href="#g-context">context</a>, meaning the length of sequence the model handles at once, grows step by step up to 256K tokens. Post-training then adds supervised fine-tuning, <a class="term" href="#g-distill">distillation</a> (learning from a stronger model’s outputs) and <a class="term" href="#g-rl">reinforcement learning</a> (adjusting behavior based on rewards).</li>
 </ul>
 <p>These changes address different problems. The animation here only shows how they work. It says nothing about how much accuracy improves.</p>
@@ -649,7 +649,7 @@
 <section id="s4-11" class="kb-sub">
 <h3><span class="sec-no">4.11</span>Why seeing images doesn’t mean drawing them</h3>
 <p class="oneline">In one sentence: understanding an image means pulling information out of it, and drawing one means turning information back into a complete picture.</p>
-<p>You can recognize “this is a cat” without remembering every hair. To draw a cat, you have to settle details such as color, shape and texture.</p>
+<p>You can recognize “this is a cat” without remembering every hair. To draw a cat, you have to decide on every detail of its color, shape and texture.</p>
 <p>A model that answers questions about images may have only text tokens on its output side. Adding a vision encoder does not let it output images. To make it draw, you can attach an image generation module. Or you can do what Chameleon does: have the model predict image IDs, then turn them into a picture with a decoder.</p>
 <p><a class="term" href="#g-diffusion">Diffusion</a> is one common way to generate images. It starts from pure noise and removes the noise step by step until a picture is left. A multimodal model does not have to use it. And “more unified” is not enough to say one approach is better than another. The <a class="term" href="#g-omni">omni models</a> mentioned in the lecture aim to accept and produce many modalities.</p>
 <div class="table-wrap">
@@ -779,7 +779,7 @@
   <div class="i13-cases"></div>
   <p class="lab-note">The cases and evidence are made up to practice the order of investigation.</p>
 </div>
-<p class="callout"><strong>Final exercise:</strong> in two minutes, explain “where the image comes in, how it is represented, how it is connected, how it is trained, and where the output comes out”. If you get stuck on a step, go back and rewatch the animation for that section.</p>
+<p class="callout"><strong>Final exercise:</strong> in two minutes, explain where the image enters the model, how it is represented, how it reaches the language model, how the model is trained, and what produces the output. If you get stuck on a step, go back and rewatch the animation for that section.</p>
 </section>
 
 <!-- ============ 6 REFERENCES ============ -->

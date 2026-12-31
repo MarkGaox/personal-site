@@ -1,6 +1,6 @@
 <div class="kb" lang="zh-CN">
 <p class="kb-dek">这篇从 CLIP、LLaVA 讲到 Qwen-VL 和 Chameleon，用尽量简单的话说清楚多模态模型怎么工作。你只需要听说过大语言模型，不需要学过计算机视觉。读完以后，你应该能跟着一张图走完它进入模型的全过程，说出每一步在做什么，也能解释为什么有些模型会看图，却不会画图。</p>
-<p class="kb-src">课程：<a href="https://cs336.stanford.edu/lectures/?trace=lecture_17">Stanford CS336 Lecture 17</a>。正文按这一讲的主题顺序展开。提到某个模型，是因为它代表一种做法，不是在给模型排名。动画场景、示意分数、玩具数据和预设问答都是为讲解编的，旁边会标“教学示意”或“预设示例”。</p>
+<p class="kb-src">课程：<a href="https://cs336.stanford.edu/lectures/?trace=lecture_17">Stanford CS336 Lecture 17</a>。正文按这一讲的主题顺序展开。提到某个模型，是因为它代表一种做法，不是在给模型排名。动画场景、示意分数、示例数据和预设问答都是为讲解编的，旁边会标“教学示意”或“预设示例”。</p>
 
 <nav class="kb-toc" aria-label="文章目录">
   <details class="kb-toc-d">
@@ -149,7 +149,7 @@
 <h2><span class="sec-no">3</span>TLDR：我学到了什么</h2>
 <p>读完后，你应该能用自己的话讲清楚：</p>
 <ul class="tldr">
-  <li><strong>图片 token 不一定是编号。</strong>在很多看图模型里，它是一串连续向量。</li>
+  <li><strong>图片 token 不一定是编号。</strong>在很多看图模型里，它是一个连续向量，也就是一串连续数值。</li>
   <li><strong>CLIP 学的是图文匹配。</strong>这和生成一段回答是不同的训练任务。</li>
   <li><strong>SigLIP 改的是图文学习目标。</strong>它把“在这一组候选里选谁”改成“这一对匹不匹配”。</li>
   <li><strong>让语言模型看图，需要连接和训练。</strong>只把图片接进去，模型还不会正确回答。</li>
@@ -529,7 +529,7 @@
   <li><strong>Interleaved MRoPE（交错的 MRoPE）：</strong>原来的 MRoPE 按块分配，t、h、w 各占一段连续的频率。像下面动画里那样，t 只分到高频，隔得很远的两帧就不好分辨。现在三者交错排列，每个轴从高频到低频都有。变的只是维度的分配，视频的播放顺序没有变。</li>
   <li><strong>显式时间戳：</strong>在每段视频的视觉 token 前面，插入一个写着时间的文字标记，比如 &lt;3.0 seconds&gt;。模型可以直接读到这一段发生在第几秒。</li>
   <li><strong><a class="term" href="#g-deepstack">DeepStack</a>：</strong>前面几节的做法，是只把视觉编码器末尾的特征从语言模型的入口送进去。DeepStack 还把编码器中间几层的特征，加到语言模型的对应层里，这样浅层的细节也能用上。原图没有反复读入，序列也没有变长。</li>
-  <li><strong>训练目标与上下文长度：</strong>给不同样本的损失重新加权（4.12 会讲），并逐步加长训练用的<a class="term" href="#g-context">上下文</a>，也就是模型一次能处理的序列，最长到 256K token。之后的后训练阶段还包括监督微调、<a class="term" href="#g-distill">蒸馏</a>（让模型学习更强模型的输出）和<a class="term" href="#g-rl">强化学习</a>（按奖励调整行为）。</li>
+  <li><strong>训练目标与上下文长度：</strong>给不同样本的损失重新加权（4.12 会讲），并逐步加长训练用的<a class="term" href="#g-context">上下文</a>，也就是模型一次能处理的序列，最长到 256K token。预训练结束后，还有监督微调、<a class="term" href="#g-distill">蒸馏</a>（让模型学习更强模型的输出）和<a class="term" href="#g-rl">强化学习</a>（按奖励调整行为）。</li>
 </ul>
 <p>这几项改动解决的是不同环节的问题。这里的动画只演示做法，不能说明正确率提高了多少。</p>
 <figure class="anim wide" id="A09" data-anim="A09">
@@ -609,7 +609,7 @@
 <figure class="anim wide" id="A10" data-anim="A10">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A10-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A10-cap"><span class="fig-no">动画 A10 · 18 秒</span>图片经编码器得到 4×4 连续特征；其中一个特征点移进二维码本平面，比较距离后吸附到最近的 #5；所有位置都换成编号后，解码器重建出有损的图片。最后反向演示生成：文字前缀之后逐个预测图像编号，再交给解码器。预测编号和解码图片是两个步骤。<span class="flag">教学示意：码本只画 8 项</span></figcaption>
+  <figcaption id="A10-cap"><span class="fig-no">动画 A10 · 18 秒</span>编码器从图片得到 4×4 个连续特征。其中一个特征点移到画着码本的平面上，比较距离后，归到最近的 #5。所有位置都换成编号以后，解码器再还原图片，但会丢掉一些细节。最后一段演示生成，方向正好相反：文字前缀之后逐个预测图像编号，再交给解码器。预测编号和解码图片是两个步骤。<span class="flag">教学示意：码本只画 8 项</span></figcaption>
 </figure>
 <div class="lab" id="I10">
   <h4 class="lab-h"><span class="lab-no">动手 I10</span>拖动特征点，看最近的码本编号</h4>
@@ -630,7 +630,7 @@
       <p class="small">码本越大，最近的码本项通常越近，量化误差越小；但编号种类也越多。</p>
     </div>
   </div>
-  <p class="lab-note">码本向量是训练中学出来的，不是人工的物体词典。这里的二维点只是玩具例子，距离不能当作真实图像质量指标。</p>
+  <p class="lab-note">码本向量是训练中学出来的，不是人工的物体词典。这里的二维点只是简化的例子，不能用这个距离衡量真实图片的质量。</p>
 </div>
 <div class="quiz" data-explain="8192 是码本里可选向量（编号种类）的数量；1024 是在 512×512 这个设置下，每张图片被表示成的 token 序列长度。">
   <p class="quiz-q">Chameleon 设置里的 8192 和 1024 分别表示什么？</p>
@@ -699,7 +699,7 @@
     <g data-node="img"><rect x="510" y="176" width="76" height="22" rx="6" class="i11-n i11-out"/><text x="548" y="192" text-anchor="middle" class="lbl-tag">图片输出</text></g>
   </svg>
   <div class="i11-info lab-panel" aria-live="polite"></div>
-  <p class="lab-note">判断由预设的规则给出，只看输出路径是否存在，不模拟模型质量。</p>
+  <p class="lab-note">这里按预设的规则判断，只看有没有对应的输出路径，不涉及生成质量。</p>
 </div>
 <div class="quiz" data-explain="不能。视觉编码器只解决“读进来”。要输出图片，还需要相应的输出表示（例如可预测的图像 token 和解码器）或专门的图像生成模块。">
   <p class="quiz-q">给语言模型加上视觉编码器，它就能生成图像了吗？</p>
@@ -744,13 +744,13 @@
       <button type="button" data-v="sample" aria-pressed="true">按样本平均</button>
       <button type="button" data-v="token">按 token 平均</button>
     </div>
-    <button type="button" class="btn i12-reset">恢复玩具数据</button>
+    <button type="button" class="btn i12-reset">恢复示例数据</button>
   </div>
   <div class="i12-out lab-panel" aria-live="polite"></div>
-  <p class="lab-note">默认数据下：按样本平均 = 1.5；按 token 平均 = 210/110 ≈ 1.91。这个玩具例子只说明两种平均方式的差别，不是 Qwen3-VL 的损失公式，也没有实现它的平方根加权。</p>
+  <p class="lab-note">默认数据下：按样本平均 = 1.5；按 token 平均 = 210/110 ≈ 1.91。这个小例子只说明两种平均方式的差别，不是 Qwen3-VL 的损失公式，也没有实现它的平方根加权。</p>
 </div>
 <div class="quiz" data-explain="不一定。输入里的图片 token 主要是给模型参考的条件。哪些 token 参与损失，要看训练目标与损失掩码，通常只有被监督的输出部分计入。">
-  <p class="quiz-q">一个样本的输入里有很多图片 token，是否这些 token 都参与答案预测的损失？</p>
+  <p class="quiz-q">一个样本的输入里有很多图片 token，它们都会算进损失吗？</p>
   <div class="quiz-opts" role="group" aria-label="选项">
     <button type="button" data-why="输入长度和受监督 token 数是两回事。">是，输入越长损失项越多</button>
     <button type="button" data-correct>不一定，要看训练目标与损失掩码</button>
