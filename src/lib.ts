@@ -14,8 +14,8 @@ export async function getPosts(): Promise<Post[]> {
   return posts.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 }
 
-export function formatDate(d: Date, style: 'long' | 'short' = 'long') {
-  return d.toLocaleDateString('en-US', style === 'long'
+export function formatDate(d: Date, style: 'long' | 'short' = 'long', lang: Lang = 'en') {
+  return d.toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US', style === 'long'
     ? { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }
     : { month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
@@ -33,6 +33,28 @@ export function url(path = '/') {
 
 export const LANGS = { en: 'English', zh: '中文' } as const;
 export type Lang = keyof typeof LANGS;
+export const LANG_CODES = Object.keys(LANGS) as Lang[];
+export const HTML_LANG: Record<Lang, string> = { en: 'en', zh: 'zh-CN' };
+
+// An article is one piece of writing with an edition per language. A post without a
+// translation stands in for both, so every reader sees every article exactly once.
+export interface Article { date: Date; tags: string[]; editions: Record<Lang, Post> }
+
+export function toArticles(posts: Post[]): Article[] {
+  const byId = new Map(posts.map((p) => [p.id, p]));
+  const seen = new Set<string>();
+  const articles: Article[] = [];
+  for (const post of posts) {
+    if (seen.has(post.id)) continue;
+    const other = (post.data.translation && byId.get(post.data.translation)) || post;
+    seen.add(post.id).add(other.id);
+    const [en, zh] = post.data.lang === 'en' ? [post, other] : [other, post];
+    articles.push({ date: post.data.date, tags: post.data.tags, editions: { en, zh } });
+  }
+  return articles;
+}
+
+export const getArticles = async () => toArticles(await getPosts());
 
 // URL for a tag's page. Tags may contain non-ASCII characters.
 export function tagUrl(tag: string) {
@@ -40,8 +62,8 @@ export function tagUrl(tag: string) {
 }
 
 // Every tag in use, most used first, then alphabetical.
-export function getTags(posts: Post[]) {
+export function getTags(articles: Article[]) {
   const counts = new Map<string, number>();
-  for (const p of posts) for (const t of p.data.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
+  for (const a of articles) for (const t of a.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag, count]) => ({ tag, count }));
 }

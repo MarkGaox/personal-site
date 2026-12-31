@@ -2,25 +2,26 @@
 import Base from '../../../layouts/Base.astro';
 import Icon from '../../../components/Icon.astro';
 import PostRow from '../../../components/PostRow.astro';
-import { getPosts, getTags, url, type Post } from '../../../lib';
+import T from '../../../components/T.astro';
+import { getArticles, getTags, url, type Article } from '../../../lib';
 
 export async function getStaticPaths() {
-  const posts = await getPosts();
-  return getTags(posts).map(({ tag }) => ({
+  const articles = await getArticles();
+  return getTags(articles).map(({ tag }) => ({
     params: { tag },
-    props: { tag, posts: posts.filter((p) => p.data.tags.includes(tag)) },
+    props: { tag, articles: articles.filter((a) => a.tags.includes(tag)) },
   }));
 }
 
-interface Props { tag: string; posts: Post[] }
-const { tag, posts } = Astro.props;
+interface Props { tag: string; articles: Article[] }
+const { tag, articles } = Astro.props;
 ---
 <Base title={`#${tag}`} description={`Posts tagged #${tag}.`}>
-  <a class="back" href={url('/blog/tags/')} data-reveal style="--i: 0"><Icon name="back" /> All tags</a>
+  <a class="back" href={url('/blog/tags/')} data-reveal style="--i: 0"><Icon name="back" /> <T en="All tags" zh="全部标签" /></a>
   <h1 data-reveal style="--i: 1">#{tag}</h1>
-  <p class="lead muted" data-reveal style="--i: 2">{posts.length} post{posts.length === 1 ? '' : 's'}. <a href={url(`/blog/?tag=${encodeURIComponent(tag)}`)}>Filter on the Writing page</a> to combine with a language.</p>
+  <p class="lead muted" data-reveal style="--i: 2"><T en={`${articles.length} post${articles.length === 1 ? '' : 's'}.`} zh={`${articles.length} 篇文章。`} /></p>
   <ul class="rows" data-reveal style="--i: 3">
-    {posts.map((p) => <PostRow post={p} />)}
+    {articles.map((a) => <PostRow article={a} />)}
   </ul>
 </Base>
 

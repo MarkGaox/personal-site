@@ -2,9 +2,11 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import { site } from '../site';
-import { getPosts, formatDate, url } from '../lib';
+import T from '../components/T.astro';
+import PostRow from '../components/PostRow.astro';
+import { getArticles, url } from '../lib';
 
-const posts = (await getPosts()).slice(0, 6);
+const articles = (await getArticles()).slice(0, 6);
 ---
 <Base>
   <header class="hero">
@@ -13,8 +15,8 @@ const posts = (await getPosts()).slice(0, 6);
         <span class="orb" aria-hidden="true"><i></i><i></i><i></i></span>
       )}
     </div>
-    <h1 data-reveal style="--i: 1">Hey, I’m {site.firstName}.</h1>
-    <p class="intro" data-reveal style="--i: 2">{site.intro}</p>
+    <h1 data-reveal style="--i: 1"><T en={`Hey, I’m ${site.firstName}.`} zh={`你好，我是 ${site.firstName}。`} /></h1>
+    <p class="intro" data-reveal style="--i: 2"><T {...site.intro} /></p>
     <ul class="socials" data-reveal style="--i: 3">
       {site.links.map((l) => (
         <li>
@@ -29,27 +31,20 @@ const posts = (await getPosts()).slice(0, 6);
   <section class="section" data-reveal style="--i: 4" data-tabs>
     <div class="tabs" role="tablist" aria-label="Sections">
       <span class="pill" aria-hidden="true"></span>
-      <button role="tab" id="tab-writing" aria-controls="panel-writing" aria-selected="true">Writing</button>
-      <button role="tab" id="tab-projects" aria-controls="panel-projects" aria-selected="false" tabindex="-1">Projects</button>
-      <button role="tab" id="tab-stack" aria-controls="panel-stack" aria-selected="false" tabindex="-1">Stack</button>
+      <button role="tab" id="tab-writing" aria-controls="panel-writing" aria-selected="true"><T en="Writing" zh="文章" /></button>
+      <button role="tab" id="tab-projects" aria-controls="panel-projects" aria-selected="false" tabindex="-1"><T en="Projects" zh="项目" /></button>
+      <button role="tab" id="tab-stack" aria-controls="panel-stack" aria-selected="false" tabindex="-1"><T en="Stack" zh="技术栈" /></button>
     </div>
 
     <div class="panel" role="tabpanel" id="panel-writing" aria-labelledby="tab-writing">
-      {posts.length === 0 ? (
+      {articles.length === 0 ? (
         <p class="muted">Nothing published yet. The first post is on its way.</p>
       ) : (
         <ul class="rows">
-          {posts.map((p) => (
-            <li>
-              <a href={url(`/blog/${p.id}/`)}>
-                <span class="t">{p.data.title}</span>
-                <time class="d" datetime={p.data.date.toISOString()}>{formatDate(p.data.date, 'short')}</time>
-              </a>
-            </li>
-          ))}
+          {articles.map((a) => <PostRow article={a} brief />)}
         </ul>
       )}
-      <a class="more" href={url('/blog/')}>All writing <Icon name="arrow" /></a>
+      <a class="more" href={url('/blog/')}><T en="All writing" zh="全部文章" /> <Icon name="arrow" /></a>
     </div>
 
     <div class="panel" role="tabpanel" id="panel-projects" aria-labelledby="tab-projects">
@@ -61,7 +56,7 @@ const posts = (await getPosts()).slice(0, 6);
                 <span class="card-name">{p.name}</span>
                 <Icon name="arrow" />
               </span>
-              <span class="card-blurb">{p.blurb}</span>
+              <span class="card-blurb"><T {...p.blurb} /></span>
             </a>
           </li>
         ))}
@@ -100,7 +95,9 @@ const posts = (await getPosts()).slice(0, 6);
       });
     });
     select(tabs[0]);
-    document.fonts?.ready.then(() => select(tabs.find((t) => t.tabIndex === 0)!));
+    const remeasure = () => select(tabs.find((t) => t.tabIndex === 0)!);
+    document.fonts?.ready.then(remeasure);
+    document.addEventListener('langchange', remeasure);
   }
 </script>
 

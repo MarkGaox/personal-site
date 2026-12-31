@@ -31,7 +31,11 @@ When it's ready, set `draft: false` (or remove the line), commit, and push to `m
 
 ## Languages and tags
 
-Each post sets `lang: en` or `lang: zh`. The Writing page has an All / 中文 / English switch (remembered per reader) and a row of tag chips; both filter the list in place and are reflected in the URL, e.g. `/blog/?lang=zh&tag=cs336`. Every tag also has its own page at `/blog/tags/<tag>/`, and `/blog/tags/` lists them all. Keep tags lowercase and hyphenated.
+Each post sets `lang: en` or `lang: zh`. An article written in both languages is two files that name each other in `translation:`; the site treats them as one article. It appears once in every list, its page has an English / 中文 switch that keeps the reader at the same section (so both files must use the same section ids), and older/newer links stay in the language being read. An article with one language shows up for everyone.
+
+The language button in the dock switches the home page, lists, and tag pages, and the choice is remembered. Interface text lives in `<T en="…" zh="…" />`; the home page text in `src/site.ts` has an `en` and a `zh` version. There is one feed per language: `/rss.xml` and `/rss-zh.xml`.
+
+The Writing page has a row of tag chips that filter the list and are reflected in the URL, e.g. `/blog/?lang=zh&tag=cs336`. Every tag also has its own page at `/blog/tags/<tag>/`, and `/blog/tags/` lists them all. Keep tags lowercase and hyphenated, and use the same tags in both languages.
 
 ## Comments
 
@@ -85,4 +89,4 @@ English editions live in `src/knowledge/<name>-en/`: full copies of the Chinese 
 string translated (prose, animation labels, labs). SVG labels have fixed coordinates, so an English
 label that is wider than the Chinese one must be shortened; check the ≤640px view, where label fonts
 are bumped. Link the two posts with `translation: <other post id>` in each post's frontmatter; the
-post header then shows a "Read in English" / "阅读中文版" link.
+post header then shows an English / 中文 switch.

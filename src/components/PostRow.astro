@@ -1,25 +1,26 @@
 ---
-import { formatDate, url, LANGS, type Post } from '../lib';
+// One article, listed once. Both titles are in the page; CSS shows the reader's language.
+import { formatDate, url, LANG_CODES, HTML_LANG, type Article } from '../lib';
 
-interface Props { post: Post }
-const { post } = Astro.props;
-const { title, summary, date, tags, lang } = post.data;
+interface Props { article: Article; brief?: boolean }
+const { article, brief = false } = Astro.props;
 ---
-<li data-lang={lang} data-tags={tags.join(' ')}>
-  <a href={url(`/blog/${post.id}/`)}>
-    <span class="t">
-      {title}
-      {summary && <span class="s">{summary}</span>}
-      <span class="tagline">
-        <span class="lang-badge">{LANGS[lang]}</span>
-        {tags.map((t) => <span>#{t}</span>)}
-      </span>
-    </span>
-    <time class="d" datetime={date.toISOString()}>{formatDate(date, 'short')}</time>
-  </a>
+<li data-tags={article.tags.join(' ')}>
+  {LANG_CODES.map((l) => {
+    const post = article.editions[l];
+    return (
+      <a href={url(`/blog/${post.id}/`)} data-only={l} lang={HTML_LANG[post.data.lang]}>
+        <span class="t">
+          {post.data.title}
+          {!brief && post.data.summary && <span class="s">{post.data.summary}</span>}
+          {!brief && <span class="tagline">{article.tags.map((t) => <span>#{t}</span>)}</span>}
+        </span>
+        <time class="d" datetime={article.date.toISOString()}>{formatDate(article.date, 'short', l)}</time>
+      </a>
+    );
+  })}
 </li>
 
 <style>
   .tagline { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; margin-top: 0.4rem; font-size: 0.8rem; font-weight: 400; color: var(--faint); }
-  .lang-badge { color: var(--muted); font-weight: 500; }
 </style>
