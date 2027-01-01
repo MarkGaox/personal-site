@@ -75,7 +75,7 @@ export function initQuizzes(root = document) {
   showScore();
 }
 
-/* ================= derivation stepper (4.7) ================= */
+/* ================= derivation stepper (section 7) ================= */
 export function initDeriv() {
   const box = $('#deriv'); if (!box) return;
   const steps = $$('.deriv-steps > li', box);
@@ -117,7 +117,7 @@ export function initI00() {
     T(svg, 164, 106, gen ? '已知：开关 → 要问：像素' : '已知：像素 → 要问：开关', 'tag', 'middle');
     panel.innerHTML = gen
       ? '<p><strong>生成一帧。</strong>开关已知，问题从左往右问：像素出现每种读数的可能性有多大？这就是似然 <b>p(x | z)</b>。灯开着时，像素有 80% 的时候读数为「亮」。</p>'
-      : '<p><strong>解释这一帧。</strong>像素已知，开关被遮住，问题反过来问：开关处于每种状态的可能性有多大？这就是后验 <b>p(z | x)</b>。4.5 节会用数帧的办法把它算出来。</p>';
+      : '<p><strong>解释这一帧。</strong>像素已知，开关被遮住，问题反过来问：开关处于每种状态的可能性有多大？这就是后验 <b>p(z | x)</b>。第 5 节会用数帧的办法把它算出来。</p>';
   };
   segmented($('.seg-ctl', box), draw);
   draw('gen');
@@ -329,7 +329,7 @@ export function initI06() {
       <tr><th scope="row">证据 p(x = 1)，也就是分母</th>${on ? '<td class="num" colspan="2">0.16 + 0.08 = 0.24</td>' : cov}</tr>
       <tr><th scope="row" class="c-post">后验 p(z | x = 1)</th>${on ? '<td class="num">0.6667</td><td class="num">0.3333</td>' : cov}</tr>
       <tr><th scope="row" class="c-q">编码器 q(z | x = 1)</th><td class="num">0.6</td><td class="num">0.4</td></tr></tbody></table></div>
-      <p class="small">q 的用处：在 4.7 节估计目标函数时，它提供我们取平均所用的分布。在 q 下对似然取平均得到 0.6 × 0.8 + 0.4 × 0.1 = 0.52，这不是证据 0.24。一般来说，这个平均值并不能还原出证据。</p>`;
+      <p class="small">q 的用处：在第 7 节估计目标函数时，它提供我们取平均所用的分布。在 q 下对似然取平均得到 0.6 × 0.8 + 0.4 × 0.1 = 0.52，这不是证据 0.24。一般来说，这个平均值并不能还原出证据。</p>`;
   };
   const drawGrid = (d) => {
     grid.innerHTML = `<p><span class="scope">朴素网格</span> ${d} 个坐标 × 每个 10 个值 = 10<sup>${d}</sup> = <b>${C.gridPoints(+d)}</b> 个需要计算的网格点。</p><p class="small">这数的是暴力网格的格子数，不是 VAE 需要的样本数；VAE 通常每一步对每张图像只采样一个 z。</p>`;

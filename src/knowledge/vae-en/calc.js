@@ -16,7 +16,7 @@ export function klTerms(a, b) {
 }
 export const D = (a, b) => klTerms(a, b).total;
 
-/* ---------- 4.2 expectation ---------- */
+/* ---------- section 2 expectation ---------- */
 export const PRESET_TOSSES = ['H', 'H', 'H', 'T', 'H', 'H', 'H', 'H', 'T', 'H'];
 export const PAYOUT = { H: 10, T: 0 };
 export const expectedPayout = (pH) => pH * PAYOUT.H + (1 - pH) * PAYOUT.T;
@@ -25,7 +25,7 @@ export function runningMeans(tosses) {
   return tosses.map((u, i) => { sum += PAYOUT[u]; return sum / (i + 1); });
 }
 
-/* ---------- 4.3 log loss ---------- */
+/* ---------- section 3 log loss ---------- */
 export const FAIR_TEN = ['H', 'H', 'H', 'H', 'H', 'T', 'T', 'T', 'T', 'T'];
 export const logLoss = (prob) => (prob === 0 ? Infinity : -ln(prob));
 /** Average log loss on a list of outcomes when the predictor says heads with probability qH. */
@@ -37,7 +37,7 @@ export function avgLogLoss(outcomes, qH) {
 export const entropy = (p) => -(xlnxy(p, 1) + xlnxy(1 - p, 1));
 export const crossEntropy = (p, q) => (p === 0 ? 0 : p * logLoss(q)) + (p === 1 ? 0 : (1 - p) * logLoss(1 - q));
 
-/* ---------- 4.5 one bright pixel ---------- */
+/* ---------- section 5 one bright pixel ---------- */
 export const PRIOR_ON = 0.2;       // p(z = 1)
 export const BRIGHT_IF_ON = 0.8;   // p(x = 1 | z = 1)
 export const BRIGHT_IF_OFF = 0.1;  // p(x = 1 | z = 0)
@@ -61,7 +61,7 @@ export const LOG_EVIDENCE = ln(EVIDENCE);                   // −1.427116…
 /** Number of points in a grid with ten values per latent coordinate, as text (10^d overflows nothing this way). */
 export const gridPoints = (d) => (d <= 9 ? (10 ** d).toLocaleString('en-US') : `10^${d}`);
 
-/* ---------- 4.7 the two KLs, on the bright frame ---------- */
+/* ---------- section 7 the two KLs, on the bright frame ---------- */
 /** a = q(z = 1 | x = 1). R: expected reconstruction NLL; K: KL to the prior; G: KL to the posterior. */
 export function brightFrame(a) {
   const R = -a * ln(BRIGHT_IF_ON) - (1 - a) * ln(BRIGHT_IF_OFF);
@@ -70,7 +70,7 @@ export function brightFrame(a) {
   return { a, R, K, G, loss: R + K, elbo: -R - K, logEvidence: LOG_EVIDENCE };
 }
 
-/* ---------- 4.11 beta ---------- */
+/* ---------- section 11 beta ---------- */
 export function betaLoss(a, beta) {
   const { R, K } = brightFrame(a);
   return { R, K, loss: R + beta * K };
@@ -79,7 +79,7 @@ export function betaLoss(a, beta) {
 export const betaOptimum = (beta) => 1 / (1 + 4 * Math.pow(8, -1 / beta));
 export const betaSlope = (a, beta) => -ln(8) + beta * ln((4 * a) / (1 - a));
 
-/* ---------- 4.8 the Gaussian sensor: p(z) = N(0,1), p(x|z) = N(z,1), observed x = 2 ---------- */
+/* ---------- section 8 the Gaussian sensor: p(z) = N(0,1), p(x|z) = N(z,1), observed x = 2 ---------- */
 export const X_OBS = 2;
 export const POST_MU = 1, POST_VAR = 0.5;
 export const NLL_EVIDENCE = 1 + 0.5 * ln(4 * Math.PI);      // −ln p(x = 2), x ~ N(0, 2)
@@ -92,7 +92,7 @@ export function gaussFrame(mu, sigma) {
 }
 export const normalPdf = (x, mu, sigma) => Math.exp(-0.5 * ((x - mu) / sigma) ** 2) / (sigma * Math.sqrt(2 * Math.PI));
 
-/* ---------- 4.9 / 4.10 one reparameterized draw ---------- */
+/* ---------- section 9 / section 10 one reparameterized draw ---------- */
 export function oneDraw(mu, sigma, eps) {
   const z = mu + sigma * eps;
   const d = z - X_OBS;                                       // ∂ℓ/∂z
@@ -135,7 +135,7 @@ export function estimateLoss(mu, sigma, epsList) {
   return { n: epsList.length, recon, K, loss: recon + K };
 }
 
-/* ---------- 4.10 reductions, 4.12 sizes ---------- */
+/* ---------- section 10 reductions, section 12 sizes ---------- */
 export const IMG_ENTRIES_64 = 3 * 64 * 64;                   // 12,288
 export const IMG_ENTRIES_512 = 3 * 512 * 512;                // 786,432
 export const LATENT_ENTRIES = 4 * 64 * 64;                   // 16,384

@@ -12,34 +12,46 @@
   <details class="kb-toc-d">
     <summary>Contents</summary>
     <ol>
-      <li><a href="#s1">1 Summary</a></li>
-      <li><a href="#s2">2 Glossary</a></li>
-      <li><a href="#s3">3 TLDR: what I learned</a></li>
-      <li><a href="#s4">4 Deep dive</a>
+      <li><a href="#s1">Summary</a></li>
+      <li><a href="#s3">What I learned</a></li>
+      <li class="toc-main toc-gap"><a href="#s4">Three tools for probabilities</a>
         <ol>
-          <li><a href="#s4-1">4.1 What do I feed the decoder?</a></li>
-          <li><a href="#s4-2">4.2 The expectation sign</a></li>
-          <li><a href="#s4-3">4.3 Why a logarithm in the loss?</a></li>
-          <li><a href="#s4-4">4.4 The cost of a wrong prediction</a></li>
-          <li><a href="#s4-5">4.5 One bright pixel</a></li>
-          <li><a href="#s4-6">4.6 Where the encoder enters</a></li>
-          <li><a href="#s4-7">4.7 Where did the x go?</a></li>
-          <li><a href="#s4-8">4.8 From a switch to a Gaussian</a></li>
-          <li><a href="#s4-9">4.9 Gradients through a sample</a></li>
-          <li><a href="#s4-10">4.10 A training step by calculator</a></li>
-          <li><a href="#s4-11">4.11 How much may the encoder remember?</a></li>
-          <li><a href="#s4-12">4.12 When can I leave the encoder out?</a></li>
+          <li><a href="#s4-1">1 What do I feed the decoder?</a></li>
+          <li><a href="#s4-2">2 The expectation sign</a></li>
+          <li><a href="#s4-3">3 Why a logarithm in the loss?</a></li>
+          <li><a href="#s4-4">4 The cost of a wrong prediction</a></li>
         </ol>
       </li>
-      <li><a href="#s5">5 Final exercises</a></li>
-      <li><a href="#s6">6 References</a></li>
+      <li class="toc-main"><a href="#part-2">Deriving the two loss terms</a>
+        <ol>
+          <li><a href="#s4-5">5 One bright pixel</a></li>
+          <li><a href="#s4-6">6 Where the encoder enters</a></li>
+          <li><a href="#s4-7">7 Where did the x go?</a></li>
+        </ol>
+      </li>
+      <li class="toc-main"><a href="#part-3">Working through one training step</a>
+        <ol>
+          <li><a href="#s4-8">8 From a switch to a Gaussian</a></li>
+          <li><a href="#s4-9">9 Gradients through a sample</a></li>
+          <li><a href="#s4-10">10 A training step by calculator</a></li>
+        </ol>
+      </li>
+      <li class="toc-main"><a href="#part-4">What the encoder keeps, and when to skip it</a>
+        <ol>
+          <li><a href="#s4-11">11 How much may the encoder remember?</a></li>
+          <li><a href="#s4-12">12 When can I leave the encoder out?</a></li>
+        </ol>
+      </li>
+      <li class="toc-gap"><a href="#s5">Final exercises</a></li>
+      <li><a href="#s2">Glossary</a></li>
+      <li><a href="#s6">References</a></li>
     </ol>
   </details>
 </nav>
+<p class="small">Words with a dotted underline link to the <a href="#s2">glossary</a> near the end.</p>
 
-<!-- ============ 1 SUMMARY ============ -->
 <section id="s1" class="kb-sec">
-<h2><span class="sec-no">1</span>Summary</h2>
+<h2>Summary</h2>
 <p>Imagine a camera with a single pixel pointed at a light. The pixel reads bright. Was the light on?</p>
 <p>Maybe. A reflection can light up the pixel. An obstruction can hide the light. Even for a camera this small, asking “what could have produced this image?” has more than one plausible answer.</p>
 <p>With the numbers we’ll use, the light is on in 20% of all frames. Among frames with a bright pixel, it’s on in about 67%. Now imagine an encoder: a network that looks at the pixel and answers with the probability that the light is on. Say it sees a bright pixel and answers 90%. A VAE scores that answer partly on reconstruction, meaning how well the proposed light state explains the pixel. On that score alone, 90% beats 67%. <strong>But 90% is also more confident than the evidence warrants.</strong></p>
@@ -74,49 +86,12 @@
   <h4 class="lab-h"><span class="lab-no">Lab I00</span>Inspect the two directions</h4>
   <p class="small">Follow a frame from the switch to the sensor. Then cover the switch and try to infer its state from the pixel.</p>
   <div class="lab-ui"></div>
-  <p class="lab-note">The encoder \(q\) is a learned approximation that we only introduce in 4.6. Neither direction here involves it yet.</p>
+  <p class="lab-note">The encoder \(q\) is a learned approximation that we only introduce in section 6. Neither direction here involves it yet.</p>
 </div>
 </section>
 
-<!-- ============ 2 GLOSSARY ============ -->
-<section id="s2" class="kb-sec">
-<h2><span class="sec-no">2</span>Glossary</h2>
-<p>One sentence per term. Every term with a dotted underline in the text links here, and “Back to text” returns you to the paragraph you came from.</p>
-<div class="gl-tools">
-  <label for="glossary-search">Search terms</label>
-  <input id="glossary-search" type="search" placeholder="e.g. prior, ELBO, entropy" autocomplete="off">
-  <span id="glossary-count" class="small" aria-live="polite"></span>
-</div>
-<div class="table-wrap">
-<table id="glossary" class="data gl">
-  <thead><tr><th scope="col">Term</th><th scope="col">What it means here</th><th scope="col">Section</th></tr></thead>
-  <tbody>
-    <tr id="g-observation"><th scope="row">Observation \(x\)</th><td>The value the camera recorded.</td><td><a href="#s4-1">4.1</a></td></tr>
-    <tr id="g-latent"><th scope="row">Latent variable \(z\)</th><td>Something the model uses to explain the observation, hidden from us.</td><td><a href="#s4-1">4.1</a></td></tr>
-    <tr id="g-distribution"><th scope="row">Distribution</th><td>A rule assigning probabilities to outcomes or regions.</td><td><a href="#s4-2">4.2</a></td></tr>
-    <tr id="g-expectation"><th scope="row">Expectation \(\mathbb E\)</th><td>An average weighted by how often each outcome occurs.</td><td><a href="#s4-2">4.2</a></td></tr>
-    <tr id="g-nll"><th scope="row">Negative log-likelihood (NLL)</th><td>The score \(-\ln p\) assigned to an observed outcome, also called log loss. Lower is better.</td><td><a href="#s4-3">4.3</a></td></tr>
-    <tr id="g-entropy"><th scope="row">Entropy</th><td>Expected log loss when we score outcomes with the very distribution that produces them.</td><td><a href="#s4-3">4.3</a></td></tr>
-    <tr id="g-xent"><th scope="row">Cross-entropy</th><td>Expected log loss under the distribution that produces the outcomes, when we score with the predictor we’re evaluating.</td><td><a href="#s4-3">4.3</a></td></tr>
-    <tr id="g-kl"><th scope="row">KL divergence</th><td>The extra average log loss from using one distribution in place of another, written \(D_{\rm KL}(P\|Q)\). The average is taken under the distribution on the left.</td><td><a href="#s4-4">4.4</a></td></tr>
-    <tr id="g-prior"><th scope="row">Prior \(p(z)\)</th><td>What the model assumes about the hidden state before seeing a frame.</td><td><a href="#s4-5">4.5</a></td></tr>
-    <tr id="g-likelihood"><th scope="row">Likelihood \(p_\theta(x\mid z)\)</th><td>How well a candidate hidden state explains the observed frame.</td><td><a href="#s4-5">4.5</a></td></tr>
-    <tr id="g-evidence"><th scope="row">Evidence \(p_\theta(x)\)</th><td>The probability or density the model assigns to the frame, averaging over hidden states weighted by the prior.</td><td><a href="#s4-5">4.5</a></td></tr>
-    <tr id="g-posterior"><th scope="row">Posterior \(p_\theta(z\mid x)\)</th><td>The model’s updated distribution over hidden states given the frame.</td><td><a href="#s4-5">4.5</a></td></tr>
-    <tr id="g-encoder"><th scope="row">Encoder \(q_\phi(z\mid x)\)</th><td>A learned approximation to that posterior.</td><td><a href="#s4-6">4.6</a></td></tr>
-    <tr id="g-decoder"><th scope="row">Decoder</th><td>The network specifying the observation distribution given a latent value.</td><td><a href="#s4-6">4.6</a></td></tr>
-    <tr id="g-elbo"><th scope="row">ELBO</th><td>Evidence lower bound: a quantity that never exceeds the log evidence.</td><td><a href="#s4-7">4.7</a></td></tr>
-    <tr id="g-gaussian"><th scope="row">Gaussian</th><td>A bell-shaped distribution, also called the normal distribution, specified here by a mean and a variance.</td><td><a href="#s4-8">4.8</a></td></tr>
-    <tr id="g-reparam"><th scope="row">Reparameterization</th><td>Drawing independent noise and transforming it with the encoder’s outputs, so gradients can reach the encoder.</td><td><a href="#s4-9">4.9</a></td></tr>
-    <tr id="g-collapse"><th scope="row">Posterior collapse</th><td>A failure mode in which the encoder carries little information about the input and the decoder largely ignores the latent.</td><td><a href="#s4-11">4.11</a></td></tr>
-  </tbody>
-</table>
-</div>
-</section>
-
-<!-- ============ 3 TLDR ============ -->
 <section id="s3" class="kb-sec">
-<h2><span class="sec-no">3</span>TLDR: what I learned</h2>
+<h2>What I learned</h2>
 <ul class="tldr">
   <li>Read the bar in \(p(z\mid x)\) as “given.” Cover the right-hand side with your hand, then ask what information you’ve just hidden.</li>
   <li>Read the <strong>left</strong> distribution in a KL first. It decides how much weight each outcome gets in the average.</li>
@@ -127,14 +102,12 @@
 </ul>
 </section>
 
-<!-- ============ 4 DEEP DIVE ============ -->
 <section id="s4" class="kb-sec">
-<h2><span class="sec-no">4</span>Deep dive</h2>
-<p>Twelve short sections. Each has an animation you can pause, scrub and step through, a lab that recomputes the numbers with your own values, and one check question.</p>
+<h2>Three tools for probabilities</h2>
+<p>The 12 sections below are short. Each has an animation you can pause, scrub and step through, a lab that recomputes the numbers with your own values, and one check question. The first asks what to feed the decoder. The next three introduce the tools for answering it: expectation, log loss and KL divergence.</p>
 
-<!-- 4.1 -->
 <section id="s4-1" class="kb-sub">
-<h3><span class="sec-no">4.1</span>I trained an autoencoder. What do I feed the decoder tomorrow?</h3>
+<h3><span class="sec-no">1</span>I trained an autoencoder. What do I feed the decoder tomorrow?</h3>
 <p>An ordinary autoencoder gives me a very specific instruction for reconstructing an image.</p>
 \[
 z=g_\phi(x),\qquad \hat x=f_\theta(z),\qquad
@@ -144,7 +117,7 @@ L_{\rm AE}=\|x-\hat x\|^2.
 <p>Now take the picture away. I can still call the decoder. What numbers should I put in?</p>
 <p>Suppose I trained a tiny autoencoder on dark and bright pixels. It learned to map dark to \(-4\) and bright to \(4\). It reconstructs both perfectly. Another version maps dark to \(100\) and bright to \(101\). Its own decoder also reconstructs both perfectly. The reconstruction scores give me no reason to prefer one set of coordinates.</p>
 <p>Say I try the obvious thing and feed the decoder a random number from a standard normal, the bell curve with mean zero and standard deviation one. Such a draw rarely lands near \(\pm4\), and essentially never near \(100\). Nothing in training told the encoder where to put its codes, so I don’t know where to sample.</p>
-<p>A latent-variable generative model gives me a sampling procedure. First draw a hidden state from a distribution we fix in advance, so we always know where to sample. Then let the decoder turn that state into a distribution over observations, instead of one fixed output, and draw the observation from it. A variational autoencoder (VAE) also learns how to go backwards, using an observed image to propose plausible hidden states. We’ll pin down what “plausible” means with a camera in section 4.5. First we need three tools for scoring and comparing distributions: expectation (4.2), log loss (4.3) and KL divergence (4.4).</p>
+<p>A latent-variable generative model gives me a sampling procedure. First draw a hidden state from a distribution we fix in advance, so we always know where to sample. Then let the decoder turn that state into a distribution over observations, instead of one fixed output, and draw the observation from it. A variational autoencoder (VAE) also learns how to go backwards, using an observed image to propose plausible hidden states. We’ll pin down what “plausible” means with a camera in section 5. First we need three tools for scoring and comparing distributions: expectation (section 2), log loss (section 3) and KL divergence (section 4).</p>
 <figure class="anim wide" id="A01" data-anim="A01">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A01-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -169,9 +142,8 @@ L_{\rm AE}=\|x-\hat x\|^2.
 </div>
 </section>
 
-<!-- 4.2 -->
 <section id="s4-2" class="kb-sub">
-<h3><span class="sec-no">4.2</span>What does the expectation sign ask me to do?</h3>
+<h3><span class="sec-no">2</span>What does the expectation sign ask me to do?</h3>
 <p>Consider a coin that lands heads nine times out of ten in the long run. Let \(h\) pay \(10\) points for heads and zero for tails. The expected payout is</p>
 \[
 \mathbb E_{u\sim P}[h(u)]
@@ -211,9 +183,8 @@ L_{\rm AE}=\|x-\hat x\|^2.
 </div>
 </section>
 
-<!-- 4.3 -->
 <section id="s4-3" class="kb-sub">
-<h3><span class="sec-no">4.3</span>Why put a logarithm in the loss?</h3>
+<h3><span class="sec-no">3</span>Why put a logarithm in the loss?</h3>
 <p>Let’s keep the coin and change the game. You tell me the probability of each outcome before I flip it. Call your prediction \(Q\), so \(Q(u)\) is the probability you gave to outcome \(u\). I score you on the outcome that actually happened. With natural logarithms the score is \(-\ln Q(u)\), measured in <strong>nats</strong>. This score is the <a class="term" href="#g-nll">negative log-likelihood</a> (NLL), or log loss. “Likelihood” here just means the probability your prediction gave to what was observed.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col" class="num">Probability assigned to the observed outcome</th><th scope="col" class="num">Log loss</th></tr></thead>
@@ -269,9 +240,8 @@ H(P,Q)=-\sum_u P(u)\ln Q(u).
 </div>
 </section>
 
-<!-- 4.4 -->
 <section id="s4-4" class="kb-sub">
-<h3><span class="sec-no">4.4</span>How much did the wrong prediction cost?</h3>
+<h3><span class="sec-no">4</span>How much did the wrong prediction cost?</h3>
 <p>We just paid \(1.2040\) nats per toss instead of \(0.6931\). The difference, \(0.5108\) using unrounded values, is <a class="term" href="#g-kl">KL divergence</a>.</p>
 \[
 \begin{aligned}
@@ -298,7 +268,7 @@ D_{\rm KL}(P\|Q)
 D_{\rm KL}(Q\|P)=0.9\ln(0.9/0.5)+0.1\ln(0.1/0.5)=0.3681.
 \]
 <p>So the order matters: the average is taken under the distribution written first. This also explains the two-hump picture you may have seen, where \(D_{\rm KL}(P\|Q)\) is called forward KL and \(D_{\rm KL}(Q\|P)\) reverse KL. Suppose \(P\) has two well-separated peaks and we’re forced to fit a \(Q\) with a single bump. Under \(P\), both peaks carry weight in the average, so minimizing \(D_{\rm KL}(P\|Q)\) tends to spread \(Q\) across both. Under \(Q\), putting probability in the valley, where \(P\) is near zero, can be expensive, so minimizing \(D_{\rm KL}(Q\|P)\) can favor one peak. The result depends on the separation and the family of distributions we allow.</p>
-<p>Keep the question “which distribution does the averaging?” in mind. In section 4.7 we’ll compare the encoder with a posterior we can’t sample from directly. The average will be taken under the encoder, which we can.</p>
+<p>Keep the question “which distribution does the averaging?” in mind. In section 7 we’ll compare the encoder with a posterior we can’t sample from directly. The average will be taken under the encoder, which we can.</p>
 <figure class="anim wide" id="A04" data-anim="A04">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A04-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -322,10 +292,14 @@ D_{\rm KL}(Q\|P)=0.9\ln(0.9/0.5)+0.1\ln(0.1/0.5)=0.3681.
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
 </section>
+</section>
 
-<!-- 4.5 -->
+<section id="part-2" class="kb-sec">
+<h2>Deriving the two loss terms</h2>
+<p>One bright pixel shows what it means to reason from an image back to its cause. Then the encoder comes in to approximate that step, and the algebra gives a loss with two terms.</p>
+
 <section id="s4-5" class="kb-sub">
-<h3><span class="sec-no">4.5</span>What can one bright pixel tell us?</h3>
+<h3><span class="sec-no">5</span>What can one bright pixel tell us?</h3>
 <p>Back to the camera. Let \(z=1\) mean the light is on, and \(x=1\) mean the pixel is bright. Assume the following model.</p>
 <ul>
   <li>The light is on 20% of the time.</li>
@@ -379,20 +353,19 @@ p(z=1\mid x=1)=\frac{p(x=1\mid z=1)p(z=1)}{p(x=1)}
 </div>
 </section>
 
-<!-- 4.6 -->
 <section id="s4-6" class="kb-sub">
-<h3><span class="sec-no">4.6</span>Where the encoder enters the picture</h3>
+<h3><span class="sec-no">6</span>Where the encoder enters the picture</h3>
 <p>For the camera, the evidence took two multiplications and an addition. For a real image the model might have 128 continuous latent coordinates. Even a crude grid of ten values per coordinate would have \(10^{128}\) points. That’s an illustration of the cost of a naive grid. Actual algorithms have better options.</p>
-<p>In section 4.1 the decoder returned one image for each code. From here on it returns a <em>distribution</em> over images for each code, the way our camera gives a bright pixel 80% of the time when the light is on. Write \(p_\theta(x\mid z)\) for that observation distribution specified by the <a class="term" href="#g-decoder">decoder</a>. The subscript \(\theta\) is a reminder that it depends on the decoder’s weights. I’ll drop the subscripts whenever the numbers are fixed, as they are for the camera. To score an image, average over all the ways the model could have produced it.</p>
+<p>In section 1 the decoder returned one image for each code. From here on it returns a <em>distribution</em> over images for each code, the way our camera gives a bright pixel 80% of the time when the light is on. Write \(p_\theta(x\mid z)\) for that observation distribution specified by the <a class="term" href="#g-decoder">decoder</a>. The subscript \(\theta\) is a reminder that it depends on the decoder’s weights. I’ll drop the subscripts whenever the numbers are fixed, as they are for the camera. To score an image, average over all the ways the model could have produced it.</p>
 \[
 p_\theta(x)=\int p_\theta(x\mid z)p(z)\,dz.
 \]
-<p>The integral does the job of the two-term sum above. For continuous variables the functions are densities. Probability comes from integrating over a region. A density at a point can even exceed one, so a negative log density can be negative. Expectations and KL carry over the same way: replace each sum over outcomes with an integral over \(z\). The proof in section 4.4 goes through unchanged, so a KL between two densities is still never negative.</p>
+<p>The integral does the job of the two-term sum above. For continuous variables the functions are densities. Probability comes from integrating over a region. A density at a point can even exceed one, so a negative log density can be negative. Expectations and KL carry over the same way: replace each sum over outcomes with an integral over \(z\). The proof in section 4 goes through unchanged, so a KL between two densities is still never negative.</p>
 <p>Why not draw a few \(z\)’s from the prior and average their likelihoods? That’s a valid estimator of the evidence. But if very few draws explain this particular image, most evaluations contribute almost nothing and the estimate can be noisy. The same evidence appears in the denominator when we work backwards. Dividing by \(p_\theta(x)\) is what makes the posterior’s probabilities over \(z\) add up to one, which is why the evidence is also called the normalizing constant.</p>
 \[
 p_\theta(z\mid x)=\frac{p_\theta(x\mid z)p(z)}{p_\theta(x)}.
 \]
-<p>Here is the idea I find useful. Train a second network that sees the image first. In section 4.1 the encoder returned a single code. Now let it propose a whole distribution over plausible values of \(z\). Call it \(q_\phi(z\mid x)\): this is the <a class="term" href="#g-encoder">encoder</a>. We choose a family of distributions, such as Gaussians, that we can sample from and whose density is cheap to compute. A single set of encoder weights \(\phi\) serves many images, so the cost of training it is spread over all of them instead of running a separate fit for each image. That’s what <em>amortized inference</em> means here.</p>
+<p>Here is the idea I find useful. Train a second network that sees the image first. In section 1 the encoder returned a single code. Now let it propose a whole distribution over plausible values of \(z\). Call it \(q_\phi(z\mid x)\): this is the <a class="term" href="#g-encoder">encoder</a>. We choose a family of distributions, such as Gaussians, that we can sample from and whose density is cheap to compute. A single set of encoder weights \(\phi\) serves many images, so the cost of training it is spread over all of them instead of running a separate fit for each image. That’s what <em>amortized inference</em> means here.</p>
 <p>For the camera, suppose the encoder says \(q_\phi(z=1\mid x=1)=0.6\) and gives the other state \(0.4\). One caution first: averaging the likelihood over draws from \(q\) does not give the evidence. With this 60% encoder that average is \(0.6(0.8)+0.4(0.1)=0.52\), not \(0.24\). The encoder’s job is different: it supplies the distribution we average under in the next section.</p>
 <p>How could we score that 60% answer if we covered up the \(2/3\) we computed earlier?</p>
 <figure class="anim wide" id="A06" data-anim="A06">
@@ -419,9 +392,8 @@ p_\theta(z\mid x)=\frac{p_\theta(x\mid z)p(z)}{p_\theta(x)}.
 </div>
 </section>
 
-<!-- 4.7 -->
 <section id="s4-7" class="kb-sub">
-<h3><span class="sec-no">4.7</span>Where did the \(x\) go?</h3>
+<h3><span class="sec-no">7</span>Where did the \(x\) go?</h3>
 <p>For one observed frame, keep the decoder and prior fixed. Write \(q(z)\) as shorthand for \(q_\phi(z\mid x)\) and \(\mathbb E_q\) for averaging over that distribution. The \(x\) hasn’t gone anywhere: \(q\) is always the encoder’s answer for this particular frame, and the shorthand only keeps the lines short. Let’s call the KL from the encoder to the exact posterior the <strong>gap</strong>.</p>
 \[
 G=D_{\rm KL}\!\left(q(z)\,\|\,p_\theta(z\mid x)\right).
@@ -448,7 +420,7 @@ G=D_{\rm KL}\!\left(q(z)\,\|\,p_\theta(z\mid x)\right).
   <thead><tr><th scope="col">Quantity</th><th scope="col">What it asks</th><th scope="col">Can we compute it in a typical VAE?</th></tr></thead>
   <tbody>
     <tr><th scope="row">\(R\)</th><td>Do the proposed states explain this image?</td><td>We estimate it using samples from the encoder.</td></tr>
-    <tr><th scope="row">\(K\)</th><td>How far did the encoder move from the prior?</td><td>Often exactly, as for the pair of Gaussians in section 4.8.</td></tr>
+    <tr><th scope="row">\(K\)</th><td>How far did the encoder move from the prior?</td><td>Often exactly, as for the pair of Gaussians in section 8.</td></tr>
     <tr><th scope="row">\(G\)</th><td>How far is the encoder from the model posterior?</td><td>Usually inaccessible because of the evidence.</td></tr>
   </tbody>
 </table></div>
@@ -504,10 +476,14 @@ G=0.6\ln\frac{0.6}{2/3}+0.4\ln\frac{0.4}{1/3}=0.009712.
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
 </section>
+</section>
 
-<!-- 4.8 -->
+<section id="part-3" class="kb-sec">
+<h2>Working through one training step</h2>
+<p>The next three sections replace the switch with a Gaussian, pass a gradient through a random sample, and check a full training step with a calculator.</p>
+
 <section id="s4-8" class="kb-sub">
-<h3><span class="sec-no">4.8</span>From a switch to a Gaussian</h3>
+<h3><span class="sec-no">8</span>From a switch to a Gaussian</h3>
 <p>Let’s replace the switch with a continuous light level \(z\). Our sensor now reports a real number \(x\) in arbitrary units. We can use negative values because we’re measuring deviations from a baseline. For this example the decoder says the reading has mean \(z\) plus sensor noise of variance one.</p>
 \[
 p(z)=\mathcal N(0,1),\qquad p(x\mid z)=\mathcal N(z,1).
@@ -578,10 +554,9 @@ R=\tfrac12[\ln(2\pi)+(2-1)^2+0.25]=1.543939.
 </div>
 </section>
 
-<!-- 4.9 -->
 <section id="s4-9" class="kb-sub">
-<h3><span class="sec-no">4.9</span>How can a gradient pass through a random sample?</h3>
-<p>In section 4.8 we could write \(R\) as a formula only because the sensor was so simple. With a neural decoder there is no such formula. We estimate \(R\) by drawing a sample \(z\) from the encoder’s distribution and scoring the decoder on it. Training then needs gradients that pass through that draw back to \(\mu\) and \(\sigma\). Asking a random number generator for a draw from \(\mathcal N(\mu,\sigma^2)\) gives autograd (PyTorch’s automatic differentiation) nothing to differentiate, because no formula links the result to \(\mu\) and \(\sigma\).</p>
+<h3><span class="sec-no">9</span>How can a gradient pass through a random sample?</h3>
+<p>In section 8 we could write \(R\) as a formula only because the sensor was so simple. With a neural decoder there is no such formula. We estimate \(R\) by drawing a sample \(z\) from the encoder’s distribution and scoring the decoder on it. Training then needs gradients that pass through that draw back to \(\mu\) and \(\sigma\). Asking a random number generator for a draw from \(\mathcal N(\mu,\sigma^2)\) gives autograd (PyTorch’s automatic differentiation) nothing to differentiate, because no formula links the result to \(\mu\) and \(\sigma\).</p>
 <p>Let’s keep the scalar sensor so we can check the arithmetic. We need a draw from \(\mathcal N(1,0.25)\). Start with noise from a standard normal, scale it by \(0.5\), and shift it by one.</p>
 \[
 \epsilon\sim\mathcal N(0,1),\qquad z=\mu+\sigma\epsilon.
@@ -592,7 +567,7 @@ R=\tfrac12[\ln(2\pi)+(2-1)^2+0.25]=1.543939.
 \frac{\partial z}{\partial\sigma}=\epsilon.
 \]
 <p>We moved the random draw into a variable whose distribution doesn’t depend on the encoder. Autograd can follow the multiplication and addition back to the encoder. This is the <a class="term" href="#g-reparam">reparameterization</a> trick. The same trick doesn’t carry over directly to our earlier on/off switch. A discrete draw jumps from one state to the other, so it has no useful derivative with respect to the encoder’s probability.</p>
-<p>Now let’s follow the gradient from the loss back to \(\mu\) and \(\sigma\). For this one sample, the negative log-likelihood from section 4.8 is \(\ell=-\ln p(2\mid z)=\tfrac12(2-z)^2+\tfrac12\ln(2\pi)\), so \(\partial\ell/\partial z=z-2=-1.6\). By the chain rule, multiply by \(\partial z/\partial\mu=1\) on one path and by \(\partial z/\partial\sigma=\epsilon=-1.2\) on the other.</p>
+<p>Now let’s follow the gradient from the loss back to \(\mu\) and \(\sigma\). For this one sample, the negative log-likelihood from section 8 is \(\ell=-\ln p(2\mid z)=\tfrac12(2-z)^2+\tfrac12\ln(2\pi)\), so \(\partial\ell/\partial z=z-2=-1.6\). By the chain rule, multiply by \(\partial z/\partial\mu=1\) on one path and by \(\partial z/\partial\sigma=\epsilon=-1.2\) on the other.</p>
 \[
 \frac{\partial\ell}{\partial\mu}=-1.6,\qquad
 \frac{\partial\ell}{\partial\sigma}=(-1.6)(-1.2)=1.92.
@@ -634,14 +609,13 @@ R=\mathbb E_{\epsilon\sim\mathcal N(0,1)}\big[\ell(\mu+\sigma\epsilon)\big]
 </div>
 </section>
 
-<!-- 4.10 -->
 <section id="s4-10" class="kb-sub">
-<h3><span class="sec-no">4.10</span>A training step I can check with a calculator</h3>
+<h3><span class="sec-no">10</span>A training step I can check with a calculator</h3>
 <p>Here’s the code for a batch of observations. In code, the encoder and decoder are networks that output the <em>parameters</em> of the distributions we’ve been writing. The encoder network returns the mean and log variance of \(q_\phi(z\mid x)\). The decoder network returns the mean of \(p_\theta(x\mid z)\). Every latent coordinate gets its own mean and log variance. Why the logarithm? A network output can be any real number, but a variance has to be positive. Exponentiating the output always gives a positive variance. The square root then halves the exponent, which is the <code>0.5</code> in the first line of the function.</p>
 \[
 v=\ln\sigma^2,\qquad \sigma=\exp(v/2).
 \]
-<p>We’ll keep the decoder variance fixed at one. We’ll also keep the constant \(\tfrac12\ln(2\pi)\), so that the printed numbers match the ones we worked out by hand. Both losses sum over the dimensions of one example, then average over the batch, so the first dimension of every tensor is the batch. The argument <code>beta</code> stays at one here; section 4.11 explains what changing it does.</p>
+<p>We’ll keep the decoder variance fixed at one. We’ll also keep the constant \(\tfrac12\ln(2\pi)\), so that the printed numbers match the ones we worked out by hand. Both losses sum over the dimensions of one example, then average over the batch, so the first dimension of every tensor is the batch. The argument <code>beta</code> stays at one here; section 11 explains what changing it does.</p>
 <pre class="code" id="code-loss"><code>import math
 import torch
 
@@ -671,7 +645,7 @@ def train_step(x, encoder, decoder, optimizer):
     loss.backward()
     optimizer.step()
     return loss.item(), recon.item(), kl.item()</code></pre>
-<p>The optimizer passed to <code>train_step</code> has to hold the weights of both networks. Averaging over the batch estimates the average negative ELBO over the dataset: the bound in section 4.7 holds for each image, so it holds for their average too.</p>
+<p>The optimizer passed to <code>train_step</code> has to hold the weights of both networks. Averaging over the batch estimates the average negative ELBO over the dataset: the bound in section 7 holds for each image, so it holds for their average too.</p>
 <p>Here’s a complete input for the loss function, to run after the block above. The decoder in our sensor model returns \(z\) itself as the observation mean, so <code>torch.nn.Identity()</code>, which returns its input unchanged, is enough.</p>
 <pre class="code"><code>x = torch.tensor([[2.0]])
 mu = torch.tensor([[1.0]], requires_grad=True)
@@ -694,7 +668,7 @@ print(mu.grad.item(), logvar.grad.item())</code></pre>
   </tbody>
 </table></div>
 <p>The two <code>print</code> lines output the last five rows in the order reconstruction, KL, total, then the two gradients. PyTorch’s default 32-bit floats agree with the table to about six decimals.</p>
-<p>Why did we get \(3.017086\) when section 4.8 gave \(2.362086\)? The code used one draw to estimate \(R\). Repeat it with fresh noise many times, and the average of those one-draw losses approaches the expected loss. \(K\) is analytic and stays fixed between draws. A particular sampled ELBO can even exceed the exact log evidence. Equivalently, a one-draw loss can dip below \(-\ln p(2)=2.265512\). The lower bound holds for the expectation, not for each draw.</p>
+<p>Why did we get \(3.017086\) when section 8 gave \(2.362086\)? The code used one draw to estimate \(R\). Repeat it with fresh noise many times, and the average of those one-draw losses approaches the expected loss. \(K\) is analytic and stays fixed between draws. A particular sampled ELBO can even exceed the exact log evidence. Equivalently, a one-draw loss can dip below \(-\ln p(2)=2.265512\). The lower bound holds for the expectation, not for each draw.</p>
 <p>For an image example with a vector latent, the shapes might be as follows.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col">Tensor</th><th scope="col">Illustrative shape</th></tr></thead>
@@ -730,10 +704,14 @@ print(mu.grad.item(), logvar.grad.item())</code></pre>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
 </section>
+</section>
 
-<!-- 4.11 -->
+<section id="part-4" class="kb-sec">
+<h2>What the encoder keeps, and when to skip it</h2>
+<p>The last two sections change the weight on one loss term to see how much the encoder remembers, then sort out which tasks still need the encoder.</p>
+
 <section id="s4-11" class="kb-sub">
-<h3><span class="sec-no">4.11</span>How much should the encoder be allowed to remember?</h3>
+<h3><span class="sec-no">11</span>How much should the encoder be allowed to remember?</h3>
 <p>Go back to the bright pixel. The encoder pays a price for moving away from the prior. Suppose we put a weight \(\beta\) on that price.</p>
 \[
 L_\beta=R+\beta K.
@@ -763,20 +741,19 @@ L_\beta=R+\beta K.
 <div class="quiz">
   <p class="quiz-q">Is \(R+4K\) the ordinary negative ELBO of this fixed model?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
-    <button type="button" data-why="The identity in 4.7 holds with coefficient one on K. With another coefficient, R + βK is no longer −ln p(x) plus the gap.">Yes. Any positive weight keeps it a negative ELBO</button>
-    <button type="button" data-correct>No. The identity in 4.7 has coefficient one</button>
+    <button type="button" data-why="The identity in section 7 holds with coefficient one on K. With another coefficient, R + βK is no longer −ln p(x) plus the gap.">Yes. Any positive weight keeps it a negative ELBO</button>
+    <button type="button" data-correct>No. The identity in section 7 has coefficient one</button>
     <button type="button" data-why="β was never part of the model’s prior or likelihood; it only reweights the loss.">Yes, for a model whose prior is four times stronger</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
-  <details class="quiz-ans"><summary>Show the answer</summary><p>No. The identity in section 4.7 has coefficient one.</p></details>
+  <details class="quiz-ans"><summary>Show the answer</summary><p>No. The identity in section 7 has coefficient one.</p></details>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
 </section>
 
-<!-- 4.12 -->
 <section id="s4-12" class="kb-sub">
-<h3><span class="sec-no">4.12</span>When can I leave the encoder out?</h3>
-<p>Section 4.1 asked what to feed the decoder once the image is gone. We can answer that now. My <a href="../multimodality-vision-video-en/">earlier post on multimodal models</a> also asked how a model can output an image instead of only reading one. Now I can say more precisely what goes into the image decoder.</p>
+<h3><span class="sec-no">12</span>When can I leave the encoder out?</h3>
+<p>Section 1 asked what to feed the decoder once the image is gone. We can answer that now. My <a href="../multimodality-vision-video-en/">earlier post on multimodal models</a> also asked how a model can output an image instead of only reading one. Now I can say more precisely what goes into the image decoder.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col">Task</th><th scope="col">Where the decoder input comes from</th></tr></thead>
   <tbody>
@@ -813,9 +790,8 @@ L_\beta=R+\beta K.
 </section>
 </section>
 
-<!-- ============ 5 FINAL EXERCISES ============ -->
 <section id="s5" class="kb-sec">
-<h2><span class="sec-no">5</span>Final exercises</h2>
+<h2>Final exercises</h2>
 <p>Try these before opening the answers. Each case changes only one part of the examples above.</p>
 <div class="lab" id="I13">
   <h4 class="lab-h"><span class="lab-no">Review I13</span>Five preset exercises</h4>
@@ -870,7 +846,7 @@ L_\beta=R+\beta K.
   </div>
 
   <div class="quiz i13-q" data-lab="I12">
-    <p class="quiz-q"><strong>The missing image.</strong> Remove the input image. Which of the three paths in 4.12 still work?</p>
+    <p class="quiz-q"><strong>The missing image.</strong> Remove the input image. Which of the three paths in section 12 still work?</p>
     <div class="quiz-opts" role="group" aria-label="Options">
       <button type="button" data-why="Reconstruction starts by encoding the input image, so it cannot run without one.">All three</button>
       <button type="button" data-correct>Standalone generation and text-conditioned latent generation</button>
@@ -884,9 +860,43 @@ L_\beta=R+\beta K.
 <p class="callout">If you can explain why the best encoder for the bright pixel has a <strong>nonzero</strong> KL penalty, you can explain where the \(x\) went.</p>
 </section>
 
-<!-- ============ 6 REFERENCES ============ -->
+<section id="s2" class="kb-sec">
+<h2>Glossary</h2>
+<p>One sentence per term. Every term with a dotted underline in the text links here, and “Back to text” returns you to the paragraph you came from.</p>
+<div class="gl-tools">
+  <label for="glossary-search">Search terms</label>
+  <input id="glossary-search" type="search" placeholder="e.g. prior, ELBO, entropy" autocomplete="off">
+  <span id="glossary-count" class="small" aria-live="polite"></span>
+</div>
+<div class="table-wrap">
+<table id="glossary" class="data gl">
+  <thead><tr><th scope="col">Term</th><th scope="col">What it means here</th><th scope="col">Section</th></tr></thead>
+  <tbody>
+    <tr id="g-observation"><th scope="row">Observation \(x\)</th><td>The value the camera recorded.</td><td><a href="#s4-1">1</a></td></tr>
+    <tr id="g-latent"><th scope="row">Latent variable \(z\)</th><td>Something the model uses to explain the observation, hidden from us.</td><td><a href="#s4-1">1</a></td></tr>
+    <tr id="g-distribution"><th scope="row">Distribution</th><td>A rule assigning probabilities to outcomes or regions.</td><td><a href="#s4-2">2</a></td></tr>
+    <tr id="g-expectation"><th scope="row">Expectation \(\mathbb E\)</th><td>An average weighted by how often each outcome occurs.</td><td><a href="#s4-2">2</a></td></tr>
+    <tr id="g-nll"><th scope="row">Negative log-likelihood (NLL)</th><td>The score \(-\ln p\) assigned to an observed outcome, also called log loss. Lower is better.</td><td><a href="#s4-3">3</a></td></tr>
+    <tr id="g-entropy"><th scope="row">Entropy</th><td>Expected log loss when we score outcomes with the very distribution that produces them.</td><td><a href="#s4-3">3</a></td></tr>
+    <tr id="g-xent"><th scope="row">Cross-entropy</th><td>Expected log loss under the distribution that produces the outcomes, when we score with the predictor we’re evaluating.</td><td><a href="#s4-3">3</a></td></tr>
+    <tr id="g-kl"><th scope="row">KL divergence</th><td>The extra average log loss from using one distribution in place of another, written \(D_{\rm KL}(P\|Q)\). The average is taken under the distribution on the left.</td><td><a href="#s4-4">4</a></td></tr>
+    <tr id="g-prior"><th scope="row">Prior \(p(z)\)</th><td>What the model assumes about the hidden state before seeing a frame.</td><td><a href="#s4-5">5</a></td></tr>
+    <tr id="g-likelihood"><th scope="row">Likelihood \(p_\theta(x\mid z)\)</th><td>How well a candidate hidden state explains the observed frame.</td><td><a href="#s4-5">5</a></td></tr>
+    <tr id="g-evidence"><th scope="row">Evidence \(p_\theta(x)\)</th><td>The probability or density the model assigns to the frame, averaging over hidden states weighted by the prior.</td><td><a href="#s4-5">5</a></td></tr>
+    <tr id="g-posterior"><th scope="row">Posterior \(p_\theta(z\mid x)\)</th><td>The model’s updated distribution over hidden states given the frame.</td><td><a href="#s4-5">5</a></td></tr>
+    <tr id="g-encoder"><th scope="row">Encoder \(q_\phi(z\mid x)\)</th><td>A learned approximation to that posterior.</td><td><a href="#s4-6">6</a></td></tr>
+    <tr id="g-decoder"><th scope="row">Decoder</th><td>The network specifying the observation distribution given a latent value.</td><td><a href="#s4-6">6</a></td></tr>
+    <tr id="g-elbo"><th scope="row">ELBO</th><td>Evidence lower bound: a quantity that never exceeds the log evidence.</td><td><a href="#s4-7">7</a></td></tr>
+    <tr id="g-gaussian"><th scope="row">Gaussian</th><td>A bell-shaped distribution, also called the normal distribution, specified here by a mean and a variance.</td><td><a href="#s4-8">8</a></td></tr>
+    <tr id="g-reparam"><th scope="row">Reparameterization</th><td>Drawing independent noise and transforming it with the encoder’s outputs, so gradients can reach the encoder.</td><td><a href="#s4-9">9</a></td></tr>
+    <tr id="g-collapse"><th scope="row">Posterior collapse</th><td>A failure mode in which the encoder carries little information about the input and the decoder largely ignores the latent.</td><td><a href="#s4-11">11</a></td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
 <section id="s6" class="kb-sec">
-<h2><span class="sec-no">6</span>References</h2>
+<h2>References</h2>
 <ul class="refs">
   <li><a href="https://lilianweng.github.io/posts/2018-08-12-vae/">Lilian Weng, <em>From Autoencoder to Beta-VAE</em></a>. The derivation that motivated this post. Read the ELBO section again after the bright-pixel table.</li>
   <li><a href="https://d2l.ai/chapter_appendix-mathematics-for-deep-learning/information-theory.html"><em>Dive into Deep Learning</em>, Entropy, Cross-Entropy, and KL Divergence</a>. Background for the coin calculations.</li>

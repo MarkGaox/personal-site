@@ -12,34 +12,46 @@
   <details class="kb-toc-d">
     <summary>目录</summary>
     <ol>
-      <li><a href="#s1">1 概要</a></li>
-      <li><a href="#s2">2 术语表</a></li>
-      <li><a href="#s3">3 TLDR：我学到了什么</a></li>
-      <li><a href="#s4">4 深入讲解</a>
+      <li><a href="#s1">概要</a></li>
+      <li><a href="#s3">我学到了什么</a></li>
+      <li class="toc-main toc-gap"><a href="#s4">三样概率工具</a>
         <ol>
-          <li><a href="#s4-1">4.1 该给解码器喂什么？</a></li>
-          <li><a href="#s4-2">4.2 期望符号</a></li>
-          <li><a href="#s4-3">4.3 损失里为什么有对数？</a></li>
-          <li><a href="#s4-4">4.4 预测错了的代价</a></li>
-          <li><a href="#s4-5">4.5 一个亮像素</a></li>
-          <li><a href="#s4-6">4.6 编码器从哪里登场</a></li>
-          <li><a href="#s4-7">4.7 那个 x 去哪了？</a></li>
-          <li><a href="#s4-8">4.8 从开关到高斯分布</a></li>
-          <li><a href="#s4-9">4.9 让梯度穿过一次采样</a></li>
-          <li><a href="#s4-10">4.10 用计算器走一步训练</a></li>
-          <li><a href="#s4-11">4.11 编码器可以记住多少？</a></li>
-          <li><a href="#s4-12">4.12 什么时候可以不用编码器？</a></li>
+          <li><a href="#s4-1">1 该给解码器喂什么？</a></li>
+          <li><a href="#s4-2">2 期望符号</a></li>
+          <li><a href="#s4-3">3 损失里为什么有对数？</a></li>
+          <li><a href="#s4-4">4 预测错了的代价</a></li>
         </ol>
       </li>
-      <li><a href="#s5">5 综合练习</a></li>
-      <li><a href="#s6">6 参考资料</a></li>
+      <li class="toc-main"><a href="#part-2">推导出两项损失</a>
+        <ol>
+          <li><a href="#s4-5">5 一个亮像素</a></li>
+          <li><a href="#s4-6">6 编码器从哪里登场</a></li>
+          <li><a href="#s4-7">7 那个 x 去哪了？</a></li>
+        </ol>
+      </li>
+      <li class="toc-main"><a href="#part-3">走完一步训练</a>
+        <ol>
+          <li><a href="#s4-8">8 从开关到高斯分布</a></li>
+          <li><a href="#s4-9">9 让梯度穿过一次采样</a></li>
+          <li><a href="#s4-10">10 用计算器走一步训练</a></li>
+        </ol>
+      </li>
+      <li class="toc-main"><a href="#part-4">编码器记住什么，什么时候不用它</a>
+        <ol>
+          <li><a href="#s4-11">11 编码器可以记住多少？</a></li>
+          <li><a href="#s4-12">12 什么时候可以不用编码器？</a></li>
+        </ol>
+      </li>
+      <li class="toc-gap"><a href="#s5">综合练习</a></li>
+      <li><a href="#s2">术语表</a></li>
+      <li><a href="#s6">参考资料</a></li>
     </ol>
   </details>
 </nav>
+<p class="small">带虚下划线的词都可以点，点了会跳到文章后面的<a href="#s2">术语表</a>。</p>
 
-<!-- ============ 1 SUMMARY ============ -->
 <section id="s1" class="kb-sec">
-<h2><span class="sec-no">1</span>概要</h2>
+<h2>概要</h2>
 <p>想象一台只有一个像素的相机，对着一盏灯。像素读数是「亮」。灯是开着的吗？</p>
 <p>也许是。反光可以把像素照亮，遮挡也可以把灯挡住。哪怕是这么小的一台相机，问一句「这张图像可能是怎么产生的？」，说得通的答案也不止一个。</p>
 <p>按我们接下来要用的数字，所有帧里有 20% 灯是开着的。在像素亮的那些帧里，灯开着的约占 67%。现在设想有一个编码器，也就是一个看了像素之后给出「灯开着的概率」的网络。它看到亮像素，回答 90%。VAE 给这个回答打分时，有一部分看的是重建，也就是它给出的灯的状态能不能很好地解释这个像素。只看这一项，90% 比 67% 得分更好。<strong>但只凭一个亮像素，其实没有把握说到 90%。</strong></p>
@@ -74,49 +86,12 @@
   <h4 class="lab-h"><span class="lab-no">动手区 I00</span>看清两个方向</h4>
   <p class="small">先跟着一帧画面从开关走到传感器。再把开关遮住，试着从像素推断它的状态。</p>
   <div class="lab-ui"></div>
-  <p class="lab-note">编码器 \(q\) 是一个学出来的近似，到 4.6 节才引入。这里的两个方向都还用不到它。</p>
+  <p class="lab-note">编码器 \(q\) 是一个学出来的近似，到第 6 节才引入。这里的两个方向都还用不到它。</p>
 </div>
 </section>
 
-<!-- ============ 2 GLOSSARY ============ -->
-<section id="s2" class="kb-sec">
-<h2><span class="sec-no">2</span>术语表</h2>
-<p>每个术语一句话。正文里带点状下划线的术语都链接到这里，点「回到正文」可以回到你刚才读的那一段。</p>
-<div class="gl-tools">
-  <label for="glossary-search">搜索术语</label>
-  <input id="glossary-search" type="search" placeholder="例如：先验、ELBO、熵" autocomplete="off">
-  <span id="glossary-count" class="small" aria-live="polite"></span>
-</div>
-<div class="table-wrap">
-<table id="glossary" class="data gl">
-  <thead><tr><th scope="col">术语</th><th scope="col">在本文里的意思</th><th scope="col">章节</th></tr></thead>
-  <tbody>
-    <tr id="g-observation"><th scope="row">观测（observation）\(x\)</th><td>相机记录下来的值。</td><td><a href="#s4-1">4.1</a></td></tr>
-    <tr id="g-latent"><th scope="row">潜变量（latent variable）\(z\)</th><td>模型用来解释观测的东西，我们看不到它。</td><td><a href="#s4-1">4.1</a></td></tr>
-    <tr id="g-distribution"><th scope="row">分布（distribution）</th><td>给各个结果或各个区域分配概率的规则。</td><td><a href="#s4-2">4.2</a></td></tr>
-    <tr id="g-expectation"><th scope="row">期望（expectation）\(\mathbb E\)</th><td>按每个结果出现的频率加权的平均值。</td><td><a href="#s4-2">4.2</a></td></tr>
-    <tr id="g-nll"><th scope="row">负对数似然（NLL）</th><td>给一个已观测到的结果打的分数 \(-\ln p\)，也叫对数损失（log loss）。越低越好。</td><td><a href="#s4-3">4.3</a></td></tr>
-    <tr id="g-entropy"><th scope="row">熵（entropy）</th><td>用产生结果的那个分布本身来打分时，对数损失的期望。</td><td><a href="#s4-3">4.3</a></td></tr>
-    <tr id="g-xent"><th scope="row">交叉熵（cross-entropy）</th><td>结果由某个分布产生，而我们用待评估的预测器来打分时，对数损失在该分布下的期望。</td><td><a href="#s4-3">4.3</a></td></tr>
-    <tr id="g-kl"><th scope="row">KL 散度（KL divergence）</th><td>用一个分布代替另一个分布所多付出的平均对数损失，记作 \(D_{\rm KL}(P\|Q)\)。平均是按左边那个分布取的。</td><td><a href="#s4-4">4.4</a></td></tr>
-    <tr id="g-prior"><th scope="row">先验（prior）\(p(z)\)</th><td>看到一帧画面之前，模型对隐藏状态的假设。</td><td><a href="#s4-5">4.5</a></td></tr>
-    <tr id="g-likelihood"><th scope="row">似然（likelihood）\(p_\theta(x\mid z)\)</th><td>一个候选的隐藏状态能把观测到的这一帧解释得多好。</td><td><a href="#s4-5">4.5</a></td></tr>
-    <tr id="g-evidence"><th scope="row">证据（evidence）\(p_\theta(x)\)</th><td>模型给这一帧分配的概率或密度，是按先验加权、对所有隐藏状态取平均的结果。</td><td><a href="#s4-5">4.5</a></td></tr>
-    <tr id="g-posterior"><th scope="row">后验（posterior）\(p_\theta(z\mid x)\)</th><td>给定这一帧之后，模型对隐藏状态更新过的分布。</td><td><a href="#s4-5">4.5</a></td></tr>
-    <tr id="g-encoder"><th scope="row">编码器（encoder）\(q_\phi(z\mid x)\)</th><td>通过训练学出来的分布，用来近似上面的后验。</td><td><a href="#s4-6">4.6</a></td></tr>
-    <tr id="g-decoder"><th scope="row">解码器（decoder）</th><td>给定一个潜变量的取值，规定观测服从什么分布的网络。</td><td><a href="#s4-6">4.6</a></td></tr>
-    <tr id="g-elbo"><th scope="row">ELBO</th><td>证据下界（evidence lower bound），一个永远不会超过对数证据的量。</td><td><a href="#s4-7">4.7</a></td></tr>
-    <tr id="g-gaussian"><th scope="row">高斯分布（Gaussian）</th><td>一种钟形分布，又叫正态分布，本文里由均值和方差确定。</td><td><a href="#s4-8">4.8</a></td></tr>
-    <tr id="g-reparam"><th scope="row">重参数化（reparameterization）</th><td>先抽取独立的噪声，再用编码器的输出对它做变换，这样梯度就能传到编码器。</td><td><a href="#s4-9">4.9</a></td></tr>
-    <tr id="g-collapse"><th scope="row">后验坍缩（posterior collapse）</th><td>一种失效模式：编码器几乎不携带输入的信息，解码器也基本无视潜变量。</td><td><a href="#s4-11">4.11</a></td></tr>
-  </tbody>
-</table>
-</div>
-</section>
-
-<!-- ============ 3 TLDR ============ -->
 <section id="s3" class="kb-sec">
-<h2><span class="sec-no">3</span>TLDR：我学到了什么</h2>
+<h2>我学到了什么</h2>
 <ul class="tldr">
   <li>把 \(p(z\mid x)\) 里的竖线读作「给定」。用手遮住竖线右边，再问自己刚刚遮掉了什么信息。</li>
   <li>读 KL 时先看<strong>左边</strong>的分布。它决定了每个结果在平均里占多大权重。</li>
@@ -127,14 +102,12 @@
 </ul>
 </section>
 
-<!-- ============ 4 DEEP DIVE ============ -->
 <section id="s4" class="kb-sec">
-<h2><span class="sec-no">4</span>深入讲解</h2>
-<p>一共十二个小节。每一节都有一段可以暂停、拖动和逐步查看的动画，一个用你自己的取值重新计算数字的动手区，以及一道检查题。</p>
+<h2>三样概率工具</h2>
+<p>下面一共十二个小节，每节都不长。每一节都有一段可以暂停、拖动和逐步查看的动画，一个用你自己的取值重新计算数字的动手区，以及一道检查题。第一节问该给解码器喂什么，后面三节介绍回答它要用的工具：期望、对数损失和 KL 散度。</p>
 
-<!-- 4.1 -->
 <section id="s4-1" class="kb-sub">
-<h3><span class="sec-no">4.1</span>我训练了一个自编码器。明天该给解码器喂什么？</h3>
+<h3><span class="sec-no">1</span>我训练了一个自编码器。明天该给解码器喂什么？</h3>
 <p>怎样重建一张图像，普通的自编码器（autoencoder）给出的做法很明确。</p>
 \[
 z=g_\phi(x),\qquad \hat x=f_\theta(z),\qquad
@@ -144,7 +117,7 @@ L_{\rm AE}=\|x-\hat x\|^2.
 <p>现在把图片拿走。解码器我还是可以调用，可是该往里面放什么数字？</p>
 <p>假设我在暗像素和亮像素上训练了一个很小的自编码器。它学会了把暗映射到 \(-4\)，把亮映射到 \(4\)，两者都能完美重建。另一个版本把暗映射到 \(100\)，把亮映射到 \(101\)，它自己的解码器同样能把两者完美重建。光看重建得分，我没有任何理由偏向其中一套坐标。</p>
 <p>假设我用最顺手的办法，从标准正态分布里抽一个随机数喂给解码器。标准正态分布就是均值为零、标准差为一的那条钟形曲线。这样抽出来的数很少落在 \(\pm4\) 附近，落在 \(100\) 附近则基本不可能。训练过程中没有任何东西告诉编码器该把编码放在哪里，所以我也不知道该去哪里采样。</p>
-<p>带潜变量的生成模型给了我一套采样流程。先从一个事先固定好的分布里抽一个隐藏状态，这样我们永远知道该去哪里采样。然后让解码器把这个状态变成一个关于观测的分布，而不是一个固定的输出，再从这个分布里抽出观测。变分自编码器（variational autoencoder，VAE）还会学习怎样反着走：看到一张图像，推测哪些隐藏状态说得通。「说得通」具体指什么，我们会在 4.5 节用一台相机讲清楚。在那之前，我们需要三样给分布打分和做比较的工具：期望（4.2）、对数损失（4.3）和 KL 散度（4.4）。</p>
+<p>带潜变量的生成模型给了我一套采样流程。先从一个事先固定好的分布里抽一个隐藏状态，这样我们永远知道该去哪里采样。然后让解码器把这个状态变成一个关于观测的分布，而不是一个固定的输出，再从这个分布里抽出观测。变分自编码器（variational autoencoder，VAE）还会学习怎样反着走：看到一张图像，推测哪些隐藏状态说得通。「说得通」具体指什么，我们会在第 5 节用一台相机讲清楚。在那之前，我们需要三样给分布打分和做比较的工具：期望（第 2 节）、对数损失（第 3 节）和 KL 散度（第 4 节）。</p>
 <figure class="anim wide" id="A01" data-anim="A01">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A01-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -169,9 +142,8 @@ L_{\rm AE}=\|x-\hat x\|^2.
 </div>
 </section>
 
-<!-- 4.2 -->
 <section id="s4-2" class="kb-sub">
-<h3><span class="sec-no">4.2</span>期望符号要我做什么？</h3>
+<h3><span class="sec-no">2</span>期望符号要我做什么？</h3>
 <p>假设有一枚硬币，长期来看，抛十次平均有九次正面朝上。用 \(h\) 表示得分：正面得 \(10\) 分，反面得 \(0\) 分。期望得分是</p>
 \[
 \mathbb E_{u\sim P}[h(u)]
@@ -211,9 +183,8 @@ L_{\rm AE}=\|x-\hat x\|^2.
 </div>
 </section>
 
-<!-- 4.3 -->
 <section id="s4-3" class="kb-sub">
-<h3><span class="sec-no">4.3</span>为什么要在损失里放一个对数？</h3>
+<h3><span class="sec-no">3</span>为什么要在损失里放一个对数？</h3>
 <p>还是这枚硬币，换个玩法。我抛硬币之前，你先告诉我每种结果的概率。把你的预测叫作 \(Q\)，那么 \(Q(u)\) 就是你给结果 \(u\) 的概率。我按实际出现的那个结果给你打分。用自然对数的话，分数是 \(-\ln Q(u)\)，单位是 <strong>nat</strong>。这个分数就是<a class="term" href="#g-nll">负对数似然</a>（negative log-likelihood，NLL），也叫对数损失。这里的「似然」指的只是你的预测给实际观测到的结果分配的概率。</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col" class="num">分配给实际结果的概率</th><th scope="col" class="num">对数损失</th></tr></thead>
@@ -269,9 +240,8 @@ H(P,Q)=-\sum_u P(u)\ln Q(u).
 </div>
 </section>
 
-<!-- 4.4 -->
 <section id="s4-4" class="kb-sub">
-<h3><span class="sec-no">4.4</span>预测错了，多付了多少？</h3>
+<h3><span class="sec-no">4</span>预测错了，多付了多少？</h3>
 <p>刚才我们每次抛掷付出了 \(1.2040\) nat，而不是 \(0.6931\) nat。两者之差，用未四舍五入的值来算是 \(0.5108\)，这就是 <a class="term" href="#g-kl">KL 散度</a>。</p>
 \[
 \begin{aligned}
@@ -298,7 +268,7 @@ D_{\rm KL}(P\|Q)
 D_{\rm KL}(Q\|P)=0.9\ln(0.9/0.5)+0.1\ln(0.1/0.5)=0.3681.
 \]
 <p>所以顺序很重要：平均是按写在前面的那个分布取的。这也解释了你可能见过的那张双峰图，图里把 \(D_{\rm KL}(P\|Q)\) 叫作前向 KL，把 \(D_{\rm KL}(Q\|P)\) 叫作反向 KL。假设 \(P\) 有两个分得很开的峰，而我们只能用单峰的 \(Q\) 去拟合。在 \(P\) 下，两个峰在平均里都占权重，所以最小化 \(D_{\rm KL}(P\|Q)\) 倾向于让 \(Q\) 摊开去盖住两个峰。在 \(Q\) 下，把概率放在 \(P\) 接近零的谷底可能代价很高，所以最小化 \(D_{\rm KL}(Q\|P)\) 可能偏向其中一个峰。具体结果取决于两个峰分得多开，以及我们允许使用的分布族。</p>
-<p>请记住「按哪个分布取平均？」这个问题。到了 4.7 节，我们要拿编码器和后验比较。后验没法直接采样，编码器可以，所以平均是按编码器取的。</p>
+<p>请记住「按哪个分布取平均？」这个问题。到了第 7 节，我们要拿编码器和后验比较。后验没法直接采样，编码器可以，所以平均是按编码器取的。</p>
 <figure class="anim wide" id="A04" data-anim="A04">
   <div class="anim-frame"><svg class="stage" role="img" aria-labelledby="A04-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -322,10 +292,14 @@ D_{\rm KL}(Q\|P)=0.9\ln(0.9/0.5)+0.1\ln(0.1/0.5)=0.3681.
   <button type="button" class="link-btn quiz-retry" hidden>再试一次</button>
 </div>
 </section>
+</section>
 
-<!-- 4.5 -->
+<section id="part-2" class="kb-sec">
+<h2>推导出两项损失</h2>
+<p>先用一个亮像素说明，怎样从图像反推它的原因。然后让编码器来近似这一步，再用代数推出由两项组成的损失。</p>
+
 <section id="s4-5" class="kb-sub">
-<h3><span class="sec-no">4.5</span>一个亮像素能告诉我们什么？</h3>
+<h3><span class="sec-no">5</span>一个亮像素能告诉我们什么？</h3>
 <p>回到相机。设 \(z=1\) 表示灯开着，\(x=1\) 表示像素是亮的。假设模型如下。</p>
 <ul>
   <li>灯有 20% 的时间是开着的。</li>
@@ -379,20 +353,19 @@ p(z=1\mid x=1)=\frac{p(x=1\mid z=1)p(z=1)}{p(x=1)}
 </div>
 </section>
 
-<!-- 4.6 -->
 <section id="s4-6" class="kb-sub">
-<h3><span class="sec-no">4.6</span>编码器从哪里登场</h3>
+<h3><span class="sec-no">6</span>编码器从哪里登场</h3>
 <p>相机这个例子里，算证据只用了两次乘法和一次加法。换成真实的图像，模型可能有 128 个连续的潜变量坐标。哪怕用一张很粗的网格，每个坐标只取十个值，也会有 \(10^{128}\) 个点。这只是用来说明朴素网格的代价。实际的算法有更好的办法。</p>
-<p>在 4.1 节，解码器对每个编码返回一张图像。从这里开始，它对每个编码返回的是一个关于图像的<em>分布</em>，就像我们的相机在灯开着时有 80% 的时候给出亮像素一样。把这个由<a class="term" href="#g-decoder">解码器</a>规定的观测分布记作 \(p_\theta(x\mid z)\)。下标 \(\theta\) 是在提醒我们，它依赖解码器的权重。只要数字是固定的，比如相机这个例子，我就把下标省掉。要给一张图像打分，就对模型可能产生它的所有途径取平均。</p>
+<p>在第 1 节，解码器对每个编码返回一张图像。从这里开始，它对每个编码返回的是一个关于图像的<em>分布</em>，就像我们的相机在灯开着时有 80% 的时候给出亮像素一样。把这个由<a class="term" href="#g-decoder">解码器</a>规定的观测分布记作 \(p_\theta(x\mid z)\)。下标 \(\theta\) 是在提醒我们，它依赖解码器的权重。只要数字是固定的，比如相机这个例子，我就把下标省掉。要给一张图像打分，就对模型可能产生它的所有途径取平均。</p>
 \[
 p_\theta(x)=\int p_\theta(x\mid z)p(z)\,dz.
 \]
-<p>这个积分做的事，和上面那个两项求和是一样的。对连续变量来说，这些函数是密度，概率要通过在一个区域上积分才能得到。某一点上的密度甚至可以大于一，所以负对数密度可以是负数。期望和 KL 也一样处理：把对结果的求和换成对 \(z\) 的积分。4.4 节的证明照样成立，所以两个密度之间的 KL 也不会是负的。</p>
+<p>这个积分做的事，和上面那个两项求和是一样的。对连续变量来说，这些函数是密度，概率要通过在一个区域上积分才能得到。某一点上的密度甚至可以大于一，所以负对数密度可以是负数。期望和 KL 也一样处理：把对结果的求和换成对 \(z\) 的积分。第 4 节的证明照样成立，所以两个密度之间的 KL 也不会是负的。</p>
 <p>为什么不从先验里抽几个 \(z\)，再把它们的似然取平均呢？这样估计证据是可以的。但如果只有极少数抽样能解释这张特定的图像，那么大部分计算几乎没有贡献，估计就会很不稳定。反过来推时，同一个证据会出现在分母上。正是除以 \(p_\theta(x)\)，才让后验在 \(z\) 上的概率加起来等于一，所以证据也被叫作归一化常数。</p>
 \[
 p_\theta(z\mid x)=\frac{p_\theta(x\mid z)p(z)}{p_\theta(x)}.
 \]
-<p>下面这个想法我觉得很有用。训练第二个网络，让它先看图像。在 4.1 节，编码器只返回一个编码。现在让它给出一整个分布，说明 \(z\) 的哪些取值说得通。把它记作 \(q_\phi(z\mid x)\)：这就是<a class="term" href="#g-encoder">编码器</a>。我们选一族容易采样、密度也容易计算的分布，比如高斯分布。同一组编码器权重 \(\phi\) 供很多张图像共用，不用对每张图像单独拟合一次，训练的成本就分摊到了所有图像上。这种做法叫作<em>摊销推断</em>（amortized inference）。</p>
+<p>下面这个想法我觉得很有用。训练第二个网络，让它先看图像。在第 1 节，编码器只返回一个编码。现在让它给出一整个分布，说明 \(z\) 的哪些取值说得通。把它记作 \(q_\phi(z\mid x)\)：这就是<a class="term" href="#g-encoder">编码器</a>。我们选一族容易采样、密度也容易计算的分布，比如高斯分布。同一组编码器权重 \(\phi\) 供很多张图像共用，不用对每张图像单独拟合一次，训练的成本就分摊到了所有图像上。这种做法叫作<em>摊销推断</em>（amortized inference）。</p>
 <p>对相机这个例子，假设编码器说 \(q_\phi(z=1\mid x=1)=0.6\)，另一个状态得到 \(0.4\)。先提醒一点：按 \(q\) 对似然取平均，得到的并不是证据。对这个 60% 的编码器，这个平均值是 \(0.6(0.8)+0.4(0.1)=0.52\)，不是 \(0.24\)。编码器另有用处：下一节取平均时，用的就是它给出的分布。</p>
 <p>如果把前面算出的 \(2/3\) 遮起来，我们还能怎样给这个 60% 的答案打分？</p>
 <figure class="anim wide" id="A06" data-anim="A06">
@@ -419,9 +392,8 @@ p_\theta(z\mid x)=\frac{p_\theta(x\mid z)p(z)}{p_\theta(x)}.
 </div>
 </section>
 
-<!-- 4.7 -->
 <section id="s4-7" class="kb-sub">
-<h3><span class="sec-no">4.7</span>那个 \(x\) 去哪了？</h3>
+<h3><span class="sec-no">7</span>那个 \(x\) 去哪了？</h3>
 <p>对观测到的某一帧，把解码器和先验固定住。用 \(q(z)\) 作为 \(q_\phi(z\mid x)\) 的简写，用 \(\mathbb E_q\) 表示在这个分布下取平均。\(x\) 哪儿也没去：\(q\) 始终是编码器对这一帧给出的答案，简写只是为了让式子短一些。我们把从编码器到精确后验的 KL 叫作<strong>差距</strong>（gap）。</p>
 \[
 G=D_{\rm KL}\!\left(q(z)\,\|\,p_\theta(z\mid x)\right).
@@ -448,7 +420,7 @@ G=D_{\rm KL}\!\left(q(z)\,\|\,p_\theta(z\mid x)\right).
   <thead><tr><th scope="col">量</th><th scope="col">它问的是什么</th><th scope="col">在典型的 VAE 里算得出来吗？</th></tr></thead>
   <tbody>
     <tr><th scope="row">\(R\)</th><td>编码器给出的状态能解释这张图像吗？</td><td>用编码器的样本来估计。</td></tr>
-    <tr><th scope="row">\(K\)</th><td>编码器偏离先验有多远？</td><td>往往可以精确算出，比如下面 4.8 节那一对高斯分布。</td></tr>
+    <tr><th scope="row">\(K\)</th><td>编码器偏离先验有多远？</td><td>往往可以精确算出，比如下面第 8 节那一对高斯分布。</td></tr>
     <tr><th scope="row">\(G\)</th><td>编码器离模型的后验有多远？</td><td>因为涉及证据，通常算不出来。</td></tr>
   </tbody>
 </table></div>
@@ -504,10 +476,14 @@ G=0.6\ln\frac{0.6}{2/3}+0.4\ln\frac{0.4}{1/3}=0.009712.
   <button type="button" class="link-btn quiz-retry" hidden>再试一次</button>
 </div>
 </section>
+</section>
 
-<!-- 4.8 -->
+<section id="part-3" class="kb-sec">
+<h2>走完一步训练</h2>
+<p>接下来三节把开关换成高斯分布，让梯度穿过一次随机采样，再用计算器核对完整的一步训练。</p>
+
 <section id="s4-8" class="kb-sub">
-<h3><span class="sec-no">4.8</span>从开关到高斯分布</h3>
+<h3><span class="sec-no">8</span>从开关到高斯分布</h3>
 <p>我们把开关换成一个连续的光强 \(z\)。传感器现在报告的是一个实数 \(x\)，单位任意。可以出现负值，因为我们测量的是相对于某个基准的偏差。在这个例子里，解码器认为读数的均值是 \(z\)，再加上方差为一的传感器噪声。</p>
 \[
 p(z)=\mathcal N(0,1),\qquad p(x\mid z)=\mathcal N(z,1).
@@ -578,10 +554,9 @@ R=\tfrac12[\ln(2\pi)+(2-1)^2+0.25]=1.543939.
 </div>
 </section>
 
-<!-- 4.9 -->
 <section id="s4-9" class="kb-sub">
-<h3><span class="sec-no">4.9</span>梯度怎样穿过一次随机采样？</h3>
-<p>在 4.8 节，我们能把 \(R\) 写成一个公式，只是因为传感器太简单了。换成神经网络解码器，就没有这样的公式。我们从编码器的分布里抽一个样本 \(z\)，再算解码器在这个 \(z\) 上的负对数似然，用它来估计 \(R\)。训练时，梯度需要穿过这次抽样，传回 \(\mu\) 和 \(\sigma\)。直接让随机数生成器从 \(\mathcal N(\mu,\sigma^2)\) 里抽一个数，autograd（PyTorch 的自动求导）就没有任何东西可以求导，因为没有公式把结果和 \(\mu\)、\(\sigma\) 联系起来。</p>
+<h3><span class="sec-no">9</span>梯度怎样穿过一次随机采样？</h3>
+<p>在第 8 节，我们能把 \(R\) 写成一个公式，只是因为传感器太简单了。换成神经网络解码器，就没有这样的公式。我们从编码器的分布里抽一个样本 \(z\)，再算解码器在这个 \(z\) 上的负对数似然，用它来估计 \(R\)。训练时，梯度需要穿过这次抽样，传回 \(\mu\) 和 \(\sigma\)。直接让随机数生成器从 \(\mathcal N(\mu,\sigma^2)\) 里抽一个数，autograd（PyTorch 的自动求导）就没有任何东西可以求导，因为没有公式把结果和 \(\mu\)、\(\sigma\) 联系起来。</p>
 <p>我们继续用标量传感器，这样方便验算。我们需要一个来自 \(\mathcal N(1,0.25)\) 的样本。从标准正态的噪声出发，先乘以 \(0.5\)，再加一。</p>
 \[
 \epsilon\sim\mathcal N(0,1),\qquad z=\mu+\sigma\epsilon.
@@ -592,7 +567,7 @@ R=\tfrac12[\ln(2\pi)+(2-1)^2+0.25]=1.543939.
 \frac{\partial z}{\partial\sigma}=\epsilon.
 \]
 <p>我们把随机抽样挪进了一个变量里，这个变量的分布不依赖编码器。autograd 可以顺着乘法和加法一路回到编码器。这就是<a class="term" href="#g-reparam">重参数化</a>（reparameterization）技巧。同样的技巧不能直接搬到前面那个开或关的开关上。离散的抽样会从一个状态跳到另一个状态，所以它对编码器的概率没有可用的导数。</p>
-<p>接下来把梯度从损失一路算回 \(\mu\) 和 \(\sigma\)。对这一个样本，4.8 节的负对数似然是 \(\ell=-\ln p(2\mid z)=\tfrac12(2-z)^2+\tfrac12\ln(2\pi)\)，所以 \(\partial\ell/\partial z=z-2=-1.6\)。按链式法则，一条路径乘以 \(\partial z/\partial\mu=1\)，另一条乘以 \(\partial z/\partial\sigma=\epsilon=-1.2\)。</p>
+<p>接下来把梯度从损失一路算回 \(\mu\) 和 \(\sigma\)。对这一个样本，第 8 节的负对数似然是 \(\ell=-\ln p(2\mid z)=\tfrac12(2-z)^2+\tfrac12\ln(2\pi)\)，所以 \(\partial\ell/\partial z=z-2=-1.6\)。按链式法则，一条路径乘以 \(\partial z/\partial\mu=1\)，另一条乘以 \(\partial z/\partial\sigma=\epsilon=-1.2\)。</p>
 \[
 \frac{\partial\ell}{\partial\mu}=-1.6,\qquad
 \frac{\partial\ell}{\partial\sigma}=(-1.6)(-1.2)=1.92.
@@ -634,14 +609,13 @@ R=\mathbb E_{\epsilon\sim\mathcal N(0,1)}\big[\ell(\mu+\sigma\epsilon)\big]
 </div>
 </section>
 
-<!-- 4.10 -->
 <section id="s4-10" class="kb-sub">
-<h3><span class="sec-no">4.10</span>用计算器就能核对的一步训练</h3>
+<h3><span class="sec-no">10</span>用计算器就能核对的一步训练</h3>
 <p>下面是处理一个 batch 观测的代码。在代码里，编码器和解码器都是网络，它们输出的是前面那些分布的<em>参数</em>。编码器网络返回 \(q_\phi(z\mid x)\) 的均值和对数方差。解码器网络返回 \(p_\theta(x\mid z)\) 的均值。每个潜变量坐标都有自己的均值和对数方差。为什么用对数？网络的输出可以是任意实数，方差却必须为正，而取指数得到的一定是正数。再开平方根，指数减半，这就是函数第一行里 <code>0.5</code> 的来历。</p>
 \[
 v=\ln\sigma^2,\qquad \sigma=\exp(v/2).
 \]
-<p>我们把解码器的方差固定为一，并保留常数 \(\tfrac12\ln(2\pi)\)，这样打印出来的数字就和手算的对得上。两项损失都先在一个样本的各个维度上求和，再在 batch 上取平均，所以每个张量的第一维都是 batch。参数 <code>beta</code> 在这里保持为一；4.11 节会解释改动它有什么效果。</p>
+<p>我们把解码器的方差固定为一，并保留常数 \(\tfrac12\ln(2\pi)\)，这样打印出来的数字就和手算的对得上。两项损失都先在一个样本的各个维度上求和，再在 batch 上取平均，所以每个张量的第一维都是 batch。参数 <code>beta</code> 在这里保持为一；第 11 节会解释改动它有什么效果。</p>
 <pre class="code" id="code-loss"><code>import math
 import torch
 
@@ -671,7 +645,7 @@ def train_step(x, encoder, decoder, optimizer):
     loss.backward()
     optimizer.step()
     return loss.item(), recon.item(), kl.item()</code></pre>
-<p>传给 <code>train_step</code> 的优化器必须包含两个网络的权重。在 batch 上取平均，估计的是负 ELBO 在整个数据集上的平均：4.7 节的下界对每张图像都成立，所以对它们的平均也成立。</p>
+<p>传给 <code>train_step</code> 的优化器必须包含两个网络的权重。在 batch 上取平均，估计的是负 ELBO 在整个数据集上的平均：第 7 节的下界对每张图像都成立，所以对它们的平均也成立。</p>
 <p>下面是这个损失函数的一份完整输入，接在上面那段代码后面运行。在我们的传感器模型里，解码器直接把 \(z\) 本身作为观测的均值返回，所以用 <code>torch.nn.Identity()</code> 就够了，它原样返回输入。</p>
 <pre class="code"><code>x = torch.tensor([[2.0]])
 mu = torch.tensor([[1.0]], requires_grad=True)
@@ -694,7 +668,7 @@ print(mu.grad.item(), logvar.grad.item())</code></pre>
   </tbody>
 </table></div>
 <p>两行 <code>print</code> 输出的是表里的后五行，顺序是重建、KL、合计，然后是两个梯度。PyTorch 默认的 32 位浮点数和这张表大约在六位小数内一致。</p>
-<p>4.8 节算出的是 \(2.362086\)，为什么这里得到 \(3.017086\)？代码只用了一次抽样来估计 \(R\)。换上新的噪声重复很多次，这些单次损失的平均会趋近期望损失。\(K\) 是解析的，在各次抽样之间保持不变。某一次采样得到的 ELBO 甚至可以超过精确的对数证据。等价地说，单次采样的损失可以低于 \(-\ln p(2)=2.265512\)。下界是对期望成立的，不是对每一次抽样都成立。</p>
+<p>第 8 节算出的是 \(2.362086\)，为什么这里得到 \(3.017086\)？代码只用了一次抽样来估计 \(R\)。换上新的噪声重复很多次，这些单次损失的平均会趋近期望损失。\(K\) 是解析的，在各次抽样之间保持不变。某一次采样得到的 ELBO 甚至可以超过精确的对数证据。等价地说，单次采样的损失可以低于 \(-\ln p(2)=2.265512\)。下界是对期望成立的，不是对每一次抽样都成立。</p>
 <p>如果输入是图像，潜变量是向量，各张量的形状可能如下。</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col">张量</th><th scope="col">示意形状</th></tr></thead>
@@ -730,10 +704,14 @@ print(mu.grad.item(), logvar.grad.item())</code></pre>
   <button type="button" class="link-btn quiz-retry" hidden>再试一次</button>
 </div>
 </section>
+</section>
 
-<!-- 4.11 -->
+<section id="part-4" class="kb-sec">
+<h2>编码器记住什么，什么时候不用它</h2>
+<p>最后两节先改变其中一项损失的权重，看编码器会记住多少，再分清哪些任务还需要编码器。</p>
+
 <section id="s4-11" class="kb-sub">
-<h3><span class="sec-no">4.11</span>应该允许编码器记住多少？</h3>
+<h3><span class="sec-no">11</span>应该允许编码器记住多少？</h3>
 <p>回到那个亮像素。编码器偏离先验是要付出代价的，假设我们给这个代价加上一个权重 \(\beta\)。</p>
 \[
 L_\beta=R+\beta K.
@@ -763,20 +741,19 @@ L_\beta=R+\beta K.
 <div class="quiz">
   <p class="quiz-q">\(R+4K\) 是这个固定模型通常意义上的负 ELBO 吗？</p>
   <div class="quiz-opts" role="group" aria-label="选项">
-    <button type="button" data-why="4.7 节的恒等式成立时，K 的系数是一。换成别的系数，R + βK 就不再等于 −ln p(x) 加上差距。">是。只要权重为正，它就仍然是负 ELBO</button>
-    <button type="button" data-correct>不是。4.7 节的恒等式里系数是一</button>
+    <button type="button" data-why="第 7 节的恒等式成立时，K 的系数是一。换成别的系数，R + βK 就不再等于 −ln p(x) 加上差距。">是。只要权重为正，它就仍然是负 ELBO</button>
+    <button type="button" data-correct>不是。第 7 节的恒等式里系数是一</button>
     <button type="button" data-why="β 从来不是模型的先验或似然的一部分；它只是给损失重新加权。">是，对应一个先验强四倍的模型</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
-  <details class="quiz-ans"><summary>查看答案</summary><p>不是。4.7 节的恒等式里系数是一。</p></details>
+  <details class="quiz-ans"><summary>查看答案</summary><p>不是。第 7 节的恒等式里系数是一。</p></details>
   <button type="button" class="link-btn quiz-retry" hidden>再试一次</button>
 </div>
 </section>
 
-<!-- 4.12 -->
 <section id="s4-12" class="kb-sub">
-<h3><span class="sec-no">4.12</span>什么时候可以不用编码器？</h3>
-<p>4.1 节问的是，图像不在了，该给解码器喂什么。现在我们可以回答了。在我<a href="../multimodality-vision-video/">之前那篇讲多模态模型的文章</a>里，我也问过：模型怎样才能不只读图，还能输出图像？现在可以把图像解码器的输入说得更准确了。</p>
+<h3><span class="sec-no">12</span>什么时候可以不用编码器？</h3>
+<p>第 1 节问的是，图像不在了，该给解码器喂什么。现在我们可以回答了。在我<a href="../multimodality-vision-video/">之前那篇讲多模态模型的文章</a>里，我也问过：模型怎样才能不只读图，还能输出图像？现在可以把图像解码器的输入说得更准确了。</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th scope="col">任务</th><th scope="col">解码器的输入从哪里来</th></tr></thead>
   <tbody>
@@ -813,9 +790,8 @@ L_\beta=R+\beta K.
 </section>
 </section>
 
-<!-- ============ 5 FINAL EXERCISES ============ -->
 <section id="s5" class="kb-sec">
-<h2><span class="sec-no">5</span>综合练习</h2>
+<h2>综合练习</h2>
 <p>先自己做，再打开答案。每道题都只改动前面例子里的一个地方。</p>
 <div class="lab" id="I13">
   <h4 class="lab-h"><span class="lab-no">复习 I13</span>五道预设练习</h4>
@@ -870,7 +846,7 @@ L_\beta=R+\beta K.
   </div>
 
   <div class="quiz i13-q" data-lab="I12">
-    <p class="quiz-q"><strong>消失的图像。</strong>去掉输入图像。4.12 节的三条路径里，哪些还能走通？</p>
+    <p class="quiz-q"><strong>消失的图像。</strong>去掉输入图像。第 12 节的三条路径里，哪些还能走通？</p>
     <div class="quiz-opts" role="group" aria-label="选项">
       <button type="button" data-why="重建的第一步是对输入图像编码，所以没有输入图像它就无法运行。">三条都可以</button>
       <button type="button" data-correct>独立生成，以及以文本为条件的潜空间生成</button>
@@ -884,9 +860,43 @@ L_\beta=R+\beta K.
 <p class="callout">如果你能解释，为什么对亮像素来说最好的编码器仍有一个<strong>非零</strong>的 KL 惩罚，你就能解释那个 \(x\) 去哪了。</p>
 </section>
 
-<!-- ============ 6 REFERENCES ============ -->
+<section id="s2" class="kb-sec">
+<h2>术语表</h2>
+<p>每个术语一句话。正文里带点状下划线的术语都链接到这里，点「回到正文」可以回到你刚才读的那一段。</p>
+<div class="gl-tools">
+  <label for="glossary-search">搜索术语</label>
+  <input id="glossary-search" type="search" placeholder="例如：先验、ELBO、熵" autocomplete="off">
+  <span id="glossary-count" class="small" aria-live="polite"></span>
+</div>
+<div class="table-wrap">
+<table id="glossary" class="data gl">
+  <thead><tr><th scope="col">术语</th><th scope="col">在本文里的意思</th><th scope="col">章节</th></tr></thead>
+  <tbody>
+    <tr id="g-observation"><th scope="row">观测（observation）\(x\)</th><td>相机记录下来的值。</td><td><a href="#s4-1">1</a></td></tr>
+    <tr id="g-latent"><th scope="row">潜变量（latent variable）\(z\)</th><td>模型用来解释观测的东西，我们看不到它。</td><td><a href="#s4-1">1</a></td></tr>
+    <tr id="g-distribution"><th scope="row">分布（distribution）</th><td>给各个结果或各个区域分配概率的规则。</td><td><a href="#s4-2">2</a></td></tr>
+    <tr id="g-expectation"><th scope="row">期望（expectation）\(\mathbb E\)</th><td>按每个结果出现的频率加权的平均值。</td><td><a href="#s4-2">2</a></td></tr>
+    <tr id="g-nll"><th scope="row">负对数似然（NLL）</th><td>给一个已观测到的结果打的分数 \(-\ln p\)，也叫对数损失（log loss）。越低越好。</td><td><a href="#s4-3">3</a></td></tr>
+    <tr id="g-entropy"><th scope="row">熵（entropy）</th><td>用产生结果的那个分布本身来打分时，对数损失的期望。</td><td><a href="#s4-3">3</a></td></tr>
+    <tr id="g-xent"><th scope="row">交叉熵（cross-entropy）</th><td>结果由某个分布产生，而我们用待评估的预测器来打分时，对数损失在该分布下的期望。</td><td><a href="#s4-3">3</a></td></tr>
+    <tr id="g-kl"><th scope="row">KL 散度（KL divergence）</th><td>用一个分布代替另一个分布所多付出的平均对数损失，记作 \(D_{\rm KL}(P\|Q)\)。平均是按左边那个分布取的。</td><td><a href="#s4-4">4</a></td></tr>
+    <tr id="g-prior"><th scope="row">先验（prior）\(p(z)\)</th><td>看到一帧画面之前，模型对隐藏状态的假设。</td><td><a href="#s4-5">5</a></td></tr>
+    <tr id="g-likelihood"><th scope="row">似然（likelihood）\(p_\theta(x\mid z)\)</th><td>一个候选的隐藏状态能把观测到的这一帧解释得多好。</td><td><a href="#s4-5">5</a></td></tr>
+    <tr id="g-evidence"><th scope="row">证据（evidence）\(p_\theta(x)\)</th><td>模型给这一帧分配的概率或密度，是按先验加权、对所有隐藏状态取平均的结果。</td><td><a href="#s4-5">5</a></td></tr>
+    <tr id="g-posterior"><th scope="row">后验（posterior）\(p_\theta(z\mid x)\)</th><td>给定这一帧之后，模型对隐藏状态更新过的分布。</td><td><a href="#s4-5">5</a></td></tr>
+    <tr id="g-encoder"><th scope="row">编码器（encoder）\(q_\phi(z\mid x)\)</th><td>通过训练学出来的分布，用来近似上面的后验。</td><td><a href="#s4-6">6</a></td></tr>
+    <tr id="g-decoder"><th scope="row">解码器（decoder）</th><td>给定一个潜变量的取值，规定观测服从什么分布的网络。</td><td><a href="#s4-6">6</a></td></tr>
+    <tr id="g-elbo"><th scope="row">ELBO</th><td>证据下界（evidence lower bound），一个永远不会超过对数证据的量。</td><td><a href="#s4-7">7</a></td></tr>
+    <tr id="g-gaussian"><th scope="row">高斯分布（Gaussian）</th><td>一种钟形分布，又叫正态分布，本文里由均值和方差确定。</td><td><a href="#s4-8">8</a></td></tr>
+    <tr id="g-reparam"><th scope="row">重参数化（reparameterization）</th><td>先抽取独立的噪声，再用编码器的输出对它做变换，这样梯度就能传到编码器。</td><td><a href="#s4-9">9</a></td></tr>
+    <tr id="g-collapse"><th scope="row">后验坍缩（posterior collapse）</th><td>一种失效模式：编码器几乎不携带输入的信息，解码器也基本无视潜变量。</td><td><a href="#s4-11">11</a></td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
 <section id="s6" class="kb-sec">
-<h2><span class="sec-no">6</span>参考资料</h2>
+<h2>参考资料</h2>
 <ul class="refs">
   <li><a href="https://lilianweng.github.io/posts/2018-08-12-vae/">Lilian Weng, <em>From Autoencoder to Beta-VAE</em></a>。促成这篇文章的那段推导。看完亮像素那张表之后，再读一遍其中讲 ELBO 的部分。</li>
   <li><a href="https://d2l.ai/chapter_appendix-mathematics-for-deep-learning/information-theory.html"><em>Dive into Deep Learning</em>, Entropy, Cross-Entropy, and KL Divergence</a>。硬币那些计算的背景知识。</li>

@@ -74,7 +74,7 @@ export function initQuizzes(root = document) {
   showScore();
 }
 
-/* ================= derivation stepper (4.7) ================= */
+/* ================= derivation stepper (section 7) ================= */
 export function initDeriv() {
   const box = $('#deriv'); if (!box) return;
   const steps = $$('.deriv-steps > li', box);
@@ -116,7 +116,7 @@ export function initI00() {
     T(svg, 164, 106, gen ? 'known: the switch → asked: the pixel' : 'known: the pixel → asked: the switch', 'tag', 'middle');
     panel.innerHTML = gen
       ? '<p><strong>Generate a frame.</strong> The switch is known. The question runs left to right: how likely is each pixel reading? That is the likelihood <b>p(x | z)</b>. With the light on, the pixel reads BRIGHT 80% of the time.</p>'
-      : '<p><strong>Explain this frame.</strong> The pixel is known and the switch is covered. The question runs backwards: how likely is each switch state? That is the posterior <b>p(z | x)</b>. Section 4.5 works it out by counting frames.</p>';
+      : '<p><strong>Explain this frame.</strong> The pixel is known and the switch is covered. The question runs backwards: how likely is each switch state? That is the posterior <b>p(z | x)</b>. Section 5 works it out by counting frames.</p>';
   };
   segmented($('.seg-ctl', box), draw);
   draw('gen');
