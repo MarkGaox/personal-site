@@ -112,9 +112,9 @@ const interactive = post.data.interactive;
     transition: color .2s ease, border-color .2s ease, background-color .2s ease;
   }
   .tags a:hover { color: var(--text); background: var(--hover); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
-  /* Top right corner of the page; same look as the tabs on the home page */
+  /* Right end of the text column, level with the back link; same look as the tabs on the home page */
   .editions {
-    position: absolute; top: 1.25rem; right: 1.25rem; z-index: 5;
+    float: right; margin-top: -0.375rem;
     display: inline-flex; gap: 0.15rem; padding: 0.25rem;
     background: var(--hover); border: 1px solid var(--border); border-radius: 999px;
   }
