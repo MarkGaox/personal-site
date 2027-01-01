@@ -61,6 +61,8 @@ html, body { overflow-x: clip; }
 .kb-toc ol ol { padding-left: 0.9rem; margin: 0.2rem 0; }
 .kb-toc li { margin: 0; }
 .kb-toc a { display: block; padding: 0.2rem 0.5rem; border-radius: 6px; text-decoration: none; color: var(--muted); }
+.kb-toc .toc-main > a { color: var(--text); }
+.kb-toc .toc-gap { margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid var(--border); }
 .kb-toc a:hover { color: var(--text); background: var(--hover); }
 .kb-toc a[aria-current] { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 @media (min-width: 1320px) {
