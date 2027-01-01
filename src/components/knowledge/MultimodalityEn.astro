@@ -3,8 +3,9 @@
 // Translated from src/knowledge/multimodality; same interactions and numbers.
 // Bundle it standalone with: node scripts/build-standalone.mjs multimodality-en
 import html from '../../knowledge/multimodality-en/article.html?raw';
-import '../../knowledge/multimodality-en/article.css';
+import multimodalityEnCss from '../../knowledge/multimodality-en/article.css?url';
 ---
+<link rel="stylesheet" href={multimodalityEnCss} />
 <Fragment set:html={html} />
 <script>
   import '../../knowledge/multimodality-en/main.js';

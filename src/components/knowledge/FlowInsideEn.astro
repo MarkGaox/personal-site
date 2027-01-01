@@ -4,11 +4,12 @@
 // Links and media in article.html are written from the site root, so prefix them with the deploy base path.
 import raw from '../../knowledge/flow-inside-en/article.html?raw';
 import { url } from '../../lib';
-import '../../knowledge/shared/timeline.css';
-import '../../knowledge/shared/timeline-en.css';
-import '../../knowledge/flow-inside-en/article.css';
+import timelineCss from '../../knowledge/shared/timeline.css?url';
+import timelineEnCss from '../../knowledge/shared/timeline-en.css?url';
+import flowInsideEnCss from '../../knowledge/flow-inside-en/article.css?url';
 const html = raw.replaceAll('"/flow-notes/', '"' + url('/flow-notes/')).replaceAll('"/blog/', '"' + url('/blog/'));
 ---
+{[timelineCss, timelineEnCss, flowInsideEnCss].map((href) => <link rel="stylesheet" href={href} />)}
 <Fragment set:html={html} />
 <script>
   import '../../knowledge/flow-inside-en/main.js';

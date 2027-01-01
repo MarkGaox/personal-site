@@ -279,7 +279,7 @@ export function initI02() {
     rect(svg, X0, y, 10 * K, 26, { class: 'track' });
     const wait = rect(svg, X0, y, 0, 26, { fill: H('gray'), class: 'f-edge' });
     const busy = rect(svg, X0, y, 0, 26, { class: 'f-ready' });
-    const lab = T(svg, 0, y + 18, '', 'lbl-tag');
+    const lab = T(svg, 0, y + 18, '', 'lbl-tag lbl-inv');
     return { wait, busy, lab };
   });
   const ax = s('g', { class: 'axis' }, svg);
@@ -490,7 +490,7 @@ export function initI08() {
   const presets = [{ n: 'A', extra: 0, t: 2 }, { n: 'B', extra: 50, t: 2 }, { n: 'C', extra: 0, t: 1.6 }];
   const svg = $('.i08-viz', box), out = $('.i08-out', box);
   const H = hatches(svg, 'I08');
-  const X0 = 80, K = 2.2;
+  const X0 = 80, K = 2;
   T(svg, 8, 50, 'Capacity', 'lbl-b').style.fontSize = '14px'; T(svg, 8, 68, 'peak × t', 'lbl-tag');
   const cap = rect(svg, X0, 26, 0, 52, { rx: 6, class: 'cap-box' });
   const nec = rect(svg, X0 + 3, 30, 100 * K, 44, { rx: 3, class: 'f-prod' });

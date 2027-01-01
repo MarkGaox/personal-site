@@ -41,7 +41,7 @@ html, body { overflow-x: clip; }
 .kb h2 { font-size: 1.45rem; margin: 3.2em 0 0.9em; color: var(--text); letter-spacing: -0.01em; display: flex; gap: 0.6em; align-items: baseline; scroll-margin-top: 1.5rem; }
 .kb h3 { font-size: 1.2rem; margin: 3em 0 0.6em; color: var(--text); display: flex; gap: 0.55em; align-items: baseline; scroll-margin-top: 1.5rem; }
 .kb h4 { font-size: 1rem; margin: 0 0 0.8em; color: var(--text); }
-.kb .sec-no { font-family: var(--mono, monospace); font-size: 0.8em; color: var(--accent); font-weight: 500; }
+.kb .sec-no { white-space: nowrap; font-family: var(--mono, monospace); font-size: 0.8em; color: var(--accent); font-weight: 500; }
 .kb-sec, .kb-sub { scroll-margin-top: 1.5rem; }
 .kb .oneline { font-weight: 600; color: var(--text); border-left: 3px solid var(--accent); padding: 0.1em 0 0.1em 0.9em; }
 .kb .keyline { text-align: center; font-weight: 600; color: var(--text); padding: 0.9em 1em; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }

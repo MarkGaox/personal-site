@@ -78,6 +78,7 @@ A minimal single-column layout in the spirit of the Framer "Basics" template: In
 ## Interactive knowledge articles
 
 `src/knowledge/<name>/` holds an interactive article (article.html, article.css, JS modules).
+Its component links the CSS with `?url`, so a page loads only its own article's styles.
 A blog post opts in with `interactive: <name>` in its frontmatter (see
 `src/content/blog/multimodality-vision-video.md`). To get a single self-contained HTML file:
 

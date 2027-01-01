@@ -246,7 +246,7 @@ export function T(parent, x, y, text, cls = 'lbl', anchor = 'start') {
 }
 /** Hatch patterns (texture, not only colour, tells categories apart). Returns name -> url(). */
 export function hatches(svg, uid) {
-  const defs = svg.querySelector('defs');
+  const defs = svg.querySelector('defs') || s('defs', {}, svg);
   for (const name of ['gray', 'amber', 'red', 'green']) {
     const p = s('pattern', { id: `${uid}-h-${name}`, patternUnits: 'userSpaceOnUse', width: 7, height: 7, patternTransform: 'rotate(45)' }, defs);
     s('rect', { width: 7, height: 7, class: `hp-bg hp-${name}` }, p);

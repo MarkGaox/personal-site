@@ -3,8 +3,9 @@
 // Translated from src/knowledge/goodput; same interactions and numbers.
 // Bundle it standalone with: node scripts/build-standalone.mjs goodput-en
 import html from '../../knowledge/goodput-en/article.html?raw';
-import '../../knowledge/goodput-en/article.css';
+import goodputEnCss from '../../knowledge/goodput-en/article.css?url';
 ---
+<link rel="stylesheet" href={goodputEnCss} />
 <Fragment set:html={html} />
 <script>
   import '../../knowledge/goodput-en/main.js';
