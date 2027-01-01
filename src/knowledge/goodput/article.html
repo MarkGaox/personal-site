@@ -6,32 +6,40 @@
   <details class="kb-toc-d">
     <summary>目录</summary>
     <ol>
-      <li><a href="#s1">1 Summary</a></li>
-      <li><a href="#s2">2 Glossary 术语表</a></li>
-      <li><a href="#s3">3 TLDR 我学到了什么</a></li>
-      <li><a href="#s4">4 Deep dive</a>
+      <li><a href="#s1">概要</a></li>
+      <li><a href="#s3">我学到了什么</a></li>
+      <li class="toc-main toc-gap"><a href="#s4">Goodput 的几个层级</a>
         <ol>
           <li><a href="#c01">C01 Goodput 与计量口径</a></li>
           <li><a href="#c02">C02 Scheduling</a></li>
           <li><a href="#c03">C03 Runtime</a></li>
           <li><a href="#c04">C04 Checkpoint</a></li>
           <li><a href="#c05">C05 Program</a></li>
+        </ol>
+      </li>
+      <li class="toc-main"><a href="#part-2">一本总账，两种定义</a>
+        <ol>
           <li><a href="#c06">C06 联合诊断</a></li>
           <li><a href="#c07">C07 Pollux 对照</a></li>
+        </ol>
+      </li>
+      <li class="toc-main"><a href="#part-3">延伸：其他指标</a>
+        <ol>
           <li class="toc-ext"><a href="#c08">C08 其他指标地图 · 延伸</a></li>
           <li class="toc-ext"><a href="#c09">C09 时间、成本与能耗 · 延伸</a></li>
         </ol>
       </li>
-      <li><a href="#s5">5 一页优化地图</a></li>
-      <li><a href="#s6">6 教学边界与索引</a></li>
-      <li><a href="#s7">7 研究依据与参考资料</a></li>
+      <li class="toc-gap"><a href="#s5">一页优化地图</a></li>
+      <li><a href="#s2">术语表</a></li>
+      <li><a href="#s6">教学边界与索引</a></li>
+      <li><a href="#s7">研究依据与参考资料</a></li>
     </ol>
   </details>
 </nav>
+<p class="small">带虚下划线的词都可以点，点了会跳到文章后面的<a href="#s2">术语表</a>。</p>
 
-<!-- ============ 1 SUMMARY ============ -->
 <section id="s1" class="kb-sec">
-<h2><span class="sec-no">1</span>Summary</h2>
+<h2>概要</h2>
 <h3 class="h-plain">先记住这三个问题</h3>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>层级</th><th>最简单的问题</th><th>主要优化方向</th></tr></thead>
@@ -103,61 +111,8 @@
 </figure>
 </section>
 
-<!-- ============ 2 GLOSSARY ============ -->
-<section id="s2" class="kb-sec">
-<h2><span class="sec-no">2</span>Glossary 术语表</h2>
-<p>每个术语先用一句话说明，不需要一次记住。正文里带虚下划线的术语可以点击跳到这里，再点“回到正文”返回。</p>
-<div class="gl-tools">
-  <label for="glossary-search">搜索术语</label>
-  <input id="glossary-search" type="search" placeholder="例如：MFU、回滚、PUE" autocomplete="off">
-  <span id="glossary-count" class="small" aria-live="polite"></span>
-</div>
-<div class="table-wrap">
-<table class="data gl" id="glossary">
-  <thead><tr><th>术语</th><th>白话解释</th><th>对应内容</th></tr></thead>
-  <tbody>
-    <tr id="g-goodput"><th>Goodput</th><td>只统计有效产出的指标，不看系统表面上有多忙</td><td><a href="#s1">全文</a></td></tr>
-    <tr id="g-mpg"><th>ML Productivity Goodput，MPG</th><td>Google 的整体效率指标，等于 SG × RG × PG</td><td><a href="#c01">C01</a></td></tr>
-    <tr id="g-throughput"><th>Throughput 吞吐</th><td>单位时间处理多少数据或工作，必须带单位</td><td><a href="#c01">C01</a>、<a href="#c07">C07</a></td></tr>
-    <tr id="g-wall"><th>Wall-clock time</th><td>用户真实经历的时间，包括等待</td><td><a href="#c01">C01</a></td></tr>
-    <tr id="g-chiptime"><th>Chip-time</th><td>芯片数量乘时间；固定 4 芯片用 10 小时，就是 40 chip-hours</td><td><a href="#c01">C01</a></td></tr>
-    <tr id="g-allalloc"><th>All-allocated</th><td>同步训练需要的资源全部同时到位的状态</td><td><a href="#c02">C02</a></td></tr>
-    <tr id="g-sg"><th>Scheduling Goodput，SG</th><td>全部资源同时就绪的时间，占总机会的多少</td><td><a href="#c02">C02</a></td></tr>
-    <tr id="g-gang"><th>Gang scheduling 协同调度</th><td>把一组必须一起工作的任务当成整体来调度，避免只启动其中一部分</td><td><a href="#c02">C02</a></td></tr>
-    <tr id="g-frag"><th>Fragmentation 资源碎片</th><td>空闲总量看似够，但分散在各处，位置、规格或拓扑（芯片怎样互联）不合要求</td><td><a href="#c02">C02</a></td></tr>
-    <tr id="g-hotspare"><th>Hot spare 热备资源</th><td>提前准备好、故障后能更快顶上的备用资源</td><td><a href="#c02">C02</a></td></tr>
-    <tr id="g-rg"><th>Runtime Goodput，RG</th><td>资源就绪期间，保留的有效执行占多少</td><td><a href="#c03">C03</a></td></tr>
-    <tr id="g-badput"><th>Badput</th><td>没有变成有效进展的时间，包括各种开销和损失</td><td><a href="#c03">C03</a></td></tr>
-    <tr id="g-ckpt"><th>Checkpoint 检查点</th><td>用于恢复的模型、优化器等训练状态快照</td><td><a href="#c03">C03</a>、<a href="#c04">C04</a></td></tr>
-    <tr id="g-rollback"><th>Rollback 回滚</th><td>故障后退回较早的状态，一部分计算需要重做</td><td><a href="#c03">C03</a></td></tr>
-    <tr id="g-mtbf"><th>MTBF</th><td>Mean time between failures，平均故障间隔；要说明统计的是哪类故障或中断</td><td><a href="#c04">C04</a></td></tr>
-    <tr id="g-async"><th>Async checkpoint 异步保存</th><td>保存的一部分工作在后台进行，训练同时继续</td><td><a href="#c04">C04</a></td></tr>
-    <tr id="g-pg"><th>Program Goodput，PG</th><td>保留工作的理想执行时间与实际执行时间之比</td><td><a href="#c05">C05</a></td></tr>
-    <tr id="g-mfu"><th>MFU</th><td>Model FLOPs utilization：模型必需的计算量，占硬件在同样时间里按峰值能做的计算量的比例</td><td><a href="#c05">C05</a>、<a href="#c08">C08</a></td></tr>
-    <tr id="g-flop"><th>FLOP / FLOP/s</th><td>浮点运算次数 / 每秒浮点运算次数；1 TFLOP 是 10¹² 次</td><td><a href="#c05">C05</a>、<a href="#c08">C08</a></td></tr>
-    <tr id="g-roofline"><th>Roofline</th><td>根据算力和数据搬运速度估计性能上限的模型</td><td><a href="#c05">C05</a></td></tr>
-    <tr id="g-kernel"><th>Kernel 算子内核</th><td>在加速器上执行某段数值运算的实现</td><td><a href="#c05">C05</a></td></tr>
-    <tr id="g-fusion"><th>Fusion 融合</th><td>把多个运算合在一起执行，省掉部分启动开销和中间数据读写</td><td><a href="#c05">C05</a></td></tr>
-    <tr id="g-hbm"><th>HBM</th><td>High-bandwidth memory，加速器上的高带宽内存</td><td><a href="#c05">C05</a></td></tr>
-    <tr id="g-profiling"><th>Profiling 性能剖析</th><td>用时间线等证据找出程序在哪里耗时</td><td><a href="#c05">C05</a>、<a href="#c06">C06</a></td></tr>
-    <tr id="g-ttt"><th>Time-to-target</th><td>达到相同训练质量目标的实际时间</td><td><a href="#c06">C06</a>、<a href="#c07">C07</a></td></tr>
-    <tr id="g-stateff"><th>Statistical efficiency</th><td>每份数据带来多少训练进展，用相对于某个基准的比值表示</td><td><a href="#c07">C07</a></td></tr>
-    <tr id="g-hfu"><th>HFU</th><td>Hardware FLOPs utilization：和 MFU 类似，但分子是硬件实际执行的计算量，包括重计算</td><td><a href="#c08">C08</a></td></tr>
-    <tr id="g-remat"><th>Rematerialization</th><td>为节省显存，反向传播时重新计算激活值；和故障恢复用的快照无关</td><td><a href="#c08">C08</a></td></tr>
-    <tr id="g-scaling"><th>Scaling efficiency</th><td>增加资源后，实际加速占理想加速的比例</td><td><a href="#c08">C08</a></td></tr>
-    <tr id="g-jct"><th>JCT</th><td>Job completion time：从提交到完成的时间；要说明是否包含排队等环节</td><td><a href="#c09">C09</a></td></tr>
-    <tr id="g-gpuh"><th>GPU-hours</th><td>GPU 数量乘使用时间，再累加</td><td><a href="#c09">C09</a></td></tr>
-    <tr id="g-cost"><th>Cost-to-target</th><td>达到相同质量目标的总成本；要说明算了哪些费用</td><td><a href="#c09">C09</a></td></tr>
-    <tr id="g-pue"><th>PUE</th><td>Power usage effectiveness：数据中心总能耗与 IT 设备能耗之比</td><td><a href="#c09">C09</a></td></tr>
-    <tr id="g-ci"><th>Carbon intensity，CI</th><td>每用一单位电，排放多少温室气体</td><td><a href="#c09">C09</a></td></tr>
-  </tbody>
-</table>
-</div>
-</section>
-
-<!-- ============ 3 TLDR ============ -->
 <section id="s3" class="kb-sec">
-<h2><span class="sec-no">3</span>TLDR 我学到了什么</h2>
+<h2>我学到了什么</h2>
 <p>读完后，我应该可以：</p>
 <ul class="tldr">
   <li>用“凑齐资源、保留进展、程序跑快”解释三层 Goodput。</li>
@@ -171,12 +126,10 @@
 </ul>
 </section>
 
-<!-- ============ 4 DEEP DIVE ============ -->
 <section id="s4" class="kb-sec">
-<h2><span class="sec-no">4</span>Deep dive</h2>
-<p>C01–C07 是 Goodput 主线；C08–C09 标有“延伸”，讲相关的其他指标，可以留到下次再读。</p>
+<h2>Goodput 的几个层级</h2>
+<p>C01 先说定什么算有效工作。C02、C03、C05 依次讲 Google 的三个层级：Scheduling、Runtime 和 Program。C04 深入讲 Checkpoint，它属于 Runtime 这一层。</p>
 
-<!-- C01 -->
 <section id="c01" class="kb-sub">
 <h3><span class="sec-no">C01</span>Goodput 衡量什么 为什么要相乘</h3>
 <p class="oneline">一句话：先说定什么算有效，再用同一本账算出每一层的损耗。</p>
@@ -230,7 +183,6 @@
 </div>
 </section>
 
-<!-- C02 -->
 <section id="c02" class="kb-sub">
 <h3><span class="sec-no">C02</span>Scheduling Goodput 先让一起训练的资源凑齐</h3>
 <p class="oneline">一句话：单台机器已经分配，不等于整个训练任务能开始。</p>
@@ -277,7 +229,6 @@
 <p class="next"><strong>接下来缺什么？</strong>资源终于齐了，程序还可能在初始化、读数据或故障恢复上花掉很多时间。</p>
 </section>
 
-<!-- C03 -->
 <section id="c03" class="kb-sub">
 <h3><span class="sec-no">C03</span>Runtime Goodput 资源齐了 进展还要留得住</h3>
 <p class="oneline">一句话：算过的结果如果因为故障丢了，就不能算进展。</p>
@@ -334,7 +285,6 @@
 <p class="next"><strong>接下来缺什么？</strong>“多保存就少丢进展”听起来很简单，但保存本身也要花时间。下一节专门讲这个取舍。</p>
 </section>
 
-<!-- C04 -->
 <section id="c04" class="kb-sub">
 <h3><span class="sec-no">C04</span>Checkpoint 为什么既要勤快又不能太勤快</h3>
 <p class="oneline">一句话：要在保存开销和丢失后重做的开销之间找平衡。</p>
@@ -384,7 +334,6 @@
 <p class="next"><strong>接下来缺什么？</strong>就算一点进展都不丢，如果每个 step 本身很慢，仍有很大的优化空间。</p>
 </section>
 
-<!-- C05 -->
 <section id="c05" class="kb-sub">
 <h3><span class="sec-no">C05</span>Program Goodput 真正在跑的时候 怎样跑得更快</h3>
 <p class="oneline">一句话：同样的工作，让实际耗时尽量接近理想耗时。</p>
@@ -435,8 +384,12 @@
 </div>
 <p class="next"><strong>接下来缺什么？</strong>每层都能优化，但也可能互相影响。该先动哪一层？</p>
 </section>
+</section>
 
-<!-- C06 -->
+<section id="part-2" class="kb-sec">
+<h2>一本总账，两种定义</h2>
+<p>C06 把各层重新合到一起，按对总账的影响来比较各种改进。C07 看 Pollux，它说的 Goodput 是另一个量。</p>
+
 <section id="c06" class="kb-sub">
 <h3><span class="sec-no">C06</span>逐层优化之后 还要回到同一本总账</h3>
 <p class="oneline">一句话：先找出损耗，再估计能改善多少、代价多大、会不会影响别的层，最后重新测总数。</p>
@@ -503,7 +456,6 @@
 </div>
 </section>
 
-<!-- C07 -->
 <section id="c07" class="kb-sub">
 <h3><span class="sec-no">C07</span>Pollux 也讲 Goodput 它与 Google 有什么不同</h3>
 <p class="oneline">一句话：Google 问的是机器时间利用得怎样；Pollux 问的是训练推进得多快，还要算上每份数据的作用。</p>
@@ -550,8 +502,12 @@
   <button type="button" class="link-btn quiz-retry" hidden>重新作答</button>
 </div>
 </section>
+</section>
 
-<!-- C08 -->
+<section id="part-3" class="kb-sec">
+<h2>延伸：其他指标</h2>
+<p>Goodput 主线到 C07 为止。C08 和 C09 标有“延伸”，讲相关的其他指标，可以留到下次再读。</p>
+
 <section id="c08" class="kb-sub ext">
 <p class="ext-tag">延伸 · 指标扩展</p>
 <h3><span class="sec-no">C08</span>其他指标各自量到了什么</h3>
@@ -624,7 +580,6 @@
 <p class="next"><strong>接下来缺什么？</strong>指标越多，比较之前越要先问清楚：达到同样的目标了吗？花了多少代价？</p>
 </section>
 
-<!-- C09 -->
 <section id="c09" class="kb-sub ext">
 <p class="ext-tag">延伸 · 结果与代价</p>
 <h3><span class="sec-no">C09</span>最终比较要回到相同目标下的时间 成本和能耗</h3>
@@ -685,9 +640,8 @@
 </section>
 </section>
 
-<!-- ============ 5 MAP ============ -->
 <section id="s5" class="kb-sec">
-<h2><span class="sec-no">5</span>一页优化地图</h2>
+<h2>一页优化地图</h2>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>层级</th><th>先查什么</th><th>典型动作</th><th>不要只看什么</th></tr></thead>
   <tbody>
@@ -700,9 +654,59 @@
 <p class="keyline">先让机器凑齐，再让进展留得住，再让程序跑得快；最后检查是不是更快、更省地训练到了同样的目标。</p>
 </section>
 
-<!-- ============ 6 BOUNDARIES ============ -->
+<section id="s2" class="kb-sec">
+<h2>术语表</h2>
+<p>每个术语先用一句话说明，不需要一次记住。正文里带虚下划线的术语可以点击跳到这里，再点“回到正文”返回。</p>
+<div class="gl-tools">
+  <label for="glossary-search">搜索术语</label>
+  <input id="glossary-search" type="search" placeholder="例如：MFU、回滚、PUE" autocomplete="off">
+  <span id="glossary-count" class="small" aria-live="polite"></span>
+</div>
+<div class="table-wrap">
+<table class="data gl" id="glossary">
+  <thead><tr><th>术语</th><th>白话解释</th><th>对应内容</th></tr></thead>
+  <tbody>
+    <tr id="g-goodput"><th>Goodput</th><td>只统计有效产出的指标，不看系统表面上有多忙</td><td><a href="#s1">全文</a></td></tr>
+    <tr id="g-mpg"><th>ML Productivity Goodput，MPG</th><td>Google 的整体效率指标，等于 SG × RG × PG</td><td><a href="#c01">C01</a></td></tr>
+    <tr id="g-throughput"><th>Throughput 吞吐</th><td>单位时间处理多少数据或工作，必须带单位</td><td><a href="#c01">C01</a>、<a href="#c07">C07</a></td></tr>
+    <tr id="g-wall"><th>Wall-clock time</th><td>用户真实经历的时间，包括等待</td><td><a href="#c01">C01</a></td></tr>
+    <tr id="g-chiptime"><th>Chip-time</th><td>芯片数量乘时间；固定 4 芯片用 10 小时，就是 40 chip-hours</td><td><a href="#c01">C01</a></td></tr>
+    <tr id="g-allalloc"><th>All-allocated</th><td>同步训练需要的资源全部同时到位的状态</td><td><a href="#c02">C02</a></td></tr>
+    <tr id="g-sg"><th>Scheduling Goodput，SG</th><td>全部资源同时就绪的时间，占总机会的多少</td><td><a href="#c02">C02</a></td></tr>
+    <tr id="g-gang"><th>Gang scheduling 协同调度</th><td>把一组必须一起工作的任务当成整体来调度，避免只启动其中一部分</td><td><a href="#c02">C02</a></td></tr>
+    <tr id="g-frag"><th>Fragmentation 资源碎片</th><td>空闲总量看似够，但分散在各处，位置、规格或拓扑（芯片怎样互联）不合要求</td><td><a href="#c02">C02</a></td></tr>
+    <tr id="g-hotspare"><th>Hot spare 热备资源</th><td>提前准备好、故障后能更快顶上的备用资源</td><td><a href="#c02">C02</a></td></tr>
+    <tr id="g-rg"><th>Runtime Goodput，RG</th><td>资源就绪期间，保留的有效执行占多少</td><td><a href="#c03">C03</a></td></tr>
+    <tr id="g-badput"><th>Badput</th><td>没有变成有效进展的时间，包括各种开销和损失</td><td><a href="#c03">C03</a></td></tr>
+    <tr id="g-ckpt"><th>Checkpoint 检查点</th><td>用于恢复的模型、优化器等训练状态快照</td><td><a href="#c03">C03</a>、<a href="#c04">C04</a></td></tr>
+    <tr id="g-rollback"><th>Rollback 回滚</th><td>故障后退回较早的状态，一部分计算需要重做</td><td><a href="#c03">C03</a></td></tr>
+    <tr id="g-mtbf"><th>MTBF</th><td>Mean time between failures，平均故障间隔；要说明统计的是哪类故障或中断</td><td><a href="#c04">C04</a></td></tr>
+    <tr id="g-async"><th>Async checkpoint 异步保存</th><td>保存的一部分工作在后台进行，训练同时继续</td><td><a href="#c04">C04</a></td></tr>
+    <tr id="g-pg"><th>Program Goodput，PG</th><td>保留工作的理想执行时间与实际执行时间之比</td><td><a href="#c05">C05</a></td></tr>
+    <tr id="g-mfu"><th>MFU</th><td>Model FLOPs utilization：模型必需的计算量，占硬件在同样时间里按峰值能做的计算量的比例</td><td><a href="#c05">C05</a>、<a href="#c08">C08</a></td></tr>
+    <tr id="g-flop"><th>FLOP / FLOP/s</th><td>浮点运算次数 / 每秒浮点运算次数；1 TFLOP 是 10¹² 次</td><td><a href="#c05">C05</a>、<a href="#c08">C08</a></td></tr>
+    <tr id="g-roofline"><th>Roofline</th><td>根据算力和数据搬运速度估计性能上限的模型</td><td><a href="#c05">C05</a></td></tr>
+    <tr id="g-kernel"><th>Kernel 算子内核</th><td>在加速器上执行某段数值运算的实现</td><td><a href="#c05">C05</a></td></tr>
+    <tr id="g-fusion"><th>Fusion 融合</th><td>把多个运算合在一起执行，省掉部分启动开销和中间数据读写</td><td><a href="#c05">C05</a></td></tr>
+    <tr id="g-hbm"><th>HBM</th><td>High-bandwidth memory，加速器上的高带宽内存</td><td><a href="#c05">C05</a></td></tr>
+    <tr id="g-profiling"><th>Profiling 性能剖析</th><td>用时间线等证据找出程序在哪里耗时</td><td><a href="#c05">C05</a>、<a href="#c06">C06</a></td></tr>
+    <tr id="g-ttt"><th>Time-to-target</th><td>达到相同训练质量目标的实际时间</td><td><a href="#c06">C06</a>、<a href="#c07">C07</a></td></tr>
+    <tr id="g-stateff"><th>Statistical efficiency</th><td>每份数据带来多少训练进展，用相对于某个基准的比值表示</td><td><a href="#c07">C07</a></td></tr>
+    <tr id="g-hfu"><th>HFU</th><td>Hardware FLOPs utilization：和 MFU 类似，但分子是硬件实际执行的计算量，包括重计算</td><td><a href="#c08">C08</a></td></tr>
+    <tr id="g-remat"><th>Rematerialization</th><td>为节省显存，反向传播时重新计算激活值；和故障恢复用的快照无关</td><td><a href="#c08">C08</a></td></tr>
+    <tr id="g-scaling"><th>Scaling efficiency</th><td>增加资源后，实际加速占理想加速的比例</td><td><a href="#c08">C08</a></td></tr>
+    <tr id="g-jct"><th>JCT</th><td>Job completion time：从提交到完成的时间；要说明是否包含排队等环节</td><td><a href="#c09">C09</a></td></tr>
+    <tr id="g-gpuh"><th>GPU-hours</th><td>GPU 数量乘使用时间，再累加</td><td><a href="#c09">C09</a></td></tr>
+    <tr id="g-cost"><th>Cost-to-target</th><td>达到相同质量目标的总成本；要说明算了哪些费用</td><td><a href="#c09">C09</a></td></tr>
+    <tr id="g-pue"><th>PUE</th><td>Power usage effectiveness：数据中心总能耗与 IT 设备能耗之比</td><td><a href="#c09">C09</a></td></tr>
+    <tr id="g-ci"><th>Carbon intensity，CI</th><td>每用一单位电，排放多少温室气体</td><td><a href="#c09">C09</a></td></tr>
+  </tbody>
+</table>
+</div>
+</section>
+
 <section id="s6" class="kb-sec">
-<h2><span class="sec-no">6</span>教学边界与索引</h2>
+<h2>教学边界与索引</h2>
 <h3 class="h-plain">数据与研究边界</h3>
 <p>贯穿全文的账本假设资源规模固定。I04 是一个写明了假设的近似模型；I05 里只有互不依赖的操作才能重叠。各方案能改善多少，都是例子里设定的，不来自论文实验。我没有在 Google 的集群上做实验，也没有运行 Pollux、MaxText 或 Orbax，所以这些数字不代表生产环境的收益。动画和动手区的计算都在浏览器里用全精度完成，只在显示时四舍五入。</p>
 <h3 class="h-plain">页面与交互索引</h3>
@@ -724,9 +728,8 @@
 <p class="small">动画进入视口时静音播放一次，结束停在关键帧；可以暂停、重播、拖动进度、调速，也可以用 ‹ › 逐个关键帧查看。系统开启“减少动态效果”时，动画直接显示最终关键帧，不自动播放。</p>
 </section>
 
-<!-- ============ 7 REFERENCES ============ -->
 <section id="s7" class="kb-sec">
-<h2><span class="sec-no">7</span>研究依据与参考资料</h2>
+<h2>研究依据与参考资料</h2>
 <div class="table-wrap"><table class="data refs">
   <thead><tr><th>ID</th><th>来源与版本</th><th>为什么选它</th><th>支持什么，有什么限制</th></tr></thead>
   <tbody>
