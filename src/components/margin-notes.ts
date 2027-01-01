@@ -78,7 +78,7 @@ export function setupMarginNotes(section: HTMLElement, list: HTMLOListElement, i
   const article = document.querySelector('article')!;
   const rail = document.createElement('div');
   rail.className = 'anno-rail';
-  rail.setAttribute('aria-label', 'Comments beside the text');
+  rail.setAttribute('aria-label', document.documentElement.lang === 'zh-CN' ? '正文旁的评论' : 'Comments beside the text');
   // Carry the component's scoped-style attribute so moved items keep their styles.
   const scope = [...section.attributes].find((a) => a.name.startsWith('data-astro-cid'));
   if (scope) rail.setAttribute(scope.name, '');

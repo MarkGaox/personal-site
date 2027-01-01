@@ -1,0 +1,6 @@
+---
+// One piece of interface text in both languages. CSS shows the one matching <html data-l>.
+interface Props { en: string; zh: string }
+const { en, zh } = Astro.props;
+---
+<span data-only="en" lang="en">{en}</span><span data-only="zh" lang="zh-CN">{zh}</span>

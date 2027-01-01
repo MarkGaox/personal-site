@@ -12,45 +12,47 @@ import FlowStart from '../../components/knowledge/FlowStart.astro';
 import FlowInside from '../../components/knowledge/FlowInside.astro';
 import FlowStartEn from '../../components/knowledge/FlowStartEn.astro';
 import FlowInsideEn from '../../components/knowledge/FlowInsideEn.astro';
+import T from '../../components/T.astro';
+import { TAGS } from '../../tags';
 import Comments from '../../components/Comments.astro';
-import { getPosts, formatDate, readingMinutes, url, tagUrl, LANGS, type Post } from '../../lib';
+import { getPosts, formatDate, readingMinutes, url, tagUrl, LANGS, LANG_CODES, HTML_LANG, toArticles, type Post } from '../../lib';
 
 export async function getStaticPaths() {
   const posts = await getPosts();
-  return posts.map((post, i) => ({
-    params: { slug: post.id },
-    props: { post, newer: posts[i - 1], older: posts[i + 1] },
-  }));
+  const articles = toArticles(posts);
+  // Older/newer stay in the language being read.
+  return posts.map((post) => {
+    const i = articles.findIndex((a) => a.editions[post.data.lang].id === post.id);
+    const at = (n: number) => articles[n]?.editions[post.data.lang];
+    const translation = Object.values(articles[i].editions).find((p) => p.id !== post.id);
+    return { params: { slug: post.id }, props: { post, translation, newer: at(i - 1), older: at(i + 1) } };
+  });
 }
 
-interface Props { post: Post; newer?: Post; older?: Post }
-const { post, newer, older } = Astro.props;
+interface Props { post: Post; translation?: Post; newer?: Post; older?: Post }
+const { post, translation, newer, older } = Astro.props;
 const { Content } = await render(post);
 const minutes = post.data.minutes ?? readingMinutes(post.body);
 const interactive = post.data.interactive;
-const allPosts = await getPosts();
-const translation = post.data.translation ? allPosts.find((p) => p.id === post.data.translation) : undefined;
 ---
-<Base title={post.data.title} description={post.data.summary} lang={post.data.lang === 'zh' ? 'zh-CN' : 'en'}>
+<Base title={post.data.title} description={post.data.summary} post={post} translation={translation}>
   <article>
-    <a class="back" href={url('/blog/')} data-reveal style="--i: 0"><Icon name="back" /> Writing</a>
+    {translation && (
+      <nav class="editions" aria-label="Language / 语言">
+        {LANG_CODES.map((l) => l === post.data.lang
+          ? <span aria-current="true" lang={HTML_LANG[l]}>{LANGS[l]}</span>
+          : <a href={url(`/blog/${translation.id}/`)} data-switch hreflang={HTML_LANG[l]} lang={HTML_LANG[l]}>{LANGS[l]}</a>)}
+      </nav>
+    )}
+    <a class="back" href={url('/blog/')} data-reveal style="--i: 0"><Icon name="back" /> <T en="Writing" zh="文章" /></a>
     <header data-reveal style="--i: 1">
       <h1>{post.data.title}</h1>
       <p class="meta">
-        <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date)}</time>
+        <time datetime={post.data.date.toISOString()}>{formatDate(post.data.date, 'long', post.data.lang)}</time>
         <span aria-hidden="true">/</span>
-        <span>{post.data.timeNote ?? `${minutes} min read`}</span>
-        <span aria-hidden="true">/</span>
-        <a class="lang" href={url(`/blog/?lang=${post.data.lang}`)}>{LANGS[post.data.lang]}</a>
+        <span>{post.data.timeNote ?? (post.data.lang === 'zh' ? `阅读约 ${minutes} 分钟` : `${minutes} min read`)}</span>
         {post.data.draft && <span class="draft">Draft</span>}
       </p>
-      {translation && (
-        <p class="translation" lang={translation.data.lang === 'zh' ? 'zh-CN' : 'en'}>
-          <a href={url(`/blog/${translation.id}/`)} hreflang={translation.data.lang === 'zh' ? 'zh-CN' : 'en'}>
-            {translation.data.lang === 'zh' ? '阅读中文版' : 'Read in English'} <span aria-hidden="true">→</span>
-          </a>
-        </p>
-      )}
     </header>
     {interactive === 'multimodality' ? (
       <Multimodality />
@@ -78,15 +80,15 @@ const translation = post.data.translation ? allPosts.find((p) => p.id === post.d
       </div>
     )}
     {post.data.tags.length > 0 && (
-      <ul class="tags" aria-label="Tags">{post.data.tags.map((t) => <li><a href={tagUrl(t)}>#{t}</a></li>)}</ul>
+      <ul class="tags" aria-label={post.data.lang === 'zh' ? '标签' : 'Tags'}>{post.data.tags.map((t) => <li><a href={tagUrl(t)}>{TAGS[t][post.data.lang]}</a></li>)}</ul>
     )}
     <Comments postId={post.id} lang={post.data.lang} />
   </article>
 
   {(older || newer) && (
-    <nav class="pager" aria-label="More posts">
-      {older ? <a href={url(`/blog/${older.id}/`)} rel="prev"><span>Older</span>{older.data.title}</a> : <span />}
-      {newer && <a class="newer" href={url(`/blog/${newer.id}/`)} rel="next"><span>Newer</span>{newer.data.title}</a>}
+    <nav class="pager" aria-label={post.data.lang === 'zh' ? '更多文章' : 'More posts'}>
+      {older ? <a href={url(`/blog/${older.id}/`)} rel="prev"><span><T en="Older" zh="上一篇" /></span>{older.data.title}</a> : <span />}
+      {newer && <a class="newer" href={url(`/blog/${newer.id}/`)} rel="next"><span><T en="Newer" zh="下一篇" /></span>{newer.data.title}</a>}
     </nav>
   )}
 </Base>
@@ -110,16 +112,15 @@ const translation = post.data.translation ? allPosts.find((p) => p.id === post.d
     transition: color .2s ease, border-color .2s ease, background-color .2s ease;
   }
   .tags a:hover { color: var(--text); background: var(--hover); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
-  .meta .lang { color: inherit; text-decoration: none; }
-  .meta:has(+ .translation) { margin-bottom: 1rem; }
-  .translation { margin: 0 0 2.75rem; font-size: 0.875rem; }
-  .translation a {
-    display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.8rem; border-radius: 999px;
-    border: 1px solid var(--border); color: var(--muted); text-decoration: none; font-weight: 500;
-    transition: color .2s ease, background-color .2s ease, border-color .2s ease;
+  /* Top right corner of the page; same look as the tabs on the home page */
+  .editions {
+    position: absolute; top: 1.25rem; right: 1.25rem; z-index: 5;
+    display: inline-flex; gap: 0.15rem; padding: 0.25rem;
+    background: var(--hover); border: 1px solid var(--border); border-radius: 999px;
   }
-  .translation a:hover { color: var(--text); background: var(--hover); border-color: color-mix(in srgb, var(--text) 18%, var(--border)); }
-  .meta .lang:hover { color: var(--text); }
+  .editions > * { font-size: 0.875rem; font-weight: 500; padding: 0.4rem 0.95rem; border-radius: 999px; color: var(--muted); text-decoration: none; transition: color .25s ease; }
+  .editions a:hover { color: var(--text); }
+  .editions [aria-current] { color: var(--text); background: var(--surface); box-shadow: var(--shadow), 0 0 0 1px var(--border); }
   .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 4rem; }
   .pager a {
     display: block; padding: 1rem 1.1rem; border-radius: 14px; text-decoration: none;

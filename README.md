@@ -19,8 +19,8 @@ That creates a draft with today's date. Each post starts with a short header:
 title: Notes on Raft log compaction
 date: 2026-11-02
 summary: One sentence shown in the post list and in link previews.
-lang: en      # en or zh — drives the 中文 / English switch on /blog/
-tags: [distributed-systems]
+lang: en      # en or zh: the language this file is written in
+tags: [ml-systems]   # topics from src/tags.ts
 draft: true   # drafts show up locally but are not published
 ---
 ```
@@ -31,7 +31,11 @@ When it's ready, set `draft: false` (or remove the line), commit, and push to `m
 
 ## Languages and tags
 
-Each post sets `lang: en` or `lang: zh`. The Writing page has an All / 中文 / English switch (remembered per reader) and a row of tag chips; both filter the list in place and are reflected in the URL, e.g. `/blog/?lang=zh&tag=cs336`. Every tag also has its own page at `/blog/tags/<tag>/`, and `/blog/tags/` lists them all. Keep tags lowercase and hyphenated.
+Each post sets `lang: en` or `lang: zh`. An article written in both languages is two files that name each other in `translation:`; the site treats them as one article. It appears once in every list, its page has an English / 中文 switch that keeps the reader at the same section (so both files must use the same section ids), and older/newer links stay in the language being read. An article with one language shows up for everyone.
+
+The language button in the dock switches the home page, lists, and tag pages, and the choice is remembered. A link with `?lang=zh` or `?lang=en` opens in that language. Interface text lives in `<T en="…" zh="…" />`; the home page text in `src/site.ts` has an `en` and a `zh` version. The feed at `/rss.xml` carries every post in both languages.
+
+Tags are broad topics, listed with their English and Chinese names in `src/tags.ts`. Give each post one or two, the same in both languages. The build fails on a tag that is not in the list, so add a topic there first, and only when more than one article will use it. The Writing page has a row of topic chips that filter the list, e.g. `/blog/?tag=ml-systems`, and every topic has a page at `/blog/tags/<tag>/`.
 
 ## Comments
 
@@ -85,4 +89,4 @@ English editions live in `src/knowledge/<name>-en/`: full copies of the Chinese 
 string translated (prose, animation labels, labs). SVG labels have fixed coordinates, so an English
 label that is wider than the Chinese one must be shortened; check the ≤640px view, where label fonts
 are bumped. Link the two posts with `translation: <other post id>` in each post's frontmatter; the
-post header then shows a "Read in English" / "阅读中文版" link.
+post header then shows an English / 中文 switch.
