@@ -425,7 +425,7 @@ export function initI05() {
     } else op0(dep);
     set(crit, { x2: (X0 + t * K).toFixed(1) });
     set(critT, { x: (X0 + t * K + 8).toFixed(1), text: `${fmt(t)} ms` });
-    out.innerHTML = `<dl><dt>Mode</dt><dd>${mode === 'ind' ? 'The two pieces of data are independent, so they may overlap: t = max(a, b)' : 'Communication depends on the computation: it must wait for compute to finish, t = a + b'}</dd>
+    out.innerHTML = `<dl><dt>Mode</dt><dd>${mode === 'ind' ? 'Compute and communication don’t depend on each other, so they may overlap: t = max(a, b)' : 'Communication depends on the computation: it must wait for compute to finish, t = a + b'}</dd>
       <dt>Execution time</dt><dd>t = ${mode === 'ind' ? `max(${fmt(a)}, ${fmt(b)})` : `${fmt(a)} + ${fmt(b)}`} = <b>${fmt(t)} ms</b></dd>
       <dt>PG</dt><dd>2 / ${fmt(t)} = <b>${pct(2 / t)}</b></dd></dl>`;
   };

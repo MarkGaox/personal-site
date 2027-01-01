@@ -371,7 +371,7 @@ export const A05 = {
     const cV = T(svg, 0, 237, '', 'lbl-num lbl-strong');
     const banner = s('g', {}, svg);
     rect(banner, 150, 40, 330, 30, { rx: 15, class: 'banner' });
-    T(banner, 315, 60, '✓ 本例两段数据独立，依赖允许重叠', 'lbl-b', 'middle');
+    T(banner, 315, 60, '✓ 本例两者互不依赖，可以重叠', 'lbl-b', 'middle');
     const ideal = s('g', {}, svg);
     T(ideal, 20, yI + 18, '理想耗时', 'lbl-b lbl-ideal');
     rect(ideal, X0, yI, 2 * K, 26, { rx: 3, class: 'f-ideal' });

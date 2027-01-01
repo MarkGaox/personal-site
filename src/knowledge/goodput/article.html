@@ -92,12 +92,12 @@
   <figcaption>
     <p class="small">依赖关系（文字版，与图一致）：</p>
     <ul class="cmap-list small">
-      <li><a href="#c01">C01 Goodput 与共同计量口径</a> 前置于 <a href="#c02">C02</a>、<a href="#c03">C03</a>、<a href="#c05">C05</a></li>
-      <li><a href="#c03">C03 Runtime</a> 前置于 <a href="#c04">C04 Checkpoint</a></li>
-      <li><a href="#c02">C02</a>、<a href="#c03">C03</a>、<a href="#c04">C04</a>、<a href="#c05">C05</a> 前置于 <a href="#c06">C06 联合诊断</a></li>
+      <li><a href="#c01">C01 Goodput 与共同计量口径</a> 是 <a href="#c02">C02</a>、<a href="#c03">C03</a>、<a href="#c05">C05</a> 的前置</li>
+      <li><a href="#c03">C03 Runtime</a> 是 <a href="#c04">C04 Checkpoint</a> 的前置</li>
+      <li><a href="#c02">C02</a>、<a href="#c03">C03</a>、<a href="#c04">C04</a>、<a href="#c05">C05</a> 是 <a href="#c06">C06 联合诊断</a> 的前置</li>
       <li><a href="#c01">C01</a> 与 <a href="#c07">C07 Pollux</a> 是定义对比关系；C07 不是 Google 第四层</li>
-      <li><a href="#c05">C05</a>、<a href="#c06">C06</a> 前置于 <a href="#c08">C08 指标地图</a>；C07 为 C08 提供对比视角</li>
-      <li><a href="#c08">C08</a> 前置于 <a href="#c09">C09 时间、成本与能耗</a></li>
+      <li><a href="#c05">C05</a>、<a href="#c06">C06</a> 是 <a href="#c08">C08 指标地图</a> 的前置；C07 为 C08 提供对比视角</li>
+      <li><a href="#c08">C08</a> 是 <a href="#c09">C09 时间、成本与能耗</a> 的前置</li>
     </ul>
   </figcaption>
 </figure>
@@ -124,7 +124,7 @@
     <tr id="g-allalloc"><th>All-allocated</th><td>同步训练需要的资源全部同时到位的状态</td><td><a href="#c02">C02</a></td></tr>
     <tr id="g-sg"><th>Scheduling Goodput，SG</th><td>全部资源同时就绪的时间，占总机会的多少</td><td><a href="#c02">C02</a></td></tr>
     <tr id="g-gang"><th>Gang scheduling 协同调度</th><td>把一组必须一起工作的任务当成整体来调度，避免只启动其中一部分</td><td><a href="#c02">C02</a></td></tr>
-    <tr id="g-frag"><th>Fragmentation 资源碎片</th><td>空闲总量看似够，但分散在各处，位置、形状或拓扑（芯片怎样互联）不合要求</td><td><a href="#c02">C02</a></td></tr>
+    <tr id="g-frag"><th>Fragmentation 资源碎片</th><td>空闲总量看似够，但分散在各处，位置、规格或拓扑（芯片怎样互联）不合要求</td><td><a href="#c02">C02</a></td></tr>
     <tr id="g-hotspare"><th>Hot spare 热备资源</th><td>提前准备好、故障后能更快顶上的备用资源</td><td><a href="#c02">C02</a></td></tr>
     <tr id="g-rg"><th>Runtime Goodput，RG</th><td>资源就绪期间，保留的有效执行占多少</td><td><a href="#c03">C03</a></td></tr>
     <tr id="g-badput"><th>Badput</th><td>没有变成有效进展的时间，包括各种开销和损失</td><td><a href="#c03">C03</a></td></tr>
@@ -143,7 +143,7 @@
     <tr id="g-ttt"><th>Time-to-target</th><td>达到相同训练质量目标的实际时间</td><td><a href="#c06">C06</a>、<a href="#c07">C07</a></td></tr>
     <tr id="g-stateff"><th>Statistical efficiency</th><td>每份数据带来多少训练进展，用相对于某个基准的比值表示</td><td><a href="#c07">C07</a></td></tr>
     <tr id="g-hfu"><th>HFU</th><td>Hardware FLOPs utilization：和 MFU 类似，但分子是硬件实际执行的计算量，包括重计算</td><td><a href="#c08">C08</a></td></tr>
-    <tr id="g-remat"><th>Rematerialization</th><td>为节省显存，反向传播时重新计算激活；和故障恢复用的快照无关</td><td><a href="#c08">C08</a></td></tr>
+    <tr id="g-remat"><th>Rematerialization</th><td>为节省显存，反向传播时重新计算激活值；和故障恢复用的快照无关</td><td><a href="#c08">C08</a></td></tr>
     <tr id="g-scaling"><th>Scaling efficiency</th><td>增加资源后，实际加速占理想加速的比例</td><td><a href="#c08">C08</a></td></tr>
     <tr id="g-jct"><th>JCT</th><td>Job completion time：从提交到完成的时间；要说明是否包含排队等环节</td><td><a href="#c09">C09</a></td></tr>
     <tr id="g-gpuh"><th>GPU-hours</th><td>GPU 数量乘使用时间，再累加</td><td><a href="#c09">C09</a></td></tr>
@@ -403,7 +403,7 @@
   </tbody>
 </table></div>
 <p><a href="https://arxiv.org/abs/2205.14135">FlashAttention（2022）</a>是一个清楚的例子。它按内存读写来安排计算（IO-aware），把 attention（注意力）运算分块做，减少 <a class="term" href="#g-hbm">HBM</a> 与片上内存之间的读写。可见要变快，不一定要减少 FLOPs，少搬数据也行。这里只用它说明 PG 这一层的机制；它不是 Google 三层框架的一部分，本文也不引用论文里的加速倍数。找瓶颈时，先用 <a class="term" href="#g-profiling">profiling</a> 看时间线，找到证据；<a class="term" href="#g-roofline">Roofline</a> 可以帮你判断是卡在计算上，还是卡在数据搬运上（见 C08）。</p>
-<p><strong>教学例子：</strong>一个 step 里有 4 ms 计算和 3 ms 通信，一个接一个做要 7 ms。如果两者互不依赖，可以完全重叠，理想情况下只要 max(4, 3) = 4 ms。假设同样的工作理想耗时是 2 ms，PG 就从 2/7 ≈ 28.57% 升到 2/4 = 50%。如果通信要等计算的结果，两者就不能重叠，还是要 7 ms。</p>
+<p><strong>教学例子：</strong>一个 step 里有 4 ms 计算和 3 ms 通信，一个接一个做要 7 ms。如果两者互不依赖，可以完全重叠，这个 step 就只要 max(4, 3) = 4 ms。假设同样的工作理想耗时是 2 ms，PG 就从 2/7 ≈ 28.57% 升到 2/4 = 50%。如果通信要等计算的结果，两者就不能重叠，还是要 7 ms。</p>
 
 <figure class="anim wide" id="A05" data-anim="A05">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A05-cap"></svg></div>
@@ -416,7 +416,7 @@
   <label class="slider">计算 a <input type="range" min="2" max="8" step="0.5" value="4" class="i05-a" aria-label="计算时长 a（毫秒）"><output>4 ms</output></label>
   <label class="slider">通信 b <input type="range" min="1" max="6" step="0.5" value="3" class="i05-b" aria-label="通信时长 b（毫秒）"><output>3 ms</output></label>
   <div class="seg-ctl i05-mode" role="group" aria-label="依赖关系">
-    <button type="button" data-v="ind" aria-pressed="true">两段数据独立，允许重叠</button>
+    <button type="button" data-v="ind" aria-pressed="true">互不依赖，允许重叠</button>
     <button type="button" data-v="dep" aria-pressed="false">通信依赖计算完成</button>
   </div>
   <svg class="lab-viz i05-viz" viewBox="0 0 600 190" role="img" aria-label="计算与通信的时间条和关键路径"></svg>
@@ -585,7 +585,7 @@
 <p class="formula"><var>MFU</var> = F<sub>model</sub> / (P<sub>peak</sub> · t)，　<var>HFU</var> = F<sub>executed</sub> / (P<sub>peak</sub> · t)</p>
 <p>P<sub>peak</sub> 是所有参与设备按指定精度计算的总峰值 FLOP/s，t 是测量时间。F<sub>model</sub> 只算模型必需的 FLOPs，不含额外的重计算；F<sub>executed</sub> 是硬件实际执行的 FLOPs，或者对它的估计。</p>
 <p>假设必要工作 100 TFLOPs，额外重计算 50 TFLOPs，总峰值 100 TFLOP/s，执行 2 秒。硬件在 2 秒里最多能做 200 TFLOPs，所以 MFU = 100/200 = 50%，HFU = 150/200 = 75%。如果没有额外重计算，但仍执行了 2 秒，两者都是 50%。<strong>所以 HFU 更高，不能单独证明系统更高效。反过来，重计算也不一定是坏事</strong>：它省下显存，可以放进更大的 batch，换来更高的吞吐。PaLM 训练时就是这样用的。</p>
-<p class="callout">这里的 <a class="term" href="#g-remat">rematerialization</a> 就是上面说的重计算，也叫 activation checkpointing：为了节省显存，反向传播时重新算一遍激活。它与 C04 里存下来用于故障恢复的 checkpoint <strong>不是同一件事</strong>，不能算成同一种损失。重计算会拉长 step，体现在 PG 里；故障后的重做算在 RG 里。</p>
+<p class="callout">这里的 <a class="term" href="#g-remat">rematerialization</a> 就是上面说的重计算，也叫 activation checkpointing：为了节省显存，反向传播时重新算一遍激活值（前向计算的中间结果）。它与 C04 里存下来用于故障恢复的 checkpoint <strong>不是同一件事</strong>，不能算成同一种损失。重计算会拉长 step，体现在 PG 里；故障后的重做算在 RG 里。</p>
 <p>Roofline 从另一个角度诊断：性能可能受算力限制，也可能受数据搬运限制，上限是 min(计算峰值, 带宽 × 运算强度)。运算强度是每搬运 1 字节数据做多少次运算。例如峰值是 100 TFLOP/s，带宽是 2 TB/s，某个算子每字节做 10 次运算，上限就是 min(100, 2 × 10) = 20 TFLOP/s，瓶颈在搬运数据，不在计算。所以 FLOP 利用率低，不一定要怪算子算得慢。它给出的是上限，不保证实际能达到，详见 <a href="https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.html">Roofline 原始技术报告（2008）</a>。</p>
 <p><strong>Scaling 也要写清在比什么：</strong>强扩展是问题不变，只增加机器。比如 1 GPU 用 12 小时，4 GPU 用 4 小时，加速比是 12/4 = 3，效率是 3/4 = 75%，GPU-hours 反而从 12 变成 16。弱扩展是机器增加时，问题规模或 batch 也跟着变大，所以它的比例不能当成同一个问题的加速。无论哪种，都要另外确认训练质量一致。</p>
 
@@ -704,7 +704,7 @@
 <section id="s6" class="kb-sec">
 <h2><span class="sec-no">6</span>教学边界与索引</h2>
 <h3 class="h-plain">数据与研究边界</h3>
-<p>贯穿全文的账本假设资源规模固定。I04 是一个写明了假设的近似模型；I05 里只有互不依赖的操作才能重叠。各方案能改善多少，都是例子里设定的，不来自论文实验。我没有运行 Google 集群、Pollux、MaxText 或 Orbax，所以这些数字不代表生产环境的收益。动画和动手区的计算都在浏览器里用全精度完成，只在显示时四舍五入。</p>
+<p>贯穿全文的账本假设资源规模固定。I04 是一个写明了假设的近似模型；I05 里只有互不依赖的操作才能重叠。各方案能改善多少，都是例子里设定的，不来自论文实验。我没有在 Google 的集群上做实验，也没有运行 Pollux、MaxText 或 Orbax，所以这些数字不代表生产环境的收益。动画和动手区的计算都在浏览器里用全精度完成，只在显示时四舍五入。</p>
 <h3 class="h-plain">页面与交互索引</h3>
 <div class="table-wrap"><table class="data idx">
   <thead><tr><th>概念</th><th>动画</th><th>动手区</th><th>检查题</th></tr></thead>
