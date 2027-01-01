@@ -172,7 +172,7 @@
 <p class="oneline">一句话：把各种信息变成一串模型能计算的向量，才能交给 Transformer 处理。</p>
 <p>大语言模型的主体通常是 <a class="term" href="#g-transformer">Transformer</a>。它的输入是一列向量，一个向量占一个位置。它不能直接读文字，也不能直接读像素，所以两者都要先变成向量。</p>
 <p>文字先切成 <a class="term" href="#g-token">token</a>，每个 token 对应一个编号，再用编号从一张表里取出向量。图片的常见做法是先切块，再由视觉网络为每块算出一个向量。两种向量最后排进同一条序列，但来历不同：文字的向量是查表得到的，图片的向量是现算出来的。</p>
-<p>可以把<a class="term" href="#g-embedding">向量</a>想成一张数字便签。上面没有“猫”这个字，只有一串数，比如 [0.8, −1.2, 0.3, …]（这几个数是随手写的）。模型只靠这些数来使用图片里的信息。像这样直接用一串连续数值表示的序列单位，叫做<a class="term" href="#g-continuous">连续 token</a>。</p>
+<p>可以把<a class="term" href="#g-embedding">向量</a>想成一张数字便签。上面没有“猫”这个字，只有一串数，比如 [0.8, −1.2, 0.3, …]（这几个数是随手写的）。模型只靠这些数来使用图片里的信息。像这样不用编号、直接用一串连续数值表示的 token，叫做<a class="term" href="#g-continuous">连续 token</a>。</p>
 <p>一个连续视觉 token 没有对应的文字，也不一定刚好对应一个物体。一个物体可能跨越多个图像块，一个图像块里也可能有好几个物体的局部。</p>
 <figure class="anim wide" id="A01" data-anim="A01">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A01-cap"></svg></div>
@@ -329,7 +329,7 @@
     <button type="button" class="btn i04-reset">恢复初始分数</button>
   </div>
   <div class="i04-out lab-panel table-wrap" aria-live="polite"></div>
-  <p class="lab-note">箭头表示和刚选中这一项时相比的变化。sigmoid 值只是由分数换算来的，不一定等于真实的正确率。这里没有模拟训练。真实训练中参数共享，更新一次，SigLIP 各对的分数也会一起变。</p>
+  <p class="lab-note">箭头表示选中这一项之后，数值变了多少。sigmoid 值只是由分数换算来的，不一定等于真实的正确率。这里没有模拟训练。真实训练中参数共享，更新一次，SigLIP 各对的分数也会一起变。</p>
 </div>
 <div class="quiz" data-explain="不是。SigLIP 只是不做全批 softmax 归一化；它仍然要用负样本对（不匹配的图文组合）来学习“这一对不匹配”。">
   <p class="quiz-q">SigLIP 不做全批 softmax，是否表示它不需要负样本？</p>
@@ -651,13 +651,13 @@
 <p class="oneline">一句话：看图是从图片里提取信息，画图还要把信息变回一张完整的图片。</p>
 <p>认出“这是一只猫”，不需要记住每一根毛。画一只猫，却要把颜色、形状和纹理这些细节都定下来。</p>
 <p>看图回答问题的模型，输出端可能只有文字 token。就算接上了视觉编码器，它也输出不了图片。想让它画图，可以接一个图像生成模块，也可以像 Chameleon 那样，让模型预测图像编号，再用解码器变回图片。</p>
-<p><a class="term" href="#g-diffusion">扩散</a>是一种常见的图像生成方式：从一张纯噪声开始，一步步去掉噪声，直到得到图片。多模态模型不一定要用它。也不能只看“模块更统一”，就说哪条路线更好。课程里提到的<a class="term" href="#g-omni">全模态模型</a>，目标是多种模态都能输入，也都能输出。</p>
+<p><a class="term" href="#g-diffusion">扩散</a>是一种常见的图像生成方式：从一张全是噪声的图开始，一步步去掉噪声，直到得到图片。多模态模型不一定要用它。也不能只看“模块更统一”，就说哪条路线更好。课程里提到的<a class="term" href="#g-omni">全模态模型</a>，目标是多种模态都能输入，也都能输出。</p>
 <div class="table-wrap">
 <table class="data">
   <thead><tr><th scope="col">路线</th><th scope="col">图像怎样进入</th><th scope="col">图像怎样输出</th><th scope="col">核心问题</th></tr></thead>
   <tbody>
     <tr><th scope="row">本课的典型理解型 VLM</th><td>连续视觉特征经连接模块进入语言模型</td><td>不输出图像，主要输出文字</td><td>保留了多少任务所需的视觉信息</td></tr>
-    <tr><th scope="row">接图像生成器的组合系统</th><td>使用视觉或文字等条件</td><td>通过专门的图像生成器</td><td>条件如何传给生成器</td></tr>
+    <tr><th scope="row">接图像生成器的组合系统</th><td>图像或文字作为生成的依据</td><td>通过专门的图像生成器</td><td>怎样把这些依据交给生成器</td></tr>
     <tr><th scope="row">Chameleon 式离散路线</th><td>图像转成离散 token</td><td>预测图像 token，再解码</td><td>量化、重建和混合训练如何处理</td></tr>
   </tbody>
 </table>
@@ -721,7 +721,7 @@
 <p>混合训练还有长度问题。先要分清哪些 token 参与损失。一个样本里，通常只有答案部分要模型去预测，这些叫受监督的 token。图片、视频和问题只是输入。实现时会用一个损失掩码，标记每个 token 算不算损失。所以，一个视频样本的输入可以很长，受监督的 token 却很少。</p>
 <p>每个样本对训练的影响有多大，还取决于怎么平均。假设样本 A 有 10 个受监督 token，每个的损失是 1；样本 B 有 100 个，每个的损失是 2。按样本平均，两个样本权重相同，结果是 (1 + 2) ÷ 2 = 1.5。按 token 平均，结果是 (10×1 + 100×2) ÷ 110 ≈ 1.91，更接近 B，因为 B 的 token 多。</p>
 <p>Qwen3-VL 把按样本平均的损失，改成了用平方根归一化的 token 损失，来平衡文本和多模态数据。报告没有写出完整公式。按我的理解，这是一种折中：拿 100 个 token 的样本和 10 个 token 的样本比，权重不是一样大，也不是 10 倍，而是约 √10 ≈ 3.2 倍。</p>
-<p>Chameleon 遇到的是另一个问题。文字和图像 token 放在一起训练时，模型内部的数值会慢慢变大，最后训练可能发散。它用了两个办法。QK 归一化用在注意力里：打分要用查询（Q）和键（K）两种向量，先把它们归一化，分数就不会越来越大。z-loss 在损失里加一个很小的惩罚项，防止最后预测 token 的那个 softmax 的输入整体变大。所以，Qwen3-VL 调的是每个样本算多重，Chameleon 要解决的是训练能不能稳住。</p>
+<p>Chameleon 遇到的是另一个问题。文字和图像 token 放在一起训练时，模型内部的数值会慢慢变大，最后训练可能发散。它用了两个办法。QK 归一化用在注意力里：打分要用查询（Q）和键（K）两种向量，先把它们归一化，分数就不会越来越大。z-loss 管的是模型最后用来预测 token 的 softmax。它在损失里加一个很小的惩罚项，防止这个 softmax 的输入整体变大。所以，Qwen3-VL 调的是每个样本算多重，Chameleon 要解决的是训练能不能稳住。</p>
 <figure class="anim wide" id="A12" data-anim="A12">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A12-cap"></svg></div>
   <div class="anim-controls"></div>
