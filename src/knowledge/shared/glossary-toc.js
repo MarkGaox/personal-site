@@ -66,6 +66,8 @@ export function initToc() {
     es.forEach((e) => {
       if (e.isIntersecting) links.forEach((a) => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + e.target.id));
     });
+    const on = $('.kb-toc a[aria-current]');
+    if (on) $('.kb-toc').scrollTop = on.offsetTop - window.innerHeight / 3;
   }, { rootMargin: '-15% 0px -75% 0px' });
   targets.forEach((t) => io.observe(t));
 }
