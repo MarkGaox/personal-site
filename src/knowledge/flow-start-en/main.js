@@ -98,7 +98,7 @@ lab("scalar","The training label from 2 to 10",[time(.4),["Model's prediction",6
  let s=line(44,119,516,119,edge,4)+line(44,119,X(x),119,bl,5);
  s+=seq(9,i=>dot(44+i*59,119,3,mut)+txt(44+i*59,153,i+2));
  s+=dot(X(x),119,8,or)+txt(X(x),84,F(x),or)+txt(44,191,"noise",bl)+txt(516,191,"data",gr);
- return [s,"x = "+F(x)+"   label = 8   prediction = "+F(v)+"   MSE = "+F((v-8)**2)]
+ return [s,"x = "+F(x)+"   label = 8   prediction = "+F(v)+"   loss = "+F((v-8)**2)]
 },"Move only the time first, then only the prediction. The label stays the same along the whole line.");
 const imageSteps=(()=>{
  const rand=rng(1092),start=Array.from({length:256},()=>normal(rand));

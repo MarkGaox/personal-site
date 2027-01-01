@@ -89,7 +89,7 @@ export const A08 = {
   keys: [
     { t: 0, label: '同一坐标系里三条带名称的密度曲线' },
     { t: 4, label: '移动中心、收窄曲线：面积不变' },
-    { t: 8.5, label: '把 σ 从 0.5 加宽到 √0.5' },
+    { t: 8.5, label: '把 σ 从 0.5 增大到 √0.5' },
     { t: 13, label: 'K 的精确公式' },
   ],
   build(svg, P, narrow) {

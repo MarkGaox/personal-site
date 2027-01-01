@@ -1,6 +1,6 @@
 <div class="kb" lang="en">
-<p class="kb-dek">From CLIP and LLaVA to Qwen-VL and Chameleon, a plain-language tour of multimodal models. It is written for readers who have heard of large language models but are not yet familiar with computer vision. By the end you should be able to follow an image along its path into the model, explain what each step does, and say why some models can understand images but cannot draw them.</p>
-<p class="kb-src">Course: <a href="https://cs336.stanford.edu/lectures/?trace=lecture_17">Stanford CS336 Lecture 17</a>. The article follows the topics of that lecture; model names stand for specific research directions, not current rankings. The animated scenes, illustrative scores, toy data and preset Q&amp;A are teaching material, and are labeled “Teaching example” or “Preset example” next to them.</p>
+<p class="kb-dek">This article follows multimodal models from CLIP and LLaVA to Qwen-VL and Chameleon in plain language. You need to have heard of large language models, but you don’t need any computer vision. By the end you should be able to follow an image all the way into a model, say what each step does, and explain why some models can understand images but cannot draw them.</p>
+<p class="kb-src">Course: <a href="https://cs336.stanford.edu/lectures/?trace=lecture_17">Stanford CS336 Lecture 17</a>. The article follows the topics of that lecture in order. I mention a model because it stands for one way of doing things, not to rank it. The animated scenes, illustrative scores, toy data and preset Q&amp;A were made up for teaching, and are labeled “Teaching example” or “Preset example” where they appear.</p>
 
 <nav class="kb-toc" aria-label="Table of contents">
   <details class="kb-toc-d">
@@ -35,20 +35,20 @@
 <section id="s1" class="kb-sec">
 <h2><span class="sec-no">1</span>Summary: how a model understands an image</h2>
 <p><a class="term" href="#g-multimodal">Multimodal</a> means letting one model handle several forms of information: text, images, sound and video.</p>
-<p>For example, you send a model a photo of a restaurant menu and ask, “Which dish is the cheapest?” The model first has to get the information out of the picture, combine it with your question, and then answer in text.</p>
-<p>This lecture is mostly about understanding images and video, and it also introduces one approach that both understands and generates images. Sound is part of multimodality too, but it is not the focus here.</p>
+<p>For example, you send a model a photo of a restaurant menu and ask, “Which dish is the cheapest?” The model has to get the information out of the picture, combine it with your question, and then answer in text.</p>
+<p>This lecture is mostly about understanding images and video. It also introduces one approach that both understands and generates images. Sound is part of multimodality too, but I don’t cover it here.</p>
 <p>The whole article is built around four questions:</p>
 <ol>
-  <li><strong>How do we turn an image into something a model can take in?</strong> Cut the image into small patches, then convert them into a sequence of numeric vectors.</li>
-  <li><strong>How do those numbers come to carry meaning?</strong> Train on images and text together, for example so that a photo of a cat matches the description “a cat” better.</li>
-  <li><strong>How does a language model use the image?</strong> A connector module plugs the visual features into the language model, which is then trained to answer questions about images.</li>
-  <li><strong>How does a model generate images?</strong> Besides reading visual features, it needs a representation and a decoding process that can output images.</li>
+  <li><strong>How do we turn an image into something a model can take in?</strong> Cut the image into small patches, then turn each patch into a vector, which is a list of numbers.</li>
+  <li><strong>How do those numbers come to carry meaning?</strong> Train on images and text together, for example so that a photo of a cat matches the description “a cat” better than other descriptions.</li>
+  <li><strong>How does a language model use the image?</strong> The vectors computed from an image are called visual features. A connector module feeds them into the language model, which is then trained to answer questions about images.</li>
+  <li><strong>How does a model generate images?</strong> Reading images is not enough. The model also has to output something that stands for an image, and a decoder has to turn that back into pixels.</li>
 </ol>
 <p class="keyline">Image → <a class="term" href="#g-encoder">vision encoder</a> → <a class="term" href="#g-projector">connector</a> → language model → text answer</p>
-<p>This is a common structure that keeps coming back in the lecture, not the only structure for every multimodal system. At the end, the lecture also covers Chameleon, which represents both text and images as <a class="term" href="#g-discrete">discrete tokens</a>. (<a href="https://github.com/stanford-cs336/lectures/blob/main/lecture_17.py">lecture notes</a>)</p>
+<p>This structure keeps coming back in the lecture, but it is not the only one. Chameleon, the last model in the lecture, works differently. It represents both text and images as <a class="term" href="#g-discrete">discrete tokens</a>, which are IDs from a finite vocabulary. (<a href="https://github.com/stanford-cs336/lectures/blob/main/lecture_17.py">lecture notes</a>)</p>
 
 <div class="legend" aria-label="Legend">
-  <p class="legend-h">Animation legend: the five kinds of objects always have their own shape and label</p>
+  <p class="legend-h">Animation legend: each of the five kinds of objects has its own shape and label</p>
   <ul>
     <li><span class="lg lg-img" aria-hidden="true"></span>Image / patch: a region of actual drawn pixels</li>
     <li><span class="lg lg-vec" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Vector: a vertical stack of colored cells, a list of continuous numbers</li>
@@ -61,7 +61,7 @@
 <figure class="anim wide" id="A00" data-anim="A00">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A00-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A00-cap"><span class="fig-no">Animation A00 · 13 s</span>How a menu becomes an answer: the menu is cut into patches, turned into visual vectors, passed through the vision encoder and the connector, lined up with the question tokens in one sequence into the language model, and the answer comes out token by token. The model uses the visual features directly; it does not call OCR first and then read text.<span class="flag">Teaching example</span></figcaption>
+  <figcaption id="A00-cap"><span class="fig-no">Animation A00 · 13 s</span>How a menu becomes an answer: the menu is cut into patches, and the vision encoder and the connector turn the patches into visual vectors. These line up with the question tokens in one sequence that goes into the language model, and the answer comes out token by token. The model uses the visual features directly. It does not run OCR (text recognition) first and then read the result.<span class="flag">Teaching example</span></figcaption>
 </figure>
 
 <div class="lab" id="I00">
@@ -81,7 +81,7 @@
 <!-- ============ 2 GLOSSARY ============ -->
 <section id="s2" class="kb-sec">
 <h2><span class="sec-no">2</span>Glossary</h2>
-<p>Get to know each term in one sentence; no need to memorize them all at once. Every term with a dotted underline in the text links here, and the first time a term appears in the text it is explained again in plain words.</p>
+<p>Each term gets one sentence here. You don’t need to memorize them. Every term with a dotted underline in the text is a link, so if you forget what a word means, click it to jump back here.</p>
 <div class="gl-tools">
   <label for="glossary-search">Search terms</label>
   <input id="glossary-search" type="search" placeholder="e.g. patch, temperature, codebook" autocomplete="off">
@@ -93,20 +93,22 @@
   <tbody>
     <tr id="g-modality"><th scope="row">Modality</th><td>A form of information, such as text, images or sound</td><td><a href="#s4-1">4.1</a></td></tr>
     <tr id="g-multimodal"><th scope="row">Multimodal</th><td>Handling several forms of information at once</td><td><a href="#s4-1">4.1</a></td></tr>
-    <tr id="g-omni"><th scope="row">Omni model</th><td>A model designed toward taking in and putting out many modalities</td><td><a href="#s4-1">4.1</a></td></tr>
+    <tr id="g-omni"><th scope="row">Omni model</th><td>A model designed to accept and produce many modalities</td><td><a href="#s4-1">4.1</a></td></tr>
     <tr id="g-token"><th scope="row">Token</th><td>The basic unit of a sequence a model processes; not necessarily one word</td><td><a href="#s4-1">4.1</a></td></tr>
+    <tr id="g-transformer"><th scope="row">Transformer</th><td>A model built from layers of attention and small networks; its input and output are both sequences of vectors</td><td><a href="#s4-1">4.1</a></td></tr>
     <tr id="g-discrete"><th scope="row">Discrete token</th><td>An ID picked from a finite vocabulary or codebook</td><td><a href="#s4-10">4.10</a></td></tr>
     <tr id="g-continuous"><th scope="row">Continuous token</th><td>A sequence unit represented directly by a set of continuous numbers</td><td><a href="#s4-1">4.1</a></td></tr>
     <tr id="g-embedding"><th scope="row">Embedding</th><td>A list of numbers that represents an object or a unit of information</td><td><a href="#s4-1">4.1</a></td></tr>
     <tr id="g-patch"><th scope="row">Patch</th><td>A small block of pixels cut out of an image</td><td><a href="#s4-2">4.2</a></td></tr>
-    <tr id="g-encoder"><th scope="row">Encoder</th><td>A model that turns raw input into features</td><td><a href="#s4-2">4.2</a></td></tr>
+    <tr id="g-attention"><th scope="row">Attention</th><td>Each position scores the positions in the sequence, then takes a weighted mix of their information</td><td><a href="#s4-2">4.2</a></td></tr>
+    <tr id="g-encoder"><th scope="row">Encoder</th><td>A model that turns raw input into features (vectors)</td><td><a href="#s4-2">4.2</a></td></tr>
     <tr id="g-vit"><th scope="row">ViT (Vision Transformer)</th><td>A Transformer that processes image patches as a sequence</td><td><a href="#s4-2">4.2</a></td></tr>
     <tr id="g-clip"><th scope="row">CLIP</th><td>A method that learns visual and text representations by matching images with text</td><td><a href="#s4-3">4.3</a></td></tr>
     <tr id="g-contrastive"><th scope="row">Contrastive learning</th><td>Pull matching things closer, push non-matching things apart</td><td><a href="#s4-3">4.3</a></td></tr>
     <tr id="g-pair"><th scope="row">Positive / negative pair</th><td>An image-text pair that truly matches / one treated as not matching</td><td><a href="#s4-3">4.3</a></td></tr>
     <tr id="g-similarity"><th scope="row">Similarity</th><td>A number for how well two representations match</td><td><a href="#s4-3">4.3</a></td></tr>
     <tr id="g-softmax"><th scope="row">Softmax</th><td>Turns a set of scores into relative weights that sum to 1</td><td><a href="#s4-3">4.3</a></td></tr>
-    <tr id="g-temperature"><th scope="row">Temperature</th><td>A parameter that controls how sensitive softmax is to score differences</td><td><a href="#s4-3">4.3</a></td></tr>
+    <tr id="g-temperature"><th scope="row">Temperature</th><td>The number that scores are divided by before softmax; a smaller value widens the gaps between them</td><td><a href="#s4-3">4.3</a></td></tr>
     <tr id="g-batch"><th scope="row">Batch</th><td>The samples processed together in one training step</td><td><a href="#s4-3">4.3</a></td></tr>
     <tr id="g-zeroshot"><th scope="row">Zero-shot transfer</th><td>Trying a task directly, without training examples made for that task</td><td><a href="#s4-3">4.3</a></td></tr>
     <tr id="g-siglip"><th scope="row">SigLIP</th><td>An image-text learning method that uses a pairwise sigmoid loss</td><td><a href="#s4-4">4.4</a></td></tr>
@@ -120,16 +122,16 @@
     <tr id="g-synthetic"><th scope="row">Synthetic data</th><td>Training examples generated by a model or a program</td><td><a href="#s4-5">4.5</a></td></tr>
     <tr id="g-ocr"><th scope="row">OCR (text recognition)</th><td>Recognizing text in images</td><td><a href="#s4-6">4.6</a></td></tr>
     <tr id="g-anyres"><th scope="row">AnyRes</th><td>A strategy that keeps high-resolution detail, e.g. through multiple crops</td><td><a href="#s4-6">4.6</a></td></tr>
-    <tr id="g-dynres"><th scope="row">Dynamic resolution</th><td>Giving visual representations of different lengths depending on image size and similar conditions</td><td><a href="#s4-8">4.8</a></td></tr>
+    <tr id="g-dynres"><th scope="row">Dynamic resolution</th><td>Letting images of different sizes produce different numbers of visual tokens</td><td><a href="#s4-8">4.8</a></td></tr>
     <tr id="g-budget"><th scope="row">Token budget</th><td>The maximum number of tokens allowed</td><td><a href="#s4-6">4.6</a></td></tr>
     <tr id="g-xattn"><th scope="row">Cross-attention</th><td>One set of representations pulls information by querying another set</td><td><a href="#s4-7">4.7</a></td></tr>
     <tr id="g-grounding"><th scope="row">Grounding</th><td>Mapping a language description to a specific location in the image</td><td><a href="#s4-7">4.7</a></td></tr>
-    <tr id="g-rope"><th scope="row">RoPE (rotary position embedding)</th><td>Representing position by rotating vectors</td><td><a href="#s4-8">4.8</a></td></tr>
+    <tr id="g-rope"><th scope="row">RoPE (rotary position embedding)</th><td>Encodes a position by rotating a vector through an angle that depends on that position</td><td><a href="#s4-8">4.8</a></td></tr>
     <tr id="g-mrope"><th scope="row">MRoPE (multimodal RoPE)</th><td>Extends position encoding to time, height, width and other dimensions</td><td><a href="#s4-8">4.8</a></td></tr>
     <tr id="g-deepstack"><th scope="row">DeepStack</th><td>A fusion method that feeds features from different vision layers into different language-model layers</td><td><a href="#s4-9">4.9</a></td></tr>
     <tr id="g-context"><th scope="row">Context window</th><td>The range of sequence length a model can handle at once</td><td><a href="#s4-9">4.9</a></td></tr>
     <tr id="g-vq"><th scope="row">VQ (vector quantization)</th><td>Replacing a continuous vector with the closest vector in a finite codebook, plus its ID</td><td><a href="#s4-10">4.10</a></td></tr>
-    <tr id="g-vqvae"><th scope="row">VQ-VAE</th><td>A kind of autoencoder that learns discrete representations and tries to reconstruct the input</td><td><a href="#s4-10">4.10</a></td></tr>
+    <tr id="g-vqvae"><th scope="row">VQ-VAE</th><td>A kind of model that compresses the input into discrete IDs and then tries to reconstruct it</td><td><a href="#s4-10">4.10</a></td></tr>
     <tr id="g-codebook"><th scope="row">Codebook</th><td>A finite dictionary of vectors learned by the model</td><td><a href="#s4-10">4.10</a></td></tr>
     <tr id="g-ar"><th scope="row">Autoregressive</th><td>Predicting the next token from what has come before</td><td><a href="#s4-10">4.10</a></td></tr>
     <tr id="g-recon"><th scope="row">Reconstruction</th><td>Recovering the original image or other input from a compressed representation</td><td><a href="#s4-10">4.10</a></td></tr>
@@ -145,36 +147,37 @@
 <!-- ============ 3 TLDR ============ -->
 <section id="s3" class="kb-sec">
 <h2><span class="sec-no">3</span>TLDR: what I learned</h2>
-<p>After reading, I should be able to explain in my own words:</p>
+<p>After reading, you should be able to explain in your own words:</p>
 <ul class="tldr">
   <li><strong>An image token is not necessarily an ID.</strong> In many image-understanding models it is a continuous vector.</li>
   <li><strong>CLIP learns image-text matching.</strong> That is a different training task from generating an answer.</li>
   <li><strong>SigLIP changes the image-text learning objective.</strong> It turns “which one in this group of candidates?” into “does this pair match or not?”</li>
-  <li><strong>Letting a language model see images takes a connector and training.</strong> Plugging an image in does not mean the model will naturally answer correctly.</li>
-  <li><strong>When the model can’t see something clearly, check the input representation.</strong> If small text has been shrunk away, later language reasoning can hardly recover it.</li>
-  <li><strong>Video has to keep its time relationships.</strong> The contents of several still frames are not the same as the full order of events.</li>
-  <li><strong>Being able to see images is not the same as being able to draw them.</strong> Image output needs an extra generative representation or generation module.</li>
-  <li><strong>Data and training strategy are part of model design.</strong> The same combination of modules can behave differently depending on data quality, mixture and training order.</li>
+  <li><strong>Letting a language model see images takes a connector and training.</strong> Plugging an image in is not enough for the model to answer correctly.</li>
+  <li><strong>When a detail is misread, check the input first.</strong> If small text was lost when the image was shrunk, no amount of language reasoning can bring it back.</li>
+  <li><strong>Video has to keep its time relationships.</strong> Knowing what is in each frame does not tell you what happened first.</li>
+  <li><strong>Being able to see images is not the same as being able to draw them.</strong> To output images, the model has to predict image IDs that a decoder can turn into pixels, or hand off to a dedicated image generator.</li>
+  <li><strong>Data and training strategy are part of model design.</strong> The same modules can perform differently when the data quality, the mixture or the training order changes.</li>
 </ul>
-<p class="callout"><strong>Final self-check:</strong> if a model recognizes “this is a receipt” but misreads the total, I would first check image resolution, cropping, visual-token compression and the relevant training data, and only then decide what went wrong in the language model’s reasoning.</p>
+<p class="callout"><strong>Final self-check:</strong> if a model recognizes “this is a receipt” but misreads the total, I would first check image resolution, cropping, visual-token compression and the relevant training data, and only then suspect the language model’s reasoning.</p>
 </section>
 
 <!-- ============ 4 DEEP DIVE ============ -->
 <section id="s4" class="kb-sec">
 <h2><span class="sec-no">4</span>Deep dive: taking the information flow apart, step by step</h2>
-<p>The next 12 sections follow the order “input → representation → connection → high resolution and video → generation → training”. Each section has a principle animation you can pause and scrub, a hands-on lab, and a check question.</p>
+<p>The next 12 sections follow the order “input → representation → connection → high resolution and video → generation → training”. Each section has an animation you can pause and scrub, a hands-on lab, and a quiz question.</p>
 
 <!-- 4.1 -->
 <section id="s4-1" class="kb-sub">
 <h3><span class="sec-no">4.1</span>Why turn images into tokens</h3>
 <p class="oneline">In one sentence: turn every kind of information into a sequence of vectors the model can compute with, and then a Transformer can process it.</p>
-<p>For text, we first get <a class="term" href="#g-token">token</a> IDs and then look them up to get vectors. For images, a common route is to cut them into patches and then use a vision network to get vectors. Both end up as positions in a sequence that take part in the computation, but they come from different places and mean different things.</p>
-<p>Think of a <a class="term" href="#g-embedding">vector</a> as a sticky note of numbers: it does not say “cat” on it, it holds a set of trained values. The model uses visual information through those values. A sequence unit represented directly by continuous values like this is called a <a class="term" href="#g-continuous">continuous token</a>.</p>
-<p>“Continuous visual token” is not a secret technical term, and it does not guarantee that one patch corresponds to exactly one object. One object can span several patches, and one patch can contain parts of several objects.</p>
+<p>The core of a large language model is usually a <a class="term" href="#g-transformer">Transformer</a>. Its input is a sequence of vectors, one vector per position. It cannot read text or pixels directly, so both have to become vectors first.</p>
+<p>Text is split into <a class="term" href="#g-token">tokens</a>. Each token has an ID, and the ID is used to look up a vector in a table. For images, the common approach is to cut the picture into patches and let a vision network compute one vector per patch. Both kinds of vectors end up in the same sequence, but they come from different places. Text vectors are looked up. Image vectors are computed.</p>
+<p>Think of a <a class="term" href="#g-embedding">vector</a> as a sticky note of numbers. It does not say “cat” on it. It only holds a list such as [0.8, −1.2, 0.3, …] (I made these numbers up). Those numbers are all the model has to work with. A sequence unit represented directly by continuous numbers like this is called a <a class="term" href="#g-continuous">continuous token</a>.</p>
+<p>A continuous visual token has no word behind it, and it doesn’t have to match exactly one object. One object can span several patches, and one patch can contain parts of several objects.</p>
 <figure class="anim wide" id="A01" data-anim="A01">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A01-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A01-cap"><span class="fig-no">Animation A01 · 12 s</span>On the left, “cat is sleeping” is split into text tokens, which first get vocabulary IDs and are then looked up as vectors; on the right, the cat picture is cut into 3×3 patches and the vision encoder turns them straight into vectors, with no vocabulary ID in between. Both streams of vectors end up in the same sequence.<span class="flag">Teaching example: IDs and vector values are illustrative</span></figcaption>
+  <figcaption id="A01-cap"><span class="fig-no">Animation A01 · 12 s</span>On the left, “cat is sleeping” is split into text tokens, which first get vocabulary IDs and are then looked up as vectors. On the right, the cat picture is cut into 3×3 patches and the vision encoder turns them straight into vectors, with no vocabulary lookup in between. Both streams of vectors end up in the same sequence.<span class="flag">Teaching example: IDs and vector values are illustrative</span></figcaption>
 </figure>
 <div class="lab" id="I01">
   <h4 class="lab-h"><span class="lab-no">Lab I01</span>Click a text token or an image patch to see how it becomes a vector</h4>
@@ -206,12 +209,12 @@
   <div class="i01-panel lab-panel" aria-live="polite"></div>
   <p class="lab-note">The example IDs and vectors are teaching examples, not values from any real model.</p>
 </div>
-<div class="quiz" data-explain="Not necessarily. A visual token is first of all a unit of representation: one object can span several patches, and one patch can contain parts of several objects.">
+<div class="quiz" data-explain="Not necessarily. A visual token is just one unit in the sequence. One object can span several patches, and one patch can contain parts of several objects.">
   <p class="quiz-q">Does every visual token correspond to one whole object?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="Patches are cut on a regular grid, not along object edges.">Yes, one token is one object</button>
-    <button type="button" data-correct>Not necessarily; it is first a unit of representation</button>
-    <button type="button" data-why="In many models a visual token is a continuous vector; it does not look up an object name first.">It corresponds to an object name in the vocabulary</button>
+    <button type="button" data-correct>Not necessarily, it is just one unit of representation</button>
+    <button type="button" data-why="In many models a visual token is a continuous vector, and no object name is looked up.">It corresponds to an object name in the vocabulary</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
@@ -222,14 +225,14 @@
 <!-- 4.2 -->
 <section id="s4-2" class="kb-sub">
 <h3><span class="sec-no">4.2</span>How ViT processes an image</h3>
-<p class="oneline">In one sentence: cut the image into regular small blocks, then let the blocks exchange information.</p>
-<p>An image has a height, a width and color channels. <a class="term" href="#g-vit">ViT</a> cuts it into <a class="term" href="#g-patch">patches</a>, turns each patch into a vector, adds position information, and hands them to a Transformer.</p>
-<p>Why position? Because knowing there is “a red block” and “a blue block” is not enough; the model also needs to know where they are. Through attention, different positions can combine each other’s information.</p>
-<p>Teaching example: a 224×224 image cut into 16×16 patches gives 14×14, or 196, patches. That is the number of patches; it does not count the special tokens some architectures add, and it is not a fixed input length for every vision model.</p>
+<p class="oneline">In one sentence: cut the image into a regular grid of patches, then let the patches exchange information.</p>
+<p>An image has a height, a width and color channels. <a class="term" href="#g-vit">ViT</a> cuts it into <a class="term" href="#g-patch">patches</a>. It flattens the pixels of each patch into a list of numbers and multiplies that list by a learned matrix to get one vector. Then it adds position information and passes the vectors to a Transformer.</p>
+<p>Why add position? If you rearrange the same patches, you get a different picture. Knowing there is “a red block” and “a blue block” is not enough. The model also needs to know where they are. Inside the Transformer, patches exchange information through <a class="term" href="#g-attention">attention</a>. Each patch scores the patches in the image, then takes a weighted mix of their information. For example, the patch with the cat’s ear can pull in information from the patch with its face.</p>
+<p>Here is an example. Cut a 224×224 image into patches of 16×16 pixels. Each side has 224 ÷ 16 = 14 patches, so there are 14×14 = 196 patches in total. Each patch holds 16×16×3 = 768 numbers, where 3 is for the red, green and blue channels. The 196 counts only patches, not the special tokens some architectures add. Other vision models can have a different length.</p>
 <figure class="anim wide" id="A02" data-anim="A02">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A02-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A02-cap"><span class="fig-no">Animation A02 · 10 s</span>A 14×14 grid (196 patches) is drawn over a 224×224 image; 4 of the patches are enlarged, flattened into vectors and given positions; finally a few lines show patches exchanging information through attention.<span class="flag">Teaching example: only 4 patches are enlarged, the lines are illustrative</span></figcaption>
+  <figcaption id="A02-cap"><span class="fig-no">Animation A02 · 10 s</span>A 14×14 grid (196 patches) is drawn over a 224×224 image. Four of the patches are enlarged, turned into vectors and given positions. Finally, a few lines show patches exchanging information through attention.<span class="flag">Teaching example: only 4 patches are enlarged, the lines are illustrative</span></figcaption>
 </figure>
 <div class="lab" id="I02">
   <h4 class="lab-h"><span class="lab-no">Lab I02</span>Switch the patch size and watch the patch count</h4>
@@ -241,7 +244,7 @@
         <button type="button" data-v="32">Patch size 32</button>
       </div>
       <p class="i02-out lab-panel" aria-live="polite"></p>
-      <p class="lab-note">Smaller patches make the sequence longer; that does not automatically make the task more accurate.</p>
+      <p class="lab-note">Smaller patches make the sequence longer, but the results are not always better.</p>
     </div>
   </div>
 </div>
@@ -262,14 +265,17 @@
 <section id="s4-3" class="kb-sub">
 <h3><span class="sec-no">4.3</span>How CLIP matches images with text</h3>
 <p class="oneline">In one sentence: give correct image-text pairs high scores, and give pairs treated as non-matching during training low scores.</p>
-<p>Suppose a <a class="term" href="#g-batch">batch</a> has three images, a cat, a dog and a car, plus a description of each. An image encoder processes the images, a text encoder processes the descriptions, and then we compare the <a class="term" href="#g-similarity">similarity</a> of the two sides’ vectors.</p>
-<p>That gives a 3×3 table of scores. The correct pairs sit on the diagonal. Training asks every image to find its description, and every description to find its image. This is <a class="term" href="#g-contrastive">contrastive learning</a>: pull matching things closer, push non-matching things apart.</p>
-<p><a class="term" href="#g-clip">CLIP</a>’s <a class="term" href="#g-softmax">softmax</a> objective compares the candidates in one row or one column together. So the relative scores of the pairs matter, and a larger batch supplies more candidate <a class="term" href="#g-pair">negatives</a>. But a “negative” is not guaranteed to be semantically wrong; the description of another cat picture could also fit the current cat picture.</p>
-<p>After training, you can use “a photo of a cat”, “a photo of a dog” and “a photo of a car” as candidate descriptions and find the one that best matches a new image. That shows the idea of <a class="term" href="#g-zeroshot">zero-shot</a> classification. CLIP’s matching process itself does not generate explanatory text.</p>
+<p>Suppose a <a class="term" href="#g-batch">batch</a>, meaning a group of samples trained on together, has three images: a cat, a dog and a car. Each comes with a description. An image encoder turns each image into one vector, and a text encoder turns each description into one vector. Then we compare the <a class="term" href="#g-similarity">similarity</a> of the vectors from the two sides. CLIP uses cosine similarity, which runs from −1 to 1, and higher means a better match. Note that the whole image gets a single vector here, not one per patch as in the last section. The image encoder pools the information from all the patches.</p>
+<p>That gives a 3×3 table of scores, with the correct pairs on the diagonal. In training, every image has to find its own description, and every description has to find its own image. This is <a class="term" href="#g-contrastive">contrastive learning</a>: pull matching things closer, push non-matching things apart.</p>
+<p>What does “find” mean in numbers? <a class="term" href="#g-clip">CLIP</a> divides every similarity in a row or column by a <a class="term" href="#g-temperature">temperature</a> τ, then applies <a class="term" href="#g-softmax">softmax</a> to get probabilities that sum to 1. Training pushes the probability of the correct pair toward 1.</p>
+<p class="keyline">probability of candidate i = exp(similarity<sub>i</sub> ÷ τ) ÷ the sum of exp(similarity ÷ τ) over all candidates</p>
+<p>Why divide by τ? Look at the cat image’s row in Lab I03 below, where the similarities are 0.31, 0.12 and 0.05. With τ = 1, the probabilities are about 0.385, 0.318 and 0.297, which are barely separated. With τ = 0.07, they are about 0.917, 0.061 and 0.022. A smaller τ widens the gaps. In CLIP, τ is learned during training too, starting from the equivalent of 0.07.</p>
+<p>The candidates in a row compete with each other, so what matters is the gap between scores. A larger batch supplies more <a class="term" href="#g-pair">negatives</a> to compare against. A negative is an image-text pair that training treats as not matching, but the text is not always wrong. If the batch has a second cat picture, its description could fit the first one too.</p>
+<p>After training, you can use “a photo of a cat”, “a photo of a dog” and “a photo of a car” as candidate descriptions and pick the one that best matches a new image. That is classification. CLIP was never trained for this particular classification task, so this is called <a class="term" href="#g-zeroshot">zero-shot</a> classification. CLIP only picks the best match. It does not write an explanation.</p>
 <figure class="anim wide" id="A03" data-anim="A03">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A03-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A03-cap"><span class="fig-no">Animation A03 · 15 s</span>Three image-text pairs go into the image encoder and the text encoder; a 3×3 similarity table fills in cell by cell, with the diagonal marked “pair”; illustrative training raises the diagonal scores and lowers the rest; finally a new image is compared with three candidate descriptions and the best match is picked.<span class="flag">Teaching example: all scores are illustrative</span></figcaption>
+  <figcaption id="A03-cap"><span class="fig-no">Animation A03 · 15 s</span>Three image-text pairs go into the image encoder and the text encoder. A 3×3 similarity table fills in cell by cell, with the diagonal marked “pair”. Training, shown schematically, raises the diagonal scores and lowers the rest. Finally, a new image is compared with three candidate descriptions and the best match is picked.<span class="flag">Teaching example: all scores are illustrative</span></figcaption>
 </figure>
 <div class="lab" id="I03">
   <h4 class="lab-h"><span class="lab-no">Lab I03</span>Pick a row or a column, then adjust the temperature</h4>
@@ -279,7 +285,7 @@
     <input type="range" min="-2" max="0" step="0.01" value="-1.155" aria-label="Temperature (log scale, 0.01 to 1)">
   </label>
   <div class="i03-bars lab-panel" aria-live="polite"></div>
-  <p class="lab-note">Temperature only changes the softmax distribution computed from the current fixed scores: p = softmax(similarity ÷ τ). The encoders are not retrained, and the similarities in the table do not change.</p>
+  <p class="lab-note">Moving the slider only changes the softmax probabilities computed from these fixed scores: p = softmax(similarity ÷ τ). The encoders are not retrained, and the similarities in the table do not change.</p>
 </div>
 <div class="quiz" data-explain="You can’t conclude that. CLIP learns image-text matching: it can tell you which candidate description matches best, but the matching itself does not generate explanatory text, let alone answer “why”.">
   <p class="quiz-q">If CLIP gives “a photo of a cat” the highest score, does that mean it can generate an answer to “why is this cat sleeping”?</p>
@@ -296,14 +302,15 @@
 <!-- 4.4 -->
 <section id="s4-4" class="kb-sub">
 <h3><span class="sec-no">4.4</span>What SigLIP changed</h3>
-<p class="oneline">In one sentence: from a competition among a group of candidates to judging, pair by pair, whether an image and a text match.</p>
-<p>CLIP compares within a row or column using softmax. <a class="term" href="#g-siglip">SigLIP</a> instead scores every image-text pair and learns positive and negative pairs with a <a class="term" href="#g-sigmoid">sigmoid</a>-style binary classification <a class="term" href="#g-loss">loss</a>.</p>
-<p>The difference is more than a new function name: SigLIP’s loss does not need every pair score in the whole batch for normalization, so the computation can be arranged more flexibly. It still needs training data, positive and negative pairs, and compute, and batch size still affects training.</p>
-<p>Changing one negative score changes the normalized values of the other candidates in the same CLIP softmax group; changing one fixed pair score in SigLIP does not directly change the sigmoid value of another fixed pair. But parameters are shared during training, so after one parameter update several scores can still change together.</p>
+<p class="oneline">In one sentence: candidates no longer compete as a group, and each image-text pair is judged on its own as match or no match.</p>
+<p>CLIP uses softmax to compare all the candidates in a row or column. <a class="term" href="#g-siglip">SigLIP</a> scores each image-text pair separately, then uses <a class="term" href="#g-sigmoid">sigmoid</a>(s) = 1 ÷ (1 + exp(−s)) to turn the score s into a value between 0 and 1. Training treats this as binary classification. A matching pair should be close to 1 and a non-matching pair close to 0, and the <a class="term" href="#g-loss">loss</a> measures how far off the model is.</p>
+<p>Numbers make this clearer. Suppose the four scores in a row are 2.0, 0.5, −0.5 and −1.0. Softmax works on all four together and gives 0.738, 0.165, 0.061 and 0.037, which sum to 1 apart from rounding. Sigmoid takes 0.5 alone and gives 0.622, whatever the other three are. These scores have already been scaled, which is why they can go outside −1 to 1. CLIP divides the similarity by τ. SigLIP multiplies it by a learned factor and adds a learned bias.</p>
+<p>This is more than a different function. To compute the denominator of its softmax, CLIP needs every score in the row or column first. SigLIP can compute each pair on its own, so the work is easier to schedule and to split across chips. It still needs training data, positive and negative pairs, and compute, and the batch size still affects the result.</p>
+<p>Now change 0.5 to 2.5. All four of CLIP’s probabilities change, to 0.360, 0.593, 0.030 and 0.018. In SigLIP only this pair moves, from 0.622 to 0.924, and the others stay put. This describes the calculation when the scores are fixed. In real training all the scores come from the same parameters, so one update can still move several SigLIP scores together.</p>
 <figure class="anim wide" id="A04" data-anim="A04">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A04-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A04-cap"><span class="fig-no">Animation A04 · 12 s</span>On the left, four scores pass through one softmax and are normalized into shares that sum to 1; on the right, each pair goes through its own sigmoid. When only s2 changes from 0.5 to 2.5, all four shares on the left change, while on the right only the second row changes. This shows how fixed scores are computed, not the training process.<span class="flag">Teaching example: scores are illustrative</span></figcaption>
+  <figcaption id="A04-cap"><span class="fig-no">Animation A04 · 12 s</span>On the left, four scores pass through one softmax and are normalized into shares that sum to 1. On the right, each pair goes through its own sigmoid. When only s2 changes from 0.5 to 2.5, all four shares on the left change, while on the right only the second row changes. This shows how fixed scores are computed, not the training process.<span class="flag">Teaching example: scores are illustrative</span></figcaption>
 </figure>
 <div class="lab" id="I04">
   <h4 class="lab-h"><span class="lab-no">Lab I04</span>Change just one score and compare the two calculations</h4>
@@ -322,9 +329,9 @@
     <button type="button" class="btn i04-reset">Reset scores</button>
   </div>
   <div class="i04-out lab-panel table-wrap" aria-live="polite"></div>
-  <p class="lab-note">Arrows show the change compared with when you switched to the selected pair. A sigmoid value is a mapping of the model’s score and is not guaranteed to be calibrated to real accuracy. Training is not simulated here: in real training parameters are shared, and SigLIP’s pair scores also change together after one update.</p>
+  <p class="lab-note">Arrows show how much each value has changed since you selected this pair. A sigmoid value is only a converted score, so don’t read it as the real chance of being right. Training is not simulated here. In real training the parameters are shared, so SigLIP’s pair scores can also change together after one update.</p>
 </div>
-<div class="quiz" data-explain="No. SigLIP only skips the whole-batch softmax normalization; it still uses negative pairs (non-matching image-text combinations) to learn “this pair does not match”.">
+<div class="quiz" data-explain="No. SigLIP only skips the whole-batch softmax normalization. It still uses negative pairs (non-matching image-text combinations) to learn “this pair does not match”.">
   <p class="quiz-q">SigLIP doesn’t use a whole-batch softmax. Does that mean it doesn’t need negatives?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="Sigmoid binary classification also needs examples of the “does not match” class.">Yes, correct pairs are enough</button>
@@ -340,14 +347,14 @@
 <section id="s4-5" class="kb-sub">
 <h3><span class="sec-no">4.5</span>How LLaVA lets a language model use images</h3>
 <p class="oneline">In one sentence: attach a vision encoder, then teach the language model to answer from visual features.</p>
-<p>The original LLaVA has three main parts: a CLIP vision encoder, a linear projection <a class="term" href="#g-projector">connector</a>, and a language model. The connector converts visual features into the form the language model’s input needs. Models like this, which combine vision and language to do tasks, are called <a class="term" href="#g-vlm">vision-language models (VLMs)</a>.</p>
-<p>You can think of it as giving a text-savvy assistant a visual interface. But the connector does not translate the image into a complete English sentence; what the language model receives is still a numeric representation.</p>
-<p>The original LLaVA trains in two stages. Stage one <a class="term" href="#g-freeze">freezes</a> the vision encoder and the language model and trains only the connector. Stage two keeps the vision encoder frozen and updates the connector and the language model, learning visual conversation (a kind of <a class="term" href="#g-sft">supervised fine-tuning</a>).</p>
-<p>It also took the existing captions and bounding-box information of images, asked text-only GPT-4 to generate questions and answers, and paired them with the original images. This shows that <a class="term" href="#g-synthetic">synthetic training data</a> can be built indirectly from an image’s text information; it would be wrong to say GPT-4 actually saw the images at the time.</p>
+<p>The original LLaVA has three main parts: a CLIP vision encoder, a <a class="term" href="#g-projector">connector</a> and a language model. It takes the per-patch vectors from inside the CLIP encoder, not the single whole-image vector from 4.3, so more position and detail survive. The connector is a linear projection, meaning a multiplication by a learned matrix. It makes each visual vector the same length as a text vector, so that both can sit in one sequence. Models that combine vision and language like this are called <a class="term" href="#g-vlm">vision-language models (VLMs)</a>.</p>
+<p>You can think of it as giving eyes to an assistant that only knows text. But the connector does not translate the image into an English sentence. What the language model receives is still lists of numbers.</p>
+<p>The original LLaVA trains in two stages. Stage one <a class="term" href="#g-freeze">freezes</a> the vision encoder and the language model, meaning their parameters are not updated, and trains only the connector. In stage two the vision encoder stays frozen while the connector and the language model update together, learning to answer from example conversations about images. Training on example questions and answers like this is called <a class="term" href="#g-sft">supervised fine-tuning</a>.</p>
+<p>Where do those conversations come from? The images already had captions and bounding boxes, which are rectangles that mark each object’s name and position. LLaVA wrote this information out as text, gave it to a text-only GPT-4, and asked it to generate questions and answers. Then it paired them with the original images. So GPT-4 never saw the pictures. The text that comes with an image is enough to build <a class="term" href="#g-synthetic">synthetic training data</a>.</p>
 <figure class="anim wide" id="A05" data-anim="A05">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A05-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A05-cap"><span class="fig-no">Animation A05 · 15 s</span>The image passes through the vision encoder and the connector and enters the language model with the question. In stage one only the connector updates (a lock means frozen, flickering cells mean parameters are changing); in stage two the connector and the language model update together while the vision encoder stays frozen; at inference nothing updates, and a preset Q&amp;A plays. The table below sums up the three phases.<span class="flag">Preset example, not live inference</span></figcaption>
+  <figcaption id="A05-cap"><span class="fig-no">Animation A05 · 15 s</span>The image passes through the vision encoder and the connector and enters the language model with the question. In stage one only the connector updates (a lock means frozen, flickering cells mean parameters are changing). In stage two the connector and the language model update together while the vision encoder stays frozen. At inference nothing updates, and a preset Q&amp;A plays. The table below sums up the three phases.<span class="flag">Preset example, not live inference</span></figcaption>
 </figure>
 <div class="lab" id="I05">
   <h4 class="lab-h"><span class="lab-no">Lab I05</span>Switch the training stage, then click a module to see whether it updates</h4>
@@ -366,10 +373,10 @@
   <p class="i05-grads small"><span class="i05-grad" data-to="proj">↶ Gradients flow back to the connector</span> <span class="i05-grad" data-to="llm">↶ Gradients flow back to the language model</span></p>
   <div class="i05-info lab-panel" aria-live="polite"></div>
 </div>
-<div class="quiz" data-explain="Learn the interface first: the vision encoder and the language model are already capable, so training only the connector in between at first aligns visual features to the language model’s input space while keeping what both sides can already do. This is the specific training strategy of the original LLaVA; not every VLM has to do the same.">
+<div class="quiz" data-explain="Get the interface right first. The vision encoder and the language model are already capable. Training only the connector between them fits the visual features to the language model’s input space without damaging what either side can already do. This is how the original LLaVA did it, and not every VLM has to do the same.">
   <p class="quiz-q">Why does stage one of the original LLaVA train only the connector?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
-    <button type="button" data-correct>To learn the interface first and keep what both ends can already do</button>
+    <button type="button" data-correct>To get the interface right first and keep what both sides can already do</button>
     <button type="button" data-why="The language model is frozen in stage one.">Because the language model has to learn visual conversation first</button>
     <button type="button" data-why="It is a strategy choice, not a rule for every model.">Every VLM must be trained this way</button>
   </div>
@@ -382,14 +389,14 @@
 <!-- 4.6 -->
 <section id="s4-6" class="kb-sub">
 <h3><span class="sec-no">4.6</span>Why OneVision keeps resolution and limits the token count</h3>
-<p class="oneline">In one sentence: see details clearly, and also control how much of the sequence images and video take up.</p>
-<p>Shrink a long receipt into a small square image and the item names and amounts can become hard to make out, leaving later <a class="term" href="#g-ocr">text recognition</a> nothing to work with. The idea of <a class="term" href="#g-anyres">AnyRes</a> is to keep details with several local crops while also keeping an overall view. OneVision also controls the length by compressing the visual features.</p>
-<p>OneVision uses a SigLIP vision encoder, an <a class="term" href="#g-mlp">MLP</a> connector and a language model, and handles single images, multiple images and video in one model. A single image can get more detail; multiple images each need room; video also has to budget for more frames.</p>
-<p>There is a trade-off: under the same <a class="term" href="#g-budget">token budget</a>, giving more tokens to one frame’s detail can mean looking at fewer frames. The better choice depends on whether the question is about small text or about changing motion. The model’s input strategy also affects how ability transfers between single-image, multi-image and video tasks.</p>
+<p class="oneline">In one sentence: keep the details visible, but also limit how much of the sequence images and video take up.</p>
+<p>Shrink a long receipt into a small square image and the item names and amounts can blur until nobody can read them. After that, <a class="term" href="#g-ocr">text recognition</a> has nothing left to read. <a class="term" href="#g-anyres">AnyRes</a> cuts the large image into several local crops, encodes each crop separately, and adds one shrunken copy of the whole image. That keeps both the details and the overall view. More crops also mean more tokens. When the total goes over the limit, OneVision interpolates the feature grid down to a smaller one to control the length.</p>
+<p>OneVision has a SigLIP vision encoder, an <a class="term" href="#g-mlp">MLP</a> connector (here a small two-layer network) and a language model. One model handles single images, multiple images and video. The paper sets the length by input type. A single image gets the overall view plus many crops. With multiple images, each image gets 729 tokens. In video, each frame gets only 196. The caps for the three cases are 7290, 8748 and 6272 tokens, which are fairly close to each other.</p>
+<p>There is a trade-off. Under the same <a class="term" href="#g-budget">token budget</a>, the more tokens each frame gets, the fewer frames the model can look at. Which is better depends on the question. Small text needs detail, and a changing action needs more frames. How the input is split also affects whether skills learned on single images carry over to multiple images and video.</p>
 <figure class="anim wide" id="A06" data-anim="A06">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A06-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A06-cap"><span class="fig-no">Animation A06 · 15 s</span>A home-made receipt shrunk straight into a small square gets blurry amounts; switching to “overall view + 4 local crops” makes the details clear, but every image becomes its own group of visual tokens; when the total exceeds the budget, a 2×2 compression of the feature grid brings it back within budget.<span class="flag">Teaching example: grid sizes and budget are illustrative units, not a real configuration</span></figcaption>
+  <figcaption id="A06-cap"><span class="fig-no">Animation A06 · 15 s</span>When a sample receipt is shrunk straight into a small square, the amounts blur. Switching to “overall view + 4 local crops” makes the details clear, but every image becomes its own group of visual tokens. When the total exceeds the budget, a 2×2 compression of the feature grid brings it back within budget.<span class="flag">Teaching example: grid sizes and budget are illustrative units, not a real configuration</span></figcaption>
 </figure>
 <div class="lab" id="I06">
   <h4 class="lab-h"><span class="lab-no">Lab I06</span>Split frames under a fixed budget; compare shrinking with cropping</h4>
@@ -406,33 +413,33 @@
   </div>
   <canvas class="i06-canvas" width="480" height="240" role="img" aria-label="Pixel comparison of a shrunk receipt and a local crop"></canvas>
   <p class="i06-view-note small" aria-live="polite"></p>
-  <p class="lab-note">The budget formula per frame = B ÷ F is only for this section’s teaching demo. Only actually drawn, actually scaled pixels are compared here; no OCR accuracy is shown.</p>
+  <p class="lab-note">The formula “per frame = B ÷ F” is only for this demo. The picture below the buttons compares pixels that your browser really scaled down. No OCR accuracy is shown.</p>
 </div>
-<div class="quiz" data-explain="The budget is limited. Video also has to cover change over time: give every frame the highest resolution and you can only look at a few frames, which may miss the action. Concentrating the budget on detail pays off when the question is about small text.">
-  <p class="quiz-q">Why shouldn’t video necessarily use the highest resolution for every frame?</p>
+<div class="quiz" data-explain="The budget is limited, and video also has to cover change over time. If every frame gets the highest resolution, the model can only look at a few frames and may miss the action. Spending the budget on detail pays off when the question is about small text.">
+  <p class="quiz-q">When a model processes video, why not always give every frame the highest resolution?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="Higher resolution means more tokens per frame, and a longer total.">Higher resolution doesn’t add tokens</button>
     <button type="button" data-correct>The budget is limited, and change over time must be covered too</button>
-    <button type="button" data-why="Clarity matters a lot for reading small text; the issue is the trade-off.">Clarity is useless in video</button>
+    <button type="button" data-why="Clarity matters a lot for reading small text. The issue is the trade-off.">Clarity is useless in video</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
-<p class="src">Visual representation and training: <a href="https://arxiv.org/abs/2408.03326">LLaVA OneVision paper</a>. On where AnyRes came from, this article follows the OneVision paper, which ties it to the LLaVA-NeXT line of work.</p>
+<p class="src">Visual representation and training: <a href="https://arxiv.org/abs/2408.03326">LLaVA OneVision paper</a>. There are two accounts of where AnyRes came from. The lecture notes say LLaVA 1.5, and the OneVision paper credits LLaVA-NeXT. I follow the paper.</p>
 </section>
 
 <!-- 4.7 -->
 <section id="s4-7" class="kb-sub">
 <h3><span class="sec-no">4.7</span>How Qwen-VL compresses visual information and locates objects</h3>
-<p class="oneline">In one sentence: first summarize the visual features, then teach the model to tie language to specific locations.</p>
-<p>The original Qwen-VL uses a vision encoder and an adapter based on <a class="term" href="#g-xattn">cross-attention</a> to squeeze visual information into a fixed 256 output tokens. Think of it as a limited number of “query notes” pulling what they need out of a much longer set of visual features.</p>
-<p>A fixed length makes the language model’s input cost easy to control, but summarizing also creates an information bottleneck. 256 is a specific design choice of this architecture, not a sign that an image naturally holds only 256 pieces of information.</p>
-<p><a class="term" href="#g-grounding">Grounding</a> goes a step further: when the user says “the cup on the left”, the model has to do more than say “there is a cup”; it has to tie that phrase to a region of the image. Special markers for images, boxes and references help organize this kind of input and output.</p>
-<p>Qwen-VL trains in stages: first build the link between vision and language, then train on many tasks, and finally do instruction tuning. Which modules are updated at each stage depends on the specific model’s training recipe.</p>
+<p class="oneline">In one sentence: first summarize the visual features into a fixed length, then teach the model to tie a phrase to a specific place in the image.</p>
+<p>The original Qwen-VL puts an adapter (another name for the connector) after the vision encoder and compresses the visual features into a fixed 256 tokens. It uses <a class="term" href="#g-xattn">cross-attention</a>. There are 256 trainable query vectors, and each query scores all the visual features and takes a weighted mix of them. Think of each query as a note with a question on it, sent to a very long list of features to collect the answer.</p>
+<p>A fixed length makes the language model’s input cost easy to control. The price is that details can be lost in the summary, which is called an information bottleneck. The designers of this architecture chose 256. It does not mean that an image holds exactly 256 pieces of information.</p>
+<p><a class="term" href="#g-grounding">Grounding</a> goes a step further. When the user says “the cup on the left”, it is not enough for the model to say “there is a cup”. It has to point to the region of the image. Qwen-VL writes the box coordinates as text and uses special markers to show what is an image, what is a box, and which phrase the box refers to.</p>
+<p>Qwen-VL trains in three stages. The first uses a large set of image-text pairs to link vision and language, with the language model frozen and only the vision encoder and the adapter training. The second adds many kinds of tasks and updates all the parameters. The third is instruction tuning, meaning training on examples of an instruction plus its answer. Here the vision encoder is frozen, and the adapter and the language model update.</p>
 <figure class="anim wide" id="A07" data-anim="A07">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A07-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A07-cap"><span class="fig-no">Animation A07 · 12 s</span>Top half: a set of queries pulls information from a long grid of visual features through many-to-many lines and outputs a fixed-length sequence (8 in the picture stand for 256). Bottom half: “the cup on the left” is linked to a box around the left cup in a home-made two-cup picture, with normalized coordinates.<span class="flag">Preset grounding example, no model was run</span></figcaption>
+  <figcaption id="A07-cap"><span class="fig-no">Animation A07 · 12 s</span>Top half: a set of queries pulls information from a long grid of visual features through many-to-many lines and outputs a fixed-length sequence (8 in the picture stand for 256). Bottom half: “the cup on the left” is linked to a box around the left cup in a sample two-cup picture, with normalized coordinates.<span class="flag">Preset grounding example, no model was run</span></figcaption>
 </figure>
 <div class="lab" id="I07">
   <h4 class="lab-h"><span class="lab-no">Lab I07</span>Switch the description to see the box; change the adapter’s input length</h4>
@@ -450,13 +457,13 @@
     <input type="range" min="0" max="3" step="1" value="1">
   </label>
   <div class="i07-adapter lab-panel" aria-live="polite"></div>
-  <p class="lab-note">The box is a pre-labeled example to show the output format; the page does not run any model.</p>
+  <p class="lab-note">The box is a pre-labeled example to show the output format. The page does not run any model. Coordinates here are normalized to 0–1, while the Qwen-VL paper uses a range of 0 to 1000.</p>
 </div>
-<div class="quiz" data-explain="That is not guaranteed. A fixed 256 tokens is a summary: the longer the input, the more each output has to summarize, and details can be lost along the way.">
-  <p class="quiz-q">Does a fixed 256 visual tokens mean every detail of the original image is fully kept?</p>
+<div class="quiz" data-explain="That is not guaranteed. The fixed 256 tokens are a summary. The longer the input, the more each output has to summarize, and details can be lost along the way.">
+  <p class="quiz-q">If the output is always 256 visual tokens, is every detail of the original image kept?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="256 is an architecture choice; it does not mean an image holds only 256 pieces of information.">Yes, 256 is enough for any image</button>
-    <button type="button" data-correct>Not guaranteed; the summary forms an information bottleneck</button>
+    <button type="button" data-correct>Not guaranteed, because the summary is an information bottleneck</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
@@ -467,15 +474,18 @@
 <!-- 4.8 -->
 <section id="s4-8" class="kb-sub">
 <h3><span class="sec-no">4.8</span>How Qwen2-VL handles different sizes and video positions</h3>
-<p class="oneline">In one sentence: let the visual length fit the image, and tell the model when and where content appears.</p>
-<p><a class="term" href="#g-dynres">Dynamic resolution</a> lets images of different sizes produce different numbers of visual tokens instead of forcing them all into the same length. Qwen2-VL also merges neighboring 2×2 visual features to shorten the sequence that enters the language model.</p>
-<p>A simplified example: a 224×224 still image cut into 14×14 patches gives 16×16 = 256 patches; after merging every 2×2 in space, that is 8×8 = 64 visual content tokens. Only content is counted here; no boundary markers are added, and the temporal compression of real video is not simulated. (The 66 that appears in the lecture code includes extra markers, so this article does not treat it as a general count of visual content.)</p>
-<p>Positions need an upgrade too. Text is mostly a one-dimensional order; images have height and width; video adds time. <a class="term" href="#g-mrope">MRoPE</a> brings these dimensions into <a class="term" href="#g-rope">rotary position embedding</a>, helping the model tell “the top-left of this frame” from “the top-left of the next frame”.</p>
-<p>Real video processing also involves encoding and compressing across frames; it can’t simply be treated as encoding every image independently and concatenating the results.</p>
+<p class="oneline">In one sentence: let the number of visual tokens follow the image size, and tell the model when and where each piece of content appears.</p>
+<p><a class="term" href="#g-dynres">Dynamic resolution</a> lets images of different sizes produce different numbers of visual tokens instead of forcing them all to the same length. Qwen2-VL also merges each 2×2 group of neighboring visual features into one, which cuts the sequence entering the language model to a quarter of its length.</p>
+<p>Take a 224×224 still image. Cut into patches of 14×14 pixels, each side has 224 ÷ 14 = 16 patches, so there are 16×16 = 256 in total. Merging every 2×2 group into one leaves 8×8 = 64 visual content tokens. The paper and the lecture notes say 66, because one marker token at each end shows where the image starts and stops, and 64 + 2 = 66. This example counts only the content, and it leaves out the compression across video frames.</p>
+<p>Positions need an upgrade too. Text only has an order. Images have height and width, and video adds time. Qwen2-VL takes the <a class="term" href="#g-rope">rotary position embedding (RoPE)</a> that language models commonly use and extends it into <a class="term" href="#g-mrope">MRoPE</a>. Let’s look at RoPE first.</p>
+<p>RoPE splits the dimensions of a vector into pairs. You can see the two numbers in a pair as an arrow on a plane, and each step in position turns the arrow by a fixed angle. When attention compares two vectors, it sees the difference between the angles, so it can tell how far apart they are.</p>
+<p>The pairs turn at different speeds. Suppose a fast pair turns 90° per position. Positions 0 and 1 differ by 90°, which is easy to tell apart. Positions 0 and 4 differ by 360°, a full circle, so they look the same. Suppose a slow pair turns only 10° per position. Positions 0 and 1 differ by just 10°, which is hard to notice. Positions 0 and 4 differ by 40°, so now you can tell them apart. Fast pairs are called high-frequency and are good at separating nearby positions. Slow pairs are low-frequency and are good at separating distant ones. The model needs both. (I picked 90° and 10° to keep the arithmetic simple.)</p>
+<p>MRoPE divides these pairs among time t, height h and width w, and each share turns according to its own coordinate. The top-left of the first frame is at (t, h, w) = (0, 0, 0) and the top-left of the next frame is at (1, 0, 0), so the model can tell the two apart.</p>
+<p>Real video is also compressed across frames. The model does not encode every frame separately and join the results. Qwen2-VL samples two frames per second and encodes each pair of neighboring frames together, producing one set of visual tokens per pair.</p>
 <figure class="anim wide" id="A08" data-anim="A08">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A08-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A08-cap"><span class="fig-no">Animation A08 · 15 s</span>Left: a landscape and a portrait image are cut into different numbers of patches, then each neighboring 2×2 is merged into one token, giving different sequence lengths. Right: three frames of “a ball moving right”, with the highlighted patch’s coordinates written as (t, h, w): moving within a frame changes only h and w, and following the ball to the next frame changes t.<span class="flag">Teaching example: the grid is simplified</span></figcaption>
+  <figcaption id="A08-cap"><span class="fig-no">Animation A08 · 15 s</span>Left: a landscape and a portrait image are cut into different numbers of patches, then each neighboring 2×2 group is merged into one token, giving different sequence lengths. Right: three frames of “a ball moving right”, with the highlighted patch’s coordinates written as (t, h, w): moving within a frame changes only h and w, and following the ball to the next frame changes t.<span class="flag">Teaching example: the grid is simplified</span></figcaption>
 </figure>
 <div class="lab" id="I08">
   <h4 class="lab-h"><span class="lab-no">Lab I08</span>Control time and grid position; compute patches and merging</h4>
@@ -513,15 +523,15 @@
 <!-- 4.9 -->
 <section id="s4-9" class="kb-sub">
 <h3><span class="sec-no">4.9</span>Why Qwen3-VL changed positions and fusion again</h3>
-<p class="oneline">In one sentence: longer videos and finer visual tasks need time and visual features delivered to better places.</p>
-<p>Qwen3-VL’s changes are easiest to understand one at a time:</p>
+<p class="oneline">In one sentence: longer videos need more precise timing, and finer tasks need visual features at several layers of the language model.</p>
+<p>It is easiest to take Qwen3-VL’s changes one at a time:</p>
 <ul>
-  <li><strong>Interleaved MRoPE:</strong> spreads the time, height and width dimensions across the frequency range of the position encoding in an interleaved way, fixing the imbalance of the earlier block-wise allocation. It does not shuffle the playback order of the video.</li>
-  <li><strong>Explicit timestamps:</strong> time markers for the matching video segments appear explicitly in the sequence.</li>
-  <li><strong><a class="term" href="#g-deepstack">DeepStack</a>:</strong> sends features from different vision layers to different layers of the language model, so visual information takes part in the computation at several depths. It is not re-reading the whole original image over and over.</li>
-  <li><strong>Training objective and context length:</strong> loss reweighting balances training contributions, and training moves step by step to longer <a class="term" href="#g-context">context</a>; post-training also includes supervised fine-tuning, <a class="term" href="#g-distill">distillation</a> and <a class="term" href="#g-rl">reinforcement learning</a>.</li>
+  <li><strong>Interleaved MRoPE:</strong> the earlier MRoPE assigned frequencies in blocks, so t, h and w each got one continuous band. If t gets only high frequencies, as in the animation below, two frames that are far apart are hard to tell apart. Now the three are interleaved, and each axis has dimensions from high to low frequency. Only the assignment of dimensions changes. The playback order of the video does not.</li>
+  <li><strong>Explicit timestamps:</strong> a text marker with the time, such as &lt;3.0 seconds&gt;, is inserted before the visual tokens of each video segment. The model can read directly when that segment happens.</li>
+  <li><strong><a class="term" href="#g-deepstack">DeepStack</a>:</strong> the models in earlier sections feed only features from the end of the vision encoder into the language model, and only at its input. DeepStack also takes features from earlier layers of the encoder and adds them to matching layers of the language model, so the fine detail those layers hold can be used as well. The image is not read again, and the sequence does not get longer.</li>
+  <li><strong>Training objective and context length:</strong> the losses of different samples are reweighted (see 4.12). The training <a class="term" href="#g-context">context</a>, meaning the length of sequence the model handles at once, grows step by step up to 256K tokens. Post-training then adds supervised fine-tuning, <a class="term" href="#g-distill">distillation</a> (learning from a stronger model’s outputs) and <a class="term" href="#g-rl">reinforcement learning</a> (adjusting behavior based on rewards).</li>
 </ul>
-<p>These changes address problems at different stages. Turning on one animation switch on this page is no basis for claiming the model’s accuracy rises by any amount.</p>
+<p>These changes address different problems. The animation here only shows how they work. It says nothing about how much accuracy improves.</p>
 <figure class="anim wide" id="A09" data-anim="A09">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A09-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -574,10 +584,10 @@
     </g>
   </svg>
   <div class="i09-info lab-panel" aria-live="polite"></div>
-  <p class="lab-note">This only explains which problem each path addresses; no performance scores are shown.</p>
+  <p class="lab-note">This only explains which problem each path addresses. No performance scores are shown.</p>
 </div>
-<div class="quiz" data-explain="No. Interleaved MRoPE interleaves how the dimensions for each axis (t, h, w) are arranged in the position encoding; the order of the video frames stays the same.">
-  <p class="quiz-q">Is it the video frames that Interleaved MRoPE interleaves?</p>
+<div class="quiz" data-explain="No. Interleaved MRoPE interleaves the dimensions that the position encoding assigns to each axis (t, h, w). The order of the video frames stays the same.">
+  <p class="quiz-q">Does Interleaved MRoPE interleave the video frames?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="Shuffling frames would break the order of events, exactly what the previous section warns against.">Yes, it interleaves the frames</button>
     <button type="button" data-correct>No, it interleaves the layout of position-encoding dimensions</button>
@@ -590,16 +600,16 @@
 
 <!-- 4.10 -->
 <section id="s4-10" class="kb-sub">
-<h3><span class="sec-no">4.10</span>How Chameleon turns images into predictable IDs</h3>
+<h3><span class="sec-no">4.10</span>How Chameleon turns images into IDs it can predict</h3>
 <p class="oneline">In one sentence: build a discrete vocabulary for images, so the model can predict image tokens the way it predicts text.</p>
-<p><a class="term" href="#g-vq">Vector quantization</a> first uses an encoder to get continuous features, then finds the closest vector in the <a class="term" href="#g-codebook">codebook</a> for each feature and represents it by that vector’s ID. A decoder then tries to <a class="term" href="#g-recon">reconstruct</a> the image from those IDs. <a class="term" href="#g-vqvae">VQ-VAE</a> provides the basic idea behind this kind of discrete representation.</p>
-<p>The codebook is a dictionary of vectors the model learned, not a hand-made icon library of “cat, eye, leaf”. An ID is not directly a pixel or a whole object either.</p>
-<p>Chameleon’s image tokenizer encodes a 512×512 image into 1024 discrete tokens with a codebook of size 8192. That way the Transformer can <a class="term" href="#g-ar">autoregressively</a> predict the next stretch of text or the next image IDs, and an image decoder turns those into a picture.</p>
-<p>This unified approach makes interleaved image-text generation more natural, but reconstruction loses information. The paper says plainly that reconstructing images with a lot of text is a weakness that limits OCR ability.</p>
+<p>The first step is <a class="term" href="#g-vq">vector quantization</a>. An encoder turns the image into a set of continuous features. For each feature, we find the closest vector in the <a class="term" href="#g-codebook">codebook</a> and keep that vector’s ID instead. Suppose the feature is (0.9, 0.2), entry 3 of the codebook is (1, 0) and entry 7 is (0, 1). The feature is closer to entry 3, so we write down 3. Going the other way, a decoder rebuilds the image from the IDs, which is called <a class="term" href="#g-recon">reconstruction</a>. This approach builds on <a class="term" href="#g-vqvae">VQ-VAE</a>.</p>
+<p>The codebook is a dictionary of vectors that the model learned. Nobody wrote an icon library of “cat, eye, leaf” by hand. An ID does not stand for a particular pixel or a whole object either.</p>
+<p>Chameleon’s image tokenizer, the module that turns an image into tokens, encodes a 512×512 image into 32×32 = 1024 discrete tokens with a codebook of size 8192. In other words, each image becomes a list of 1024 IDs, and each ID has 8192 possible values. Now an image is a list of IDs, just like text. The Transformer can generate <a class="term" href="#g-ar">autoregressively</a>, predicting one token after another from what came before. The next token can be text or an image ID. At the end, an image decoder turns the image IDs back into a picture.</p>
+<p>Because text and images are generated the same way, mixing them in one output is easy to handle. The price is that reconstruction loses information. The paper says plainly that its tokenizer is weak at reconstructing images with a lot of text, and that this limits the model’s OCR ability.</p>
 <figure class="anim wide" id="A10" data-anim="A10">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A10-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A10-cap"><span class="fig-no">Animation A10 · 18 s</span>The encoder turns an image into a 4×4 grid of continuous features; one feature point moves onto a 2D codebook plane, distances are compared, and it snaps to the nearest entry, #5; once every position has been replaced by an ID, the decoder reconstructs a lossy image. Finally generation is shown in reverse: after a text prefix, image IDs are predicted one at a time and then handed to the decoder. Predicting IDs and decoding the image are two separate steps.<span class="flag">Teaching example: the codebook shows only 8 entries</span></figcaption>
+  <figcaption id="A10-cap"><span class="fig-no">Animation A10 · 18 s</span>The encoder turns an image into a 4×4 grid of continuous features. One feature point moves onto a 2D codebook plane, distances are compared, and it snaps to the nearest entry, #5. Once every position has been replaced by an ID, the decoder reconstructs a lossy image. The last part shows generation, which runs the other way. After a text prefix, image IDs are predicted one at a time and then handed to the decoder. Predicting IDs and decoding the image are two separate steps.<span class="flag">Teaching example: the codebook shows only 8 entries</span></figcaption>
 </figure>
 <div class="lab" id="I10">
   <h4 class="lab-h"><span class="lab-no">Lab I10</span>Drag the feature point and watch the nearest codebook ID</h4>
@@ -638,21 +648,21 @@
 <!-- 4.11 -->
 <section id="s4-11" class="kb-sub">
 <h3><span class="sec-no">4.11</span>Why seeing images doesn’t mean drawing them</h3>
-<p class="oneline">In one sentence: understanding needs information extracted; generation also needs the representation turned back into a usable image.</p>
-<p>Recognizing “this is a cat” doesn’t require remembering every hair. Generating a picture of a cat does require forming details such as color, shape and texture.</p>
-<p>A model that produces text from visual input may only have text tokens on its output side, so plugging in a vision encoder alone does not let it output images. To add generation, you can attach an image generation module, or, like Chameleon, design predictable image tokens and a decoder.</p>
-<p><a class="term" href="#g-diffusion">Diffusion</a> is one common way to generate images; “gradually denoising from noise” is a good intuition for it. It is not a component every multimodal model must use. Nor can different approaches be ranked just by “which is more unified”. The <a class="term" href="#g-omni">omni models</a> mentioned in the lecture are designed toward taking in and putting out many modalities.</p>
+<p class="oneline">In one sentence: understanding an image means pulling information out of it, and drawing one means turning information back into a complete picture.</p>
+<p>You can recognize “this is a cat” without remembering every hair. To draw a cat, you have to decide on every detail of its color, shape and texture.</p>
+<p>A model that answers questions about images may have only text tokens on its output side. Adding a vision encoder does not let it output images. To make it draw, you can attach an image generation module. Or you can do what Chameleon does: have the model predict image IDs, then turn them into a picture with a decoder.</p>
+<p><a class="term" href="#g-diffusion">Diffusion</a> is one common way to generate images. It starts from pure noise and removes the noise step by step until a picture is left. A multimodal model does not have to use it. Nor is one approach better than another just because its design is more unified. The <a class="term" href="#g-omni">omni models</a> mentioned in the lecture aim to accept and produce many modalities.</p>
 <div class="table-wrap">
 <table class="data">
   <thead><tr><th scope="col">Approach</th><th scope="col">How images go in</th><th scope="col">How images come out</th><th scope="col">Core question</th></tr></thead>
   <tbody>
-    <tr><th scope="row">The lecture’s typical understanding VLM</th><td>Continuous visual features enter the language model through a connector</td><td>The current structure mainly outputs text</td><td>How much of the visual information the task needs is kept</td></tr>
+    <tr><th scope="row">The lecture’s typical understanding VLM</th><td>Continuous visual features enter the language model through a connector</td><td>No image output, mainly text</td><td>How much of the visual information the task needs is kept</td></tr>
     <tr><th scope="row">Combined system with an image generator</th><td>Uses visual, text or other conditions</td><td>Through a dedicated image generator</td><td>How conditions are passed to the generator</td></tr>
     <tr><th scope="row">Chameleon-style discrete approach</th><td>Images become discrete tokens</td><td>Predict image tokens, then decode</td><td>How quantization, reconstruction and mixed training are handled</td></tr>
   </tbody>
 </table>
 </div>
-<p class="small">This comparison is a teaching summary.</p>
+<p class="small">I put this table together for teaching.</p>
 <figure class="anim wide" id="A11" data-anim="A11">
   <div class="anim-mode" role="group" aria-label="Generation path">
     <span class="small">Generation path:</span>
@@ -661,7 +671,7 @@
   </div>
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A11-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A11-cap"><span class="fig-no">Animation A11 · 12 s</span>One cat picture takes two paths: on top, through the vision encoder and the language model, it outputs “a sleeping cat”; below is the extra path that generating an image needs. With “Diffusion sketch” selected, pure noise is denoised into a picture in a few steps; with “Discrete-route sketch” selected, image IDs become a picture through a decoder.<span class="flag">Conceptual sketch</span></figcaption>
+  <figcaption id="A11-cap"><span class="fig-no">Animation A11 · 12 s</span>One cat picture takes two paths. On top, it goes through the vision encoder and the language model and comes out as “a sleeping cat”. Below is the extra path needed to generate an image. With “Diffusion sketch” selected, pure noise is denoised into a picture in a few steps. With “Discrete-route sketch” selected, image IDs become a picture through a decoder.<span class="flag">Conceptual sketch</span></figcaption>
 </figure>
 <div class="lab" id="I11">
   <h4 class="lab-h"><span class="lab-no">Lab I11</span>Pick a task and a structure, and see whether the output path is complete</h4>
@@ -689,12 +699,12 @@
     <g data-node="img"><rect x="510" y="176" width="76" height="22" rx="6" class="i11-n i11-out"/><text x="548" y="192" text-anchor="middle" class="lbl-tag">Image out</text></g>
   </svg>
   <div class="i11-info lab-panel" aria-live="polite"></div>
-  <p class="lab-note">The verdict comes from preset structural rules; it only checks whether a path exists and does not simulate model quality.</p>
+  <p class="lab-note">The verdict comes from preset rules. It only checks whether an output path exists and does not simulate model quality.</p>
 </div>
-<div class="quiz" data-explain="No. A vision encoder only solves “reading in”. To output images you also need a matching output representation (such as predictable image tokens and a decoder) or a dedicated image generation module.">
+<div class="quiz" data-explain="No. A vision encoder only handles reading images in. To output images you also need a matching output representation (such as image tokens the model can predict, plus a decoder) or a dedicated image generation module.">
   <p class="quiz-q">Does adding a vision encoder to a language model give it image generation?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
-    <button type="button" data-why="Vision was added on the input side; the output side still has only text tokens.">Yes, if it can see, it can draw</button>
+    <button type="button" data-why="Vision was added on the input side, but the output side still has only text tokens.">Yes, if it can see, it can draw</button>
     <button type="button" data-correct>No, it still needs an output representation or a generation module</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
@@ -706,10 +716,12 @@
 <!-- 4.12 -->
 <section id="s4-12" class="kb-sub">
 <h3><span class="sec-no">4.12</span>Why data recipes and training stability matter just as much</h3>
-<p class="oneline">In one sentence: the model has to see the right material, and no kind of sample should drown out the other tasks because of its length or share.</p>
-<p>Chatting about images, reading documents, comparing several images and understanding video each need different kinds of training examples; designing that is what the <a class="term" href="#g-mixture">data mixture</a> is about. Synthetic data helps fill in tasks, but you need to check that the answers are really supported by the input.</p>
-<p>Mixed training also has a length problem. One video sample can take up a very long input sequence; averaging per sample, per supervised token, or with other weights changes how much each task contributes to training. A long input does not automatically mean many supervised output tokens; you have to be clear about which tokens count toward the loss.</p>
-<p>Qwen3-VL uses square-root loss reweighting to balance text and multimodal training. Chameleon also discusses training instability caused by mixing modalities, and fixes such as QK normalization and z-loss. They don’t solve the same problem: one is about contribution weights, the other also involves numerical stability of the optimization.</p>
+<p class="oneline">In one sentence: the model has to see the right material, and no kind of sample should drown out the others because it is too long or too common.</p>
+<p>Chatting about images, reading documents, comparing several images and understanding video each need different training samples. Deciding how much of each to use is what the <a class="term" href="#g-mixture">data mixture</a> is about. Synthetic data can fill in missing tasks, but you need to check that the answers can really be worked out from the input.</p>
+<p>Mixed training also has a length problem. First, be clear about which tokens count toward the loss. In one sample, the model usually has to predict only the answer, and those are called supervised tokens. The image, the video and the question are just input. In code, a loss mask marks whether each token counts. So a video sample can have a very long input and still have few supervised tokens.</p>
+<p>How much each sample affects training also depends on how you average. Suppose sample A has 10 supervised tokens with a loss of 1 each, and sample B has 100 with a loss of 2 each. If you average per sample, both samples weigh the same, and the result is (1 + 2) ÷ 2 = 1.5. If you average per token, the result is (10×1 + 100×2) ÷ 110 ≈ 1.91. That is closer to B, because B has more tokens.</p>
+<p>Qwen3-VL replaced its per-sample loss with a per-token loss normalized by a square root, to balance text and multimodal data. The report does not give the full formula. As I read it, this is a compromise. Compare a sample with 100 tokens to one with 10. The longer one does not count the same, and it does not count 10 times as much. It counts about √10 ≈ 3.2 times as much.</p>
+<p>Chameleon ran into a different problem. When text and image tokens are trained together, the values inside the model slowly grow until training can diverge. It used two fixes. QK normalization works inside attention, which computes its scores from two kinds of vectors, queries (Q) and keys (K). Normalizing them first keeps the scores from growing. z-loss adds a small penalty to the loss, which keeps the inputs to the final token-predicting softmax from all growing together. So Qwen3-VL adjusts how much each sample counts, while Chameleon is trying to keep training stable.</p>
 <figure class="anim wide" id="A12" data-anim="A12">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A12-cap"></svg></div>
   <div class="anim-controls"></div>
@@ -735,13 +747,13 @@
     <button type="button" class="btn i12-reset">Reset toy data</button>
   </div>
   <div class="i12-out lab-panel" aria-live="polite"></div>
-  <p class="lab-note">With the default data: per-sample average = 1.5; per-token average = 210/110 ≈ 1.91. This toy example only explains the difference between aggregation methods; it is not Qwen3-VL’s full loss formula and does not reproduce its square-root reweighting.</p>
+  <p class="lab-note">With the default data: per-sample average = 1.5; per-token average = 210/110 ≈ 1.91. This toy example only shows the difference between the two averages. It is not Qwen3-VL’s loss formula and does not implement its square-root weighting.</p>
 </div>
-<div class="quiz" data-explain="Not necessarily. Image tokens in the input mainly serve as conditions; which tokens count toward the loss depends on the training objective and the loss mask, and usually only the supervised output part is counted.">
+<div class="quiz" data-explain="Not necessarily. Image tokens in the input are mainly context for the model. Which tokens count toward the loss depends on the training objective and the loss mask, and usually only the supervised output is counted.">
   <p class="quiz-q">If a sample’s input has many image tokens, do all of those tokens count toward the loss of predicting the answer?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="Input length and the number of supervised tokens are two different things.">Yes, a longer input means more loss terms</button>
-    <button type="button" data-correct>Not necessarily; it depends on the training objective and the loss mask</button>
+    <button type="button" data-correct>Not necessarily, it depends on the training objective and the loss mask</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
@@ -753,27 +765,27 @@
 <!-- ============ 5 PRACTICE ============ -->
 <section id="s5" class="kb-sec">
 <h2><span class="sec-no">5</span>Final exercises: connecting it all</h2>
-<p>Back to the example of “the receipt total was misread”. I would check along the information flow:</p>
+<p>Go back to the example of the misread receipt total. I would follow the information flow and check:</p>
 <ol>
   <li><strong>Input processing:</strong> was the amount cropped out, or shrunk until it can’t be made out?</li>
-  <li><strong>Visual representation:</strong> did visual encoding, token merging or summarizing create a detail bottleneck?</li>
+  <li><strong>Visual representation:</strong> did visual encoding, token merging or summarizing lose the detail?</li>
   <li><strong>Cross-modal connection:</strong> has the language model learned to use these visual features?</li>
-  <li><strong>Task data:</strong> was there enough receipt, OCR and amount Q&amp;A in training?</li>
-  <li><strong>Answering:</strong> did numbers that were read correctly go wrong during comparison or calculation?</li>
+  <li><strong>Task data:</strong> did training include enough receipts, OCR, and questions about amounts?</li>
+  <li><strong>Answering:</strong> were the numbers read correctly but then compared or calculated wrong?</li>
 </ol>
-<p>This is a way to investigate a problem, not a diagnosis you can make from a wrong answer alone.</p>
+<p>This is only an order to check things in. A wrong answer alone does not tell you which step failed.</p>
 <div class="lab" id="I13">
   <h4 class="lab-h"><span class="lab-no">Review I13</span>Four preset cases: pick the stage first, then see the cause</h4>
   <div class="i13-cases"></div>
   <p class="lab-note">The cases and evidence are made up to practice the order of investigation.</p>
 </div>
-<p class="callout"><strong>Final exercise:</strong> in two minutes, explain “where the image comes in, how it is represented, how it is connected, how it is trained, and where the output comes out”. For any step you can’t explain clearly, go back and rewatch the matching animation.</p>
+<p class="callout"><strong>Final exercise:</strong> in two minutes, explain where the image enters the model, how it is represented, how it reaches the language model, how the model is trained, and what produces the output. If you get stuck on a step, go back and rewatch the animation for that section.</p>
 </section>
 
 <!-- ============ 6 REFERENCES ============ -->
 <section id="s6" class="kb-sec">
 <h2><span class="sec-no">6</span>References</h2>
-<p>Sources are already placed next to each point in the text. For further reading, start with these original materials:</p>
+<p>Each point in the text has its source next to it. To read further, start with the original material:</p>
 <ul class="refs">
   <li><a href="https://cs336.stanford.edu/lectures/?trace=lecture_17">Stanford CS336 Lecture 17 (course page)</a></li>
   <li><a href="https://github.com/stanford-cs336/lectures/blob/main/lecture_17.py">Executable lecture notes lecture_17.py</a></li>
@@ -788,6 +800,6 @@
   <li><a href="https://arxiv.org/abs/1711.00937">VQ-VAE</a></li>
   <li><a href="https://arxiv.org/abs/2405.09818">Chameleon</a></li>
 </ul>
-<p class="small">Writing notes: three easily confused points are handled as follows. ① For Qwen2-VL’s visual content tokens, the example uses 256 patches merged 2×2 into 64, with special markers explained separately; the 66 written in shorthand in the lecture code is not used as a general count of visual content. ② The claim that “AnyRes started with LLaVA 1.5” is not used; the article follows the OneVision paper and ties it to the LLaVA-NeXT line. ③ Diffusion is not described as the only way to generate images, and CLIP’s matching objective is not described as an image generator.</p>
+<p class="small">Three points are easy to mix up, so here they are again. ① In Qwen2-VL, a 224×224 image gives 64 visual content tokens after merging, and 66 once you add the two markers at the ends. ② On where AnyRes came from, the lecture notes say LLaVA 1.5 and the OneVision paper says LLaVA-NeXT. I follow the paper. ③ Diffusion is not the only way to generate images. CLIP only matches images with text and does not generate images.</p>
 </section>
 </div>

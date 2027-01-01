@@ -425,7 +425,7 @@ export function initI05() {
     } else op0(dep);
     set(crit, { x2: (X0 + t * K).toFixed(1) });
     set(critT, { x: (X0 + t * K + 8).toFixed(1), text: `${fmt(t)} ms` });
-    out.innerHTML = `<dl><dt>模式</dt><dd>${mode === 'ind' ? '两段数据独立，允许重叠：t = max(a, b)' : '通信依赖计算完成：必须等计算结束，t = a + b'}</dd>
+    out.innerHTML = `<dl><dt>模式</dt><dd>${mode === 'ind' ? '计算和通信互不依赖，可以重叠：t = max(a, b)' : '通信依赖计算完成：必须等计算结束，t = a + b'}</dd>
       <dt>执行时间</dt><dd>t = ${mode === 'ind' ? `max(${fmt(a)}, ${fmt(b)})` : `${fmt(a)} + ${fmt(b)}`} = <b>${fmt(t)} ms</b></dd>
       <dt>PG</dt><dd>2 / ${fmt(t)} = <b>${pct(2 / t)}</b></dd></dl>`;
   };

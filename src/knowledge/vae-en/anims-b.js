@@ -88,7 +88,7 @@ export const A08 = {
   keys: [
     { t: 0, label: 'Three named densities on one pair of axes' },
     { t: 4, label: 'Move the center, narrow the curve: same area' },
-    { t: 8.5, label: 'Widen σ from 0.5 to √0.5' },
+    { t: 8.5, label: 'Increase σ from 0.5 to √0.5' },
     { t: 13, label: 'The closed form of K' },
   ],
   build(svg, P, narrow) {

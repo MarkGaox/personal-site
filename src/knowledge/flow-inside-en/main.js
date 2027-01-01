@@ -80,7 +80,7 @@ lab("ou","Three groups of points sharing one initial state",[["Time t",0,0,1,.01
  s+=box(10,y-16,540,41,wash)+line(px(0),y-16,px(0),y+25,mut,1,"3 3")+g.map((x,j)=>dot(px(x),y+4+13*sin(j*81),2.2,i===1?bl:gr,.48)).join("")+dot(px(g[0]),y+4,6,or)
  });
  return [s,"Sample variance, top to bottom\n"+numbers.join("    ·    ")]
-},"Each group has 300 points. The orange dot is the same starting point. Replays reuse the random numbers. The values written in the figure are theoretical.");
+},"Each group has 300 points. The orange dot is the same starting point. Replays use the same random numbers. The variances written in the figure are theoretical.");
 lab("cfg","Empty-prompt, conditional and guided velocity",[["Guidance weight w",1,0,3,.05]],w=>{
  let s=line(90,205,510,205,edge)+line(90,205,90,15,edge)+txt(105,231,"start",mut);
  s+=arrow(90,205,246,205,bl)+txt(265,211,"empty prompt [1, 0]",bl,"start")+arrow(90,205,246,149,gr)+txt(265,153,"with prompt [1, 2]",gr,"start");

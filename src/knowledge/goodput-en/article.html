@@ -1,6 +1,6 @@
 <div class="kb gp" lang="en">
-<p class="kb-dek">You rented a batch of GPUs or TPUs. They look busy all the time, so why is training still slower than expected? There can be three kinds of reasons: <strong>the machines were never all there at once; once they were, progress wasn’t kept continuously; and when the program actually ran, each step wasn’t fast enough.</strong> Google’s ML Productivity Goodput checks these three things separately, then puts them back into one whole.</p>
-<p class="kb-src">Primary source: Google Cloud blog, 2024-04-10, <a href="https://cloud.google.com/blog/products/ai-machine-learning/goodput-metric-as-measure-of-ml-productivity?hl=en">Introducing ML Productivity Goodput: a metric to measure AI system efficiency</a>; for how things are measured, the 2025 Google paper <a href="https://arxiv.org/html/2502.06982v1">Machine Learning Fleet Efficiency</a>. Every number in this article is a <strong>teaching example</strong>, not measured data from Google or any other paper; the calculations in the animations and labs really run locally in your browser. Sources checked on 2026-12-05.</p>
+<p class="kb-dek">You rented a batch of GPUs or TPUs. They look busy all the time, so why is training still slower than expected? There are roughly three kinds of reasons: <strong>the machines were never all available at once; once they were, some of the progress was lost; or the program ran, but every step was slow.</strong> Google’s ML Productivity Goodput measures these three losses separately, then combines them into one number.</p>
+<p class="kb-src">Primary source: Google Cloud blog, 2024-04-10, <a href="https://cloud.google.com/blog/products/ai-machine-learning/goodput-metric-as-measure-of-ml-productivity?hl=en">Introducing ML Productivity Goodput: a metric to measure AI system efficiency</a>; for the measurement details, the 2025 Google paper <a href="https://arxiv.org/html/2502.06982v1">Machine Learning Fleet Efficiency</a>. Every number in this article is a <strong>teaching example</strong>, not measured data from Google or any other paper; the animations and labs do their calculations live in your browser. Sources checked on 2026-12-05.</p>
 
 <nav class="kb-toc" aria-label="Table of contents">
   <details class="kb-toc-d">
@@ -36,33 +36,33 @@
 <div class="table-wrap"><table class="data">
   <thead><tr><th>Layer</th><th>The simplest question</th><th>Main optimization directions</th></tr></thead>
   <tbody>
-    <tr><th><a class="term" href="#g-sg">Scheduling Goodput</a>, SG</th><td>Are all the resources that must train together actually there?</td><td>Resource availability, gang scheduling, placement, less fragmentation</td></tr>
-    <tr><th><a class="term" href="#g-rg">Runtime Goodput</a>, RG</th><td>Once the resources are there, how much of the time leaves useful progress?</td><td>Less initialization, data waiting, failure recovery and rollback loss</td></tr>
-    <tr><th><a class="term" href="#g-pg">Program Goodput</a>, PG</th><td>How far is the program that actually runs from ideal speed?</td><td>Compilation, kernels, memory access, communication and parallelism strategy</td></tr>
+    <tr><th><a class="term" href="#g-sg">Scheduling Goodput</a>, SG</th><td>Are all the resources that must train together available?</td><td>Resource availability, gang scheduling, placement, less fragmentation</td></tr>
+    <tr><th><a class="term" href="#g-rg">Runtime Goodput</a>, RG</th><td>Once the resources are there, how much of the time turns into progress that is kept?</td><td>Less initialization, data waiting, failure recovery and rollback loss</td></tr>
+    <tr><th><a class="term" href="#g-pg">Program Goodput</a>, PG</th><td>How far is the running program from its ideal speed?</td><td>Compilation, kernels, memory access, communication and parallelism strategy</td></tr>
   </tbody>
 </table></div>
-<p>Google’s <a href="https://cloud.google.com/blog/products/ai-machine-learning/goodput-metric-as-measure-of-ml-productivity?hl=en">Introducing ML Productivity Goodput</a>, published on April 10, 2024, is the backbone of this article. It gives a three-layer decomposition:</p>
+<p>Google’s <a href="https://cloud.google.com/blog/products/ai-machine-learning/goodput-metric-as-measure-of-ml-productivity?hl=en">Introducing ML Productivity Goodput</a>, published on April 10, 2024, is the main source for this article. It splits efficiency into three layers:</p>
 <p class="formula"><var>MPG</var> = <var>SG</var> × <var>RG</var> × <var>PG</var></p>
-<p><a class="term" href="#g-mpg">MPG</a> stands for ML Productivity Goodput. Here it is usually an efficiency ratio, <strong>not requests completed per second, and not samples processed per second.</strong></p>
-<p>The later Google paper <a href="https://arxiv.org/html/2502.06982v1">Machine Learning Fleet Efficiency (2025, §4–5)</a> adds a systematic framework for measurement and optimization. We use it to pin down denominators and where each loss belongs, rather than just memorizing three acronyms.</p>
+<p><a class="term" href="#g-mpg">MPG</a> stands for ML Productivity Goodput. It is an efficiency ratio, <strong>not requests completed per second, and not samples processed per second.</strong></p>
+<p>The later Google paper <a href="https://arxiv.org/html/2502.06982v1">Machine Learning Fleet Efficiency (2025, §4–5)</a> goes further into how to measure and optimize each layer. I use it to settle what each layer is divided by and which layer each loss belongs to.</p>
 
 <h3 class="h-plain">One example that runs through the whole article</h3>
-<p>Suppose a training pool of fixed size and one accelerator type has 100 hours of opportunity in a chosen window:</p>
+<p>Suppose you have a fixed number of identical accelerators and you watch them for 100 hours. Ideally they would spend all 100 hours training. I call those 100 hours the total opportunity, whether or not they end up being used:</p>
 <ol>
   <li>All the resources are available at the same time for only 80 hours: SG = 80/100 = 80%.</li>
-  <li>Of those 80 hours, after removing blocking overhead and progress that was eventually lost, 60 hours of useful execution are kept: RG = 60/80 = 75%.</li>
-  <li>The kept work done in those 60 hours would take only 30 hours under one shared ideal performance model: PG = 30/60 = 50%.</li>
+  <li>Some of those 80 hours are blocked on things like initialization or waiting for data. In others the computation runs, but a failure later wipes out its result. Take both away and 60 hours of useful execution are kept: RG = 60/80 = 75%.</li>
+  <li>The work done in those 60 hours would take only 30 hours at ideal speed: PG = 30/60 = 50%. C05 explains how the ideal speed is defined.</li>
 </ol>
-<p>So MPG = 0.8 × 0.75 × 0.5 = 0.3, or <strong>30%</strong>. 30% does not mean accuracy is only 30%, and it does not mean 70% of the GPUs never ran. It means: under this article’s stated reference model and window, the work finally kept is worth only 30% of the total opportunity’s ideal output.</p>
+<p>So MPG = 0.8 × 0.75 × 0.5 = 0.3, or <strong>30%</strong>. 30% does not mean accuracy is only 30%, and it does not mean 70% of the GPUs never ran. It means that the work kept at the end is only 30% of what these machines could have done in 100 hours at ideal speed.</p>
 
 <div class="legend" aria-label="Legend">
-  <p class="legend-h">Legend: categories differ by shape, texture and label, not only by color</p>
+  <p class="legend-h">Legend: categories differ by shape, texture and label as well as color</p>
   <ul>
     <li><span class="lg lg-ready" aria-hidden="true"></span>Solid blue bar: time with resources ready / actually executing</li>
-    <li><span class="lg lg-gray" aria-hidden="true"></span>Gray hatching: waiting, resources not all there, queueing</li>
+    <li><span class="lg lg-gray" aria-hidden="true"></span>Gray hatching: waiting, missing resources, queueing</li>
     <li><span class="lg lg-amber" aria-hidden="true"></span>Amber hatching: blocking overhead, extra recomputation</li>
     <li><span class="lg lg-red" aria-hidden="true"></span>Red hatching: lost progress, work that must be redone</li>
-    <li><span class="lg lg-ideal" aria-hidden="true"></span>Green dashed ruler: ideal-equivalent conversion (not a stretch of time)</li>
+    <li><span class="lg lg-ideal" aria-hidden="true"></span>Green dashed ruler: time converted at ideal speed (not time that actually passed)</li>
     <li><span class="lg lg-save" aria-hidden="true"></span>Purple block: checkpoint save</li>
   </ul>
 </div>
@@ -70,22 +70,22 @@
 <figure class="anim wide" id="A00" data-anim="A00">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A00-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A00-cap"><span class="fig-no">Animation A00 · 12 s</span>How much useful output is left after three losses: 100 hours of opportunity → 80 hours fully ready → 60 hours of kept execution → 30 ideal-equivalent hours. The first two layers show where time went; the last one switches to a projection ruler, converting the work done in 60 hours at ideal speed. <strong>It is not another 30 hours of downtime.</strong><span class="flag">Teaching example · fixed resource size</span></figcaption>
+  <figcaption id="A00-cap"><span class="fig-no">Animation A00 · 12 s</span>How much useful output is left after three losses: 100 hours of opportunity → 80 hours fully ready → 60 hours of kept execution → 30 ideal-equivalent hours. The first two steps show where the time went. The last step switches to a green ruler: at ideal speed, the work done in those 60 hours would take only 30. <strong>It is not another 30 hours of downtime.</strong><span class="flag">Teaching example · fixed resource size</span></figcaption>
 </figure>
 
 <h3 class="h-plain">Scope and learning goal</h3>
 <ul>
-  <li><strong>Core goal:</strong> explain Goodput clearly first, then understand how each of Google’s three layers is optimized.</li>
-  <li><strong>Prerequisites:</strong> knowing that training uses accelerators and is split into many steps is enough. New terms are explained in the text.</li>
-  <li><strong>Covered:</strong> layer definitions, denominators, examples, SG/RG/PG optimization, checkpoint trade-offs, observation and joint diagnosis, extended to utilization, throughput, MFU/HFU, scaling efficiency, and time, cost and energy metrics.</li>
-  <li><strong>Extensions:</strong> C07 briefly compares Pollux’s statistical efficiency, and C08–C09 extend to other training-efficiency metrics.</li>
+  <li><strong>Core goal:</strong> first explain Goodput, then show how to optimize each of Google’s three layers.</li>
+  <li><strong>Prerequisites:</strong> it is enough to know that training runs on accelerators and is split into many steps. New terms are explained in the text.</li>
+  <li><strong>Covered:</strong> layer definitions, denominators, examples, SG/RG/PG optimization, checkpoint trade-offs, monitoring and joint diagnosis, then utilization, throughput, MFU/HFU, scaling efficiency, and time, cost and energy metrics.</li>
+  <li><strong>Extensions:</strong> C07 briefly compares Pollux’s statistical efficiency, and C08–C09 cover other training-efficiency metrics.</li>
   <li><strong>Not covered in depth:</strong> derivation of Pollux’s scheduling algorithm, full cloud platform deployment, inference serving and network goodput.</li>
-  <li><strong>Reading time:</strong> the Goodput main line in the first 7 sections takes about 15–20 minutes; the metric extensions in C08–C09 take another 8–10 minutes and can be read separately.</li>
-  <li><strong>Source boundary:</strong> based mainly on Google’s 2024 post, together with the 2025 paper, later official material and the relevant original papers; no product-version leaderboard.</li>
+  <li><strong>Reading time:</strong> the main Goodput sections, C01–C07, take about 15–20 minutes. The metric extensions in C08–C09 take another 8–10 minutes, and you can leave them for a second sitting.</li>
+  <li><strong>Source boundary:</strong> based mainly on Google’s 2024 post, together with the 2025 paper, later official material and the relevant original papers; product versions are not ranked.</li>
 </ul>
 
 <h3 class="h-plain" id="map">Knowledge dependency map</h3>
-<p>This is a map of learning dependencies. SG, RG and PG are different factors of the same whole; no layer replaces an earlier one. Checkpoint is a deeper branch of Runtime; <strong>Pollux is a different point of view, not a fourth layer of Google’s three.</strong> Solid arrows mean “prerequisite”, dashed ones mean “comparison”; dashed boxes are further reading. Pick any node to see its prerequisites and jump to its section.</p>
+<p>This map shows what to learn before what. SG, RG and PG are three factors of one product, and none replaces another. The Checkpoint section goes deeper into Runtime. <strong>Pollux defines Goodput differently; it is not a fourth layer on top of Google’s three.</strong> Solid arrows mean “prerequisite”, dashed ones mean “comparison”; dashed boxes are further reading. Pick any node to see its prerequisites and jump to its section.</p>
 <figure class="cmap wide" id="cmap">
   <div class="cmap-stage"><svg class="cmap-svg" role="group" aria-label="Knowledge dependency map: pick a node to see its prerequisites"></svg></div>
   <div class="cmap-panel lab-panel" aria-live="polite"><p>Pick a node and its prerequisites and comparisons are listed here.</p></div>
@@ -106,7 +106,7 @@
 <!-- ============ 2 GLOSSARY ============ -->
 <section id="s2" class="kb-sec">
 <h2><span class="sec-no">2</span>Glossary</h2>
-<p>Get to know each term in one sentence; no need to memorize them all at once. Terms with a dotted underline in the text link here; click “Back to the text” to return.</p>
+<p>Each term gets a one-sentence explanation. You don’t need to memorize them. Terms with a dotted underline in the text link here; click “Back to the text” to return.</p>
 <div class="gl-tools">
   <label for="glossary-search">Search terms</label>
   <input id="glossary-search" type="search" placeholder="e.g. MFU, rollback, PUE" autocomplete="off">
@@ -116,40 +116,40 @@
 <table class="data gl" id="glossary">
   <thead><tr><th>Term</th><th>Plain explanation</th><th>Where</th></tr></thead>
   <tbody>
-    <tr id="g-goodput"><th>Goodput</th><td>A way of measuring that looks at useful output, not just how busy the system is</td><td><a href="#s1">Whole article</a></td></tr>
-    <tr id="g-mpg"><th>ML Productivity Goodput, MPG</th><td>Google’s overall productive efficiency, described by a three-layer decomposition</td><td><a href="#c01">C01</a></td></tr>
+    <tr id="g-goodput"><th>Goodput</th><td>A metric that counts only useful output, however busy the system looks</td><td><a href="#s1">Whole article</a></td></tr>
+    <tr id="g-mpg"><th>ML Productivity Goodput, MPG</th><td>Google’s overall efficiency metric, equal to SG × RG × PG</td><td><a href="#c01">C01</a></td></tr>
     <tr id="g-throughput"><th>Throughput</th><td>How much data or work is processed per unit of time; must have a unit</td><td><a href="#c01">C01</a>, <a href="#c07">C07</a></td></tr>
-    <tr id="g-wall"><th>Wall-clock time</th><td>The time a user actually lives through, including waiting</td><td><a href="#c01">C01</a></td></tr>
+    <tr id="g-wall"><th>Wall-clock time</th><td>Time as it passes on the clock, including waiting</td><td><a href="#c01">C01</a></td></tr>
     <tr id="g-chiptime"><th>Chip-time</th><td>Number of chips times time; a fixed 4 chips for 10 hours is 40 chip-hours</td><td><a href="#c01">C01</a></td></tr>
-    <tr id="g-allalloc"><th>All-allocated</th><td>The state where all resources needed to move forward in sync are in place at the same time</td><td><a href="#c02">C02</a></td></tr>
-    <tr id="g-sg"><th>Scheduling Goodput, SG</th><td>What share of the total measured opportunity has all resources ready</td><td><a href="#c02">C02</a></td></tr>
-    <tr id="g-gang"><th>Gang scheduling</th><td>Coordinating a group of tasks that must work together, so that only part of them never starts alone</td><td><a href="#c02">C02</a></td></tr>
-    <tr id="g-frag"><th>Fragmentation</th><td>The total looks sufficient, but location, shape, topology or similar conditions aren’t met</td><td><a href="#c02">C02</a></td></tr>
-    <tr id="g-hotspare"><th>Hot spare</th><td>Standby resources prepared in advance that can take over faster after a failure</td><td><a href="#c02">C02</a></td></tr>
-    <tr id="g-rg"><th>Runtime Goodput, RG</th><td>While resources are ready, what share is kept as useful execution</td><td><a href="#c03">C03</a></td></tr>
-    <tr id="g-badput"><th>Badput</th><td>Overhead or loss that does not count toward the useful progress this metric measures</td><td><a href="#c03">C03</a></td></tr>
+    <tr id="g-allalloc"><th>All-allocated</th><td>The state where every resource that synchronous training needs is in place at the same time</td><td><a href="#c02">C02</a></td></tr>
+    <tr id="g-sg"><th>Scheduling Goodput, SG</th><td>The share of the total opportunity in which all resources are ready together</td><td><a href="#c02">C02</a></td></tr>
+    <tr id="g-gang"><th>Gang scheduling</th><td>Scheduling a group of tasks that must work together as one unit, so that it never starts with only some of them</td><td><a href="#c02">C02</a></td></tr>
+    <tr id="g-frag"><th>Fragmentation</th><td>The idle total looks sufficient, but it is scattered, and the pieces have the wrong location, shape or topology (how the chips are connected)</td><td><a href="#c02">C02</a></td></tr>
+    <tr id="g-hotspare"><th>Hot spare</th><td>Standby resources prepared in advance so that they can take over sooner after a failure</td><td><a href="#c02">C02</a></td></tr>
+    <tr id="g-rg"><th>Runtime Goodput, RG</th><td>While all resources are ready, the share of time kept as useful execution</td><td><a href="#c03">C03</a></td></tr>
+    <tr id="g-badput"><th>Badput</th><td>Time that did not become useful progress, including overheads and losses</td><td><a href="#c03">C03</a></td></tr>
     <tr id="g-ckpt"><th>Checkpoint</th><td>A snapshot of the model, optimizer and other training state used for recovery</td><td><a href="#c03">C03</a>, <a href="#c04">C04</a></td></tr>
-    <tr id="g-rollback"><th>Rollback</th><td>Going back to an earlier state after a failure, so some computation has to be redone</td><td><a href="#c03">C03</a></td></tr>
-    <tr id="g-mtbf"><th>MTBF</th><td>Average time between two failures or interruptions; must say what is being counted</td><td><a href="#c04">C04</a></td></tr>
-    <tr id="g-async"><th>Async checkpoint</th><td>Letting part of the saving work overlap with the training that follows</td><td><a href="#c04">C04</a></td></tr>
+    <tr id="g-rollback"><th>Rollback</th><td>Going back to an earlier state after a failure, so that some computation has to be redone</td><td><a href="#c03">C03</a></td></tr>
+    <tr id="g-mtbf"><th>MTBF</th><td>Mean time between failures or interruptions; say which events are counted</td><td><a href="#c04">C04</a></td></tr>
+    <tr id="g-async"><th>Async checkpoint</th><td>Doing part of the saving in the background while training continues</td><td><a href="#c04">C04</a></td></tr>
     <tr id="g-pg"><th>Program Goodput, PG</th><td>The ratio of the kept work’s ideal execution time to its actual execution time</td><td><a href="#c05">C05</a></td></tr>
-    <tr id="g-mfu"><th>MFU</th><td>Utilization computed from a specified model’s FLOPs and the hardware peak</td><td><a href="#c05">C05</a>, <a href="#c08">C08</a></td></tr>
-    <tr id="g-flop"><th>FLOP / FLOP/s</th><td>Number of floating-point operations / floating-point operations per second</td><td><a href="#c05">C05</a>, <a href="#c08">C08</a></td></tr>
-    <tr id="g-roofline"><th>Roofline</th><td>A model that analyzes the performance ceiling from compute and data-movement limits</td><td><a href="#c05">C05</a></td></tr>
+    <tr id="g-mfu"><th>MFU</th><td>Model FLOPs utilization: the computation the model requires, as a share of what the hardware could do in the same time at its peak</td><td><a href="#c05">C05</a>, <a href="#c08">C08</a></td></tr>
+    <tr id="g-flop"><th>FLOP / FLOP/s</th><td>Number of floating-point operations / floating-point operations per second; 1 TFLOP is 10¹² operations</td><td><a href="#c05">C05</a>, <a href="#c08">C08</a></td></tr>
+    <tr id="g-roofline"><th>Roofline</th><td>A model that estimates the performance ceiling from compute speed and data-movement speed</td><td><a href="#c05">C05</a></td></tr>
     <tr id="g-kernel"><th>Kernel</th><td>An implementation that runs a piece of numeric computation on the accelerator</td><td><a href="#c05">C05</a></td></tr>
-    <tr id="g-fusion"><th>Fusion</th><td>Running several operations together to cut some launch and intermediate-data overhead</td><td><a href="#c05">C05</a></td></tr>
-    <tr id="g-hbm"><th>HBM</th><td>The accelerator’s high-bandwidth memory</td><td><a href="#c05">C05</a></td></tr>
+    <tr id="g-fusion"><th>Fusion</th><td>Running several operations as one, which saves some launch overhead and intermediate reads and writes</td><td><a href="#c05">C05</a></td></tr>
+    <tr id="g-hbm"><th>HBM</th><td>High-bandwidth memory on the accelerator</td><td><a href="#c05">C05</a></td></tr>
     <tr id="g-profiling"><th>Profiling</th><td>Using evidence such as timelines to find where a program spends its time</td><td><a href="#c05">C05</a>, <a href="#c06">C06</a></td></tr>
     <tr id="g-ttt"><th>Time-to-target</th><td>The actual time to reach the same training quality target</td><td><a href="#c06">C06</a>, <a href="#c07">C07</a></td></tr>
-    <tr id="g-stateff"><th>Statistical efficiency</th><td>Relative training progress per unit of data</td><td><a href="#c07">C07</a></td></tr>
-    <tr id="g-hfu"><th>HFU</th><td>FLOP utilization that counts the computation actually executed, including some extra recomputation, in the numerator</td><td><a href="#c08">C08</a></td></tr>
-    <tr id="g-remat"><th>Rematerialization</th><td>Recomputing activations to save memory; not a failure-recovery snapshot</td><td><a href="#c08">C08</a></td></tr>
-    <tr id="g-scaling"><th>Scaling efficiency</th><td>The speedup gained from adding resources, relative to ideal scaling</td><td><a href="#c08">C08</a></td></tr>
-    <tr id="g-jct"><th>JCT</th><td>Time from submission to completion; the exact scope must be stated</td><td><a href="#c09">C09</a></td></tr>
-    <tr id="g-gpuh"><th>GPU-hours</th><td>Number of GPUs times time used, summed up</td><td><a href="#c09">C09</a></td></tr>
-    <tr id="g-cost"><th>Cost-to-target</th><td>Total cost of reaching the same quality target; the scope of costs must be stated</td><td><a href="#c09">C09</a></td></tr>
-    <tr id="g-pue"><th>PUE</th><td>Ratio of a data center’s total energy to its IT equipment energy</td><td><a href="#c09">C09</a></td></tr>
-    <tr id="g-ci"><th>Carbon intensity, CI</th><td>Greenhouse-gas emissions per unit of electricity</td><td><a href="#c09">C09</a></td></tr>
+    <tr id="g-stateff"><th>Statistical efficiency</th><td>How much training progress each unit of data gives, as a ratio to a baseline</td><td><a href="#c07">C07</a></td></tr>
+    <tr id="g-hfu"><th>HFU</th><td>Hardware FLOPs utilization: like MFU, but the numerator is the computation the hardware actually executed, including recomputation</td><td><a href="#c08">C08</a></td></tr>
+    <tr id="g-remat"><th>Rematerialization</th><td>Recomputing activations during the backward pass to save memory; unrelated to snapshots for failure recovery</td><td><a href="#c08">C08</a></td></tr>
+    <tr id="g-scaling"><th>Scaling efficiency</th><td>The actual speedup from added resources, as a share of the ideal speedup</td><td><a href="#c08">C08</a></td></tr>
+    <tr id="g-jct"><th>JCT</th><td>Job completion time: from submission to completion; say whether queueing and other stages are included</td><td><a href="#c09">C09</a></td></tr>
+    <tr id="g-gpuh"><th>GPU-hours</th><td>Number of GPUs times hours used, summed up</td><td><a href="#c09">C09</a></td></tr>
+    <tr id="g-cost"><th>Cost-to-target</th><td>Total cost of reaching the same quality target; say which costs are included</td><td><a href="#c09">C09</a></td></tr>
+    <tr id="g-pue"><th>PUE</th><td>Power usage effectiveness: a data center’s total energy divided by its IT equipment energy</td><td><a href="#c09">C09</a></td></tr>
+    <tr id="g-ci"><th>Carbon intensity, CI</th><td>Greenhouse-gas emissions per unit of electricity used</td><td><a href="#c09">C09</a></td></tr>
   </tbody>
 </table>
 </div>
@@ -161,45 +161,45 @@
 <p>After reading, I should be able to:</p>
 <ul class="tldr">
   <li>Explain the three Goodput layers as “get all the resources, keep the progress, make the program fast”.</li>
-  <li>Work a full example, 80% × 75% × 50% = 30%, and name the three denominators.</li>
-  <li>Put problems such as missing resources, initialization, rollback and communication waits in the right layer to investigate.</li>
-  <li>Explain why checkpoints can neither be infinitely frequent nor never saved.</li>
-  <li>Understand that kernel or communication optimization can raise program efficiency, but one utilization number going up doesn’t guarantee the whole gets better.</li>
+  <li>Work through the full example, 80% × 75% × 50% = 30%, and name the three denominators.</li>
+  <li>Know which layer to investigate for missing resources, initialization, rollback and communication waits.</li>
+  <li>Explain why you can neither save checkpoints as often as possible nor skip them.</li>
+  <li>Understand that kernel or communication optimization can raise program efficiency, but that a higher utilization number doesn’t guarantee a better overall result.</li>
   <li>Tell Google’s efficiency ratio apart from Pollux’s effective training speed, without mixing them into one formula.</li>
-  <li>Tell MFU, HFU and device-busy rate apart, and know why recomputation affects different numerators.</li>
-  <li>Compare time, GPU-hours, cost and energy against the same quality target, instead of forcing one winner on every dimension.</li>
+  <li>Tell MFU, HFU and device-busy rate apart, and know why recomputation raises HFU but not MFU.</li>
+  <li>Compare time, GPU-hours, cost and energy against the same quality target, without expecting one plan to win on all of them.</li>
 </ul>
 </section>
 
 <!-- ============ 4 DEEP DIVE ============ -->
 <section id="s4" class="kb-sec">
 <h2><span class="sec-no">4</span>Deep dive</h2>
-<p>C01–C07 are the main Goodput reading path; C08–C09 are related extensions, marked “extension”, and just as complete.</p>
+<p>C01–C07 are the main Goodput sections. C08–C09, marked “extension”, cover related metrics and can wait for a second sitting.</p>
 
 <!-- C01 -->
 <section id="c01" class="kb-sub">
 <h3><span class="sec-no">C01</span>What Goodput measures and why the layers multiply</h3>
-<p class="oneline">In one sentence: first define what counts as useful, then compute losses along one shared ledger.</p>
-<p><a class="term" href="#g-throughput">Throughput</a> says “how much work per second”. Utilization says “how busy a resource is”. <a class="term" href="#g-goodput">Goodput</a> goes on to ask: how much of that busyness finally became progress we accept?</p>
-<p>In the Google framework used here, we need four quantities on the same basis:</p>
+<p class="oneline">In one sentence: first define what counts as useful, then compute every layer’s loss in the same ledger.</p>
+<p><a class="term" href="#g-throughput">Throughput</a> tells you how much work is done per second. Utilization tells you how busy a resource is. <a class="term" href="#g-goodput">Goodput</a> asks one more question: how much of all that work became useful progress?</p>
+<p>Google’s framework starts from four quantities. All of them are measured in <a class="term" href="#g-chiptime">chip-time</a>, the number of chips times time:</p>
 <ul>
-  <li><strong>C</strong>: the total measured opportunity, capacity <a class="term" href="#g-chiptime">chip-time</a>.</li>
-  <li><strong>A</strong>: chip-time when all necessary resources are available at the same time.</li>
-  <li><strong>P</strong>: productive execution chip-time that was finally kept.</li>
-  <li><strong>I</strong>: the ideal-equivalent chip-time needed to do that kept work.</li>
+  <li><strong>C</strong>: the total opportunity, meaning the chip-time of all the chips in the window (capacity).</li>
+  <li><strong>A</strong>: chip-time when all required resources are available at the same time.</li>
+  <li><strong>P</strong>: the part of A that moves training forward and whose results are kept (productive).</li>
+  <li><strong>I</strong>: the chip-time the same work would need at ideal speed. I call this “ideal-equivalent” time.</li>
 </ul>
-<p>So:</p>
+<p>In the example above they are 100, 80, 60 and 30. Each Goodput layer is the ratio of two neighbors:</p>
 <p class="formula"><var>SG</var> = A / C,　<var>RG</var> = P / A,　<var>PG</var> = I / P</p>
 <p class="formula"><var>MPG</var> = (A / C)(P / A)(I / P) = I / C</p>
-<p>The reason for multiplying is that each denominator cancels the neighboring numerator; it is not scoring three things at random and multiplying the scores. Nor does it require the three factors to be independent in a probabilistic sense.</p>
-<p>The later Google paper builds this chain of relationships from chip-time; see <a href="https://arxiv.org/html/2502.06982v1">§4.3</a>. With a fixed resource size, this article shows “hours”, which is the same as cancelling out the identical chip count; when the size changes or hardware is aggregated, you can’t apply hour ratios directly.</p>
-<p class="callout"><strong>Important boundary:</strong> the job’s view of “how long since I submitted” and the fleet’s view of “how much capacity the whole fleet offered” are not automatically the same denominator. A real report must first state the scope, number of resources, hardware type and observation window.</p>
-<p>Optimizing each layer below is about answering where these four quantities drift apart.</p>
+<p>The three fractions can be multiplied because each numerator is the next denominator, so A and P cancel. This is not three arbitrary scores multiplied together, and it doesn’t require the three factors to be statistically independent.</p>
+<p>The later Google paper also defines these quantities layer by layer in chip-time; see <a href="https://arxiv.org/html/2502.06982v1">§4.3</a>. The number of chips in my example is fixed, so I write hours, which amounts to canceling the same chip count from both sides. If the chip count changes, or you combine different hardware, you can’t divide hours directly.</p>
+<p class="callout"><strong>Watch the denominator:</strong> for a single job, you care about how long it has been since you submitted it. For a fleet (all the machines together), you care about how much capacity all the machines offered. Those are two different denominators. Any real report should first state its scope, the number of resources, the hardware type and the time window.</p>
+<p>Each layer below covers one gap: SG covers C to A, RG covers A to P, and PG covers P to I.</p>
 
 <figure class="anim wide" id="A01" data-anim="A01">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A01-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A01-cap"><span class="fig-no">Animation A01 · 12 s</span>Chaining the three fractions: four nested measurement boxes, 100, 80, 60 and 30, appear in turn, forming 80/100, 60/80 and 30/60; the matching middle terms in the same unit cancel, leaving 30/100. I is always an “ideal-equivalent” quantity.<span class="flag">Teaching example · fixed size</span></figcaption>
+  <figcaption id="A01-cap"><span class="fig-no">Animation A01 · 12 s</span>Chaining the three fractions: four nested boxes, 100, 80, 60 and 30, appear in turn and form 80/100, 60/80 and 30/60. The 80 and the 60 in the middle cancel, leaving 30/100. I = 30 is time converted at ideal speed, not time that actually passed.<span class="flag">Teaching example · fixed size</span></figcaption>
 </figure>
 
 <div class="lab" id="I01">
@@ -215,15 +215,15 @@
   </div>
   <svg class="lab-viz i01-viz" viewBox="0 0 600 190" role="img" aria-label="Bar chart of the four quantities C, A, P, I"></svg>
   <div class="lab-panel i01-out" aria-live="polite"></div>
-  <p class="lab-note">The three sliders move independently only as a teaching assumption to make the multiplication clear; in real optimization the layers may move together. When PG rises, I grows: more ideal-equivalent work in the same window, not a higher hardware peak.</p>
+  <p class="lab-note">The sliders move independently here so that you can see how the multiplication works. In a real system, a change in one layer can affect the other two. When PG rises, I grows: more work gets done in the same time, while the hardware peak stays the same.</p>
 </div>
 
-<div class="quiz" data-explain="Not necessarily. MPG also multiplies by SG and RG, and all three must use one compatible basis. In the default example PG = 50%, but MPG = 80% × 75% × 50% = 30%.">
+<div class="quiz" data-explain="Not necessarily. MPG also multiplies by SG and RG, and all three must cover the same scope and use the same units. In the default example PG = 50%, but MPG = 80% × 75% × 50% = 30%.">
   <p class="quiz-q">Q01: If PG is 50%, is MPG necessarily 50%?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="PG is only the last layer; its denominator is P, not C.">Yes, 50%, because the program is the final stage</button>
-    <button type="button" data-correct>Not necessarily; it also multiplies by SG and RG, on a compatible basis</button>
-    <button type="button" data-why="MPG is not the smallest of the three; they multiply (numerators and denominators cancel).">MPG equals the smallest of the three</button>
+    <button type="button" data-correct>Not necessarily; it also multiplies by SG and RG, measured over the same scope</button>
+    <button type="button" data-why="MPG is the product of the three, not the smallest one.">MPG equals the smallest of the three</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
@@ -233,78 +233,78 @@
 <!-- C02 -->
 <section id="c02" class="kb-sub">
 <h3><span class="sec-no">C02</span>Scheduling Goodput: first get the resources that train together</h3>
-<p class="oneline">In one sentence: one machine being allocated does not mean the whole training job can start.</p>
-<p>A synchronous distributed job may need every worker to move forward together. If one necessary worker is missing, the resources that are already ready may only be able to wait. That is what the <a class="term" href="#g-allalloc">all-allocated</a> state means.</p>
-<p>A teaching example: 4 workers become ready at hours 0, 2, 4 and 6, in a 10-hour observation window. Counting worker by worker there are 28 ready chip-hours, an individual occupancy of 28/40 = 70%; but all four are ready together only for the last 4 hours, so all-ready chip-time is 4 × 4 = 16 and SG is only 16/40 = 40%.</p>
-<p>So “lots of machines already have a task” is different from “the whole job has everything it needs”. SG in Google’s post is exactly about all required resources being available at once; reservations and <a class="term" href="#g-hotspare">hot spares</a> are ways to improve it. (<a href="https://cloud.google.com/blog/products/ai-machine-learning/goodput-metric-as-measure-of-ml-productivity?hl=en">Google’s 2024 post</a>)</p>
+<p class="oneline">In one sentence: having one machine allocated does not mean the whole training job can start.</p>
+<p>In synchronous distributed training, all workers (the machines or processes taking part) usually have to move forward together at every step. If one required worker is missing, the ones that are ready can only wait. So SG counts only <a class="term" href="#g-allalloc">all-allocated</a> time, when every resource is in place at once.</p>
+<p>Here is an example. Four workers with one chip each become ready at hours 0, 2, 4 and 6. The window is 10 hours, so the total opportunity is 4 × 10 = 40 chip-hours. Counted worker by worker, the ready time is 10 + 8 + 6 + 4 = 28 chip-hours, a per-worker occupancy of 28/40 = 70%. But all four are ready together only for the last 4 hours, which is 4 × 4 = 16 chip-hours. SG is only 16/40 = 40%.</p>
+<p>So “many machines have been assigned” is not the same as “the whole job can start”. SG in Google’s post is exactly the time when all required resources are available at once, and the post recommends reservations and <a class="term" href="#g-hotspare">hot spares</a> to improve it. It also counts the time to reschedule machines after a failure under SG, and the time to resume training under RG. (<a href="https://cloud.google.com/blog/products/ai-machine-learning/goodput-metric-as-measure-of-ml-productivity?hl=en">Google’s 2024 post</a>)</p>
 
 <figure class="anim wide" id="A02" data-anim="A02">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A02-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A02-cap"><span class="fig-no">Animation A02 · 12 s</span>Four worker timelines share one time axis: the workers become ready one after another, and a shared ready interval appears only at hour 6. At the end, 70% individual occupancy and 40% SG are shown side by side. A single worker’s ready time does not automatically become training progress.<span class="flag">Teaching example</span></figcaption>
+  <figcaption id="A02-cap"><span class="fig-no">Animation A02 · 12 s</span>Four workers share one time axis. They become ready one after another, and only at hour 6 are they all there. The last frame shows 70% per-worker occupancy next to 40% SG: one worker being ready doesn’t mean training can move forward.<span class="flag">Teaching example</span></figcaption>
 </figure>
 
 <h4 class="h-tbl">How do you optimize this layer?</h4>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>What you see</th><th>Actions to consider</th><th>How to confirm it worked</th><th>Cost or limits</th></tr></thead>
   <tbody>
-    <tr><td>Some workers grab resources first and wait</td><td><a class="term" href="#g-gang">Gang</a> admission and scheduling, fewer partial allocations</td><td>All-ready waiting time drops</td><td>May sacrifice short-term per-resource occupancy</td></tr>
-    <tr><td>Enough idle capacity in total, but wrong location or topology</td><td>Better placement, defragmenting <a class="term" href="#g-frag">fragmentation</a>, topology-aware matching</td><td>Jobs of the target shape become ready sooner</td><td>Migration or preemption hurts other jobs</td></tr>
-    <tr><td>Replacement resources take long to arrive after a failure</td><td>Reservations, hot spares, capacity planning that matches real demand</td><td>Shorter wait for replacements</td><td>Spare resources cost money; a fleet view must count them</td></tr>
+    <tr><td>Some workers hold resources while they wait for the rest</td><td><a class="term" href="#g-gang">Gang scheduling</a>: start only when the whole group fits, so that no worker holds a place alone</td><td>Less time waiting for all workers to arrive</td><td>Some machines may sit idle longer, so short-term occupancy can drop</td></tr>
+    <tr><td>Enough idle capacity in total, but in the wrong location or topology (how the chips are connected)</td><td>Better placement, less <a class="term" href="#g-frag">fragmentation</a>, topology-aware matching</td><td>Jobs that need that topology become ready sooner</td><td>Migration or preemption disrupts other jobs</td></tr>
+    <tr><td>Replacement resources take a long time to arrive after a failure</td><td>Reservations, hot spares, capacity planning that matches real demand</td><td>Shorter wait for replacements</td><td>Spares cost money, and fleet-wide numbers must include them</td></tr>
   </tbody>
 </table></div>
-<p>These actions are directions for diagnosis, not a promise that flipping some switch will improve performance. Google’s <a href="https://research.google/pubs/large-scale-cluster-management-at-google-with-borg/">Borg paper</a> gives the classic systems background on admission, task placement and resource management; it should not be mistaken for the paper that proposed this MPG formula.</p>
+<p>These are things to try; measure whether they help. Google’s <a href="https://research.google/pubs/large-scale-cluster-management-at-google-with-borg/">Borg paper</a> describes the classic approach to admission, task placement and resource management, but it is not where the MPG formula comes from.</p>
 
 <div class="lab" id="I02">
-  <h4 class="lab-h"><span class="lab-no">Lab I02</span>How much does the last worker matter?<span class="flag">Teaching example · fixed job view</span></h4>
+  <h4 class="lab-h"><span class="lab-no">Lab I02</span>How much does the last worker matter?<span class="flag">Teaching example · one job only</span></h4>
   <p class="small">A 10-hour window, 4 workers with one chip each. The first three are ready at hours 0, 2 and 4; drag the fourth one’s ready time (4–8 hours).</p>
   <label class="slider">W4 ready at <input type="range" min="4" max="8" step="0.5" value="6" class="i02-r" aria-label="Ready time of the fourth worker (hours)"><output>6 h</output></label>
   <svg class="lab-viz i02-viz" viewBox="0 0 600 220" role="img" aria-label="Shared time axis of four workers"></svg>
   <div class="lab-panel i02-out" aria-live="polite"></div>
-  <p class="lab-note">occupancy = Σ(10 − readyᵢ) / 40; SG = (10 − max readyᵢ) / 10. This is a teaching window from a fixed job’s view, not a simulation of a real fleet scheduler. Don’t sum per-worker ready time and call it SG.</p>
+  <p class="lab-note">occupancy = Σ(10 − readyᵢ) / 40; SG = (10 − max readyᵢ) / 10. Here occupancy is per-worker occupancy, and readyᵢ is the time when worker i becomes ready. The lab looks at one job and doesn’t simulate a fleet scheduler. If you add up each worker’s ready time, you get occupancy, not SG.</p>
 </div>
 
-<div class="quiz" data-explain="No. SG looks at the time when all necessary workers are available at once, not at the share of workers that are ready. As long as the fourth worker isn’t ready, synchronous training may not be able to move forward.">
+<div class="quiz" data-explain="No. SG looks at the time when all required workers are available at once, not at the share of workers that are ready. Until the fourth worker is ready, synchronous training can’t move forward.">
   <p class="quiz-q">Q02: Three of four workers have started occupying GPUs. Can you say SG is at least 75%?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="3/4 is the share of workers that are ready, not the share of time when all are ready together.">Yes, 3/4 = 75%</button>
-    <button type="button" data-correct>No, it depends on the time when all necessary workers are available together</button>
+    <button type="button" data-correct>No, it depends on how long all required workers are available together</button>
     <button type="button" data-why="Occupancy can be 70% while SG is still only 40%; they are different quantities.">Yes, as long as occupancy is above 75%</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
-<p class="next"><strong>What’s missing next?</strong> The resources are finally all there, but the program can still spend a lot of time initializing, reading data or recovering from failures.</p>
+<p class="next"><strong>What’s missing next?</strong> All the resources are finally in place, but the program can still spend a lot of time initializing, reading data or recovering from failures.</p>
 </section>
 
 <!-- C03 -->
 <section id="c03" class="kb-sub">
 <h3><span class="sec-no">C03</span>Runtime Goodput: the resources are there, now the progress has to stick</h3>
-<p class="oneline">In one sentence: computation that is lost after a failure doesn’t all count as progress finally kept.</p>
-<p>In the running example, the resources are all there for 80 hours; 12 of those hours go to blocking preparation, I/O, saving or recovery, another 8 correspond to execution that was later lost, and 60 hours are finally kept:</p>
+<p class="oneline">In one sentence: a result that is lost to a failure doesn’t count as progress.</p>
+<p>In the running example, the resources are all there for 80 hours. For 12 of those hours training is stopped while it initializes, waits for data, saves or recovers. Another 8 hours are spent computing results that a failure later wipes out. That leaves 60 hours:</p>
 <p class="formula"><var>RG</var> = (80 − 12 − 8) / 80 = 75%</p>
-<p>These are non-overlapping teaching categories of time. You can’t count the same stretch of checkpoint loading as both “initialization” and “recovery” and subtract it twice.</p>
-<p>A more intuitive look at <a class="term" href="#g-rollback">rollback</a>: training goes from step 0 to 100, with a recovery point at step 80, so after a failure it can only go back to 80. It then trains from 80 to 110, executing 130 steps of work in total, but the net progress kept is only the work of 110 steps. The extra 20 weren’t the model being idle; the failure made that progress have to be redone.</p>
+<p>These three kinds of time don’t overlap. For example, after a failure you load a checkpoint (a snapshot of the training state). You can’t count that time as both “initialization” and “recovery” and subtract it twice.</p>
+<p><a class="term" href="#g-rollback">Rollback</a> is easier to see in steps. Training runs from step 0 to step 100 and saves a <a class="term" href="#g-ckpt">checkpoint</a> at step 80 on the way. Then a failure sends it back to 80, and it runs from 80 to 110. In total it executes 100 + 30 = 130 steps, but the net progress is only 110. The extra 20 are steps 80→100, which were computed twice because the first result was lost.</p>
 
 <figure class="anim wide" id="A03" data-anim="A03">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A03-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A03-cap"><span class="fig-no">Animation A03 · 15 s</span>Why the progress bar went backward: step 0→100, checkpoint at 80; after the failure logical progress returns to 80 and the 20 lost steps are marked red; then it moves on to 110. In the final frame: 130 steps of work executed, net progress 110, recovery wait counted separately.<span class="flag">Teaching example · equal time per step, recovery time not included</span></figcaption>
+  <figcaption id="A03-cap"><span class="fig-no">Animation A03 · 15 s</span>Why the progress bar went backward: training goes from step 0 to 100, with a checkpoint at 80. After the failure, progress returns to 80 and the 20 lost steps turn red. Then training moves on to 110. The last frame shows 130 steps executed and a net progress of 110. Time spent waiting for recovery is counted separately.<span class="flag">Teaching example · equal time per step, recovery time not included</span></figcaption>
 </figure>
 
-<p>The official <a href="https://docs.cloud.google.com/tpu/docs/goodput">Goodput monitoring docs</a> treat initialization, synchronous data waits, checkpoint save and restore, lost progress and so on as <a class="term" href="#g-badput">badput</a> sources to be told apart. The exact categories in a tool follow its version and event definitions; not every framework uses the same set of labels.</p>
+<p>Google’s <a href="https://docs.cloud.google.com/tpu/docs/goodput">Goodput monitoring docs</a> call time that didn’t become progress <a class="term" href="#g-badput">badput</a>. They split it into categories such as initialization, synchronous data waits, checkpoint save and restore, and lost progress. The categories can differ between tools and versions, so check the definitions before you use them.</p>
 
 <h4 class="h-tbl">How do you optimize this layer?</h4>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>Loss</th><th>Actions to consider</th><th>Signal to verify</th><th>Trade-off</th></tr></thead>
   <tbody>
-    <tr><td>Startup or repeated compilation</td><td>Reusable compilation cache, moving preparation earlier</td><td>Time from start to the first useful step</td><td>Cache correctness and invalidation</td></tr>
+    <tr><td>Startup or repeated compilation</td><td>A reusable compilation cache, doing preparation earlier</td><td>Time from start to the first useful step</td><td>The cache must stay correct, and old entries must be invalidated</td></tr>
     <tr><td>CPU or data pipeline can’t keep up</td><td>Parallel preprocessing, prefetching, sharding, buffering</td><td>Time blocked on input, end-to-end step time</td><td>More CPU, memory or storage bandwidth</td></tr>
-    <tr><td>Saving and restoring are too slow</td><td>Async / tiered checkpoints, shorter recovery path</td><td>Blocking save time, recovery time</td><td>Background I/O may compete for resources</td></tr>
-    <tr><td>Failures lose a lot of progress</td><td>Better-tuned checkpoints and faster recovery</td><td>Wasted progress, net steps after recovery</td><td>Frequent saving can also slow training</td></tr>
+    <tr><td>Saving and restoring are too slow</td><td>Async saving, tiered saving (nearby storage first, remote storage later), a shorter recovery path</td><td>Blocking save time, recovery time</td><td>Background I/O may compete for resources</td></tr>
+    <tr><td>Failures lose a lot of progress</td><td>A better save interval, faster recovery</td><td>Wasted progress, net steps after recovery</td><td>Saving too often also slows training</td></tr>
   </tbody>
 </table></div>
-<p>The <a href="https://arxiv.org/abs/2203.12533">Pathways paper</a> organizes control and execution with asynchronous distributed dataflow; it is related work for understanding how to cut coordination overhead, and does not mean that switching frameworks will necessarily raise this job’s RG.</p>
+<p>The <a href="https://arxiv.org/abs/2203.12533">Pathways paper</a> organizes control and execution as asynchronous distributed dataflow, and it is useful background on cutting coordination overhead. Switching frameworks won’t necessarily raise your RG, though.</p>
 
 <div class="lab" id="I03">
   <h4 class="lab-h"><span class="lab-no">Lab I03</span>Runtime ledger<span class="flag">Teaching example</span></h4>
@@ -312,46 +312,48 @@
   <div class="lab-controls">
     <label>Blocking overhead O (h)<input type="number" class="i03-o" value="12" min="0" max="30" step="0.5" inputmode="decimal"></label>
     <label>Rollback loss L (h)<input type="number" class="i03-l" value="8" min="0" max="30" step="0.5" inputmode="decimal"></label>
-    <button type="button" class="btn i03-nofail">Teaching ledger: remove failures (L = 0)</button>
+    <button type="button" class="btn i03-nofail">Assume no failures (L = 0)</button>
     <button type="button" class="btn i03-reset">Reset</button>
   </div>
   <p class="err i03-err" role="alert" hidden></p>
   <svg class="lab-viz i03-viz" viewBox="0 0 600 110" role="img" aria-label="Stacked ledger of 80 hours"></svg>
   <div class="lab-panel i03-out" aria-live="polite"></div>
-  <p class="lab-note">Out-of-range input shows an error right away; it is never silently clipped into a normal-looking value. “Remove failures” only sets L to zero in the teaching ledger; it does not claim a real system can eliminate all failures. The rollback animation above uses a separate example, step 0→100→80→110, and is not forced to equal this hour ledger.</p>
+  <p class="lab-note">Out-of-range input shows an error. “Assume no failures” only sets L to zero; no real system is free of failures. The rollback animation above, step 0→100→80→110, is a separate example and doesn’t correspond to this ledger in hours.</p>
 </div>
 
-<div class="quiz" data-explain="No. The same stretch of work, 80→100, before and after the rollback leaves progress only once; counting both as net progress double-counts it. Work executed is 130, net progress only 110.">
-  <p class="quiz-q">Q03: Training stopped at 100 and went back to 80, then computed the same 20 steps again. Can both runs count as net progress?</p>
+<div class="quiz" data-explain="No. Steps 80→100 were computed twice but give progress only once, so counting both runs would double-count them. In total 130 steps were executed, and net progress is only 110.">
+  <p class="quiz-q">Q03: Training failed at step 100, went back to 80, and computed the same 20 steps again. Can both runs count as net progress?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="Both computations really happened, but the first one’s result was thrown away.">Yes, both computations really happened</button>
-    <button type="button" data-correct>No, that double-counts the same work before and after the rollback</button>
-    <button type="button" data-why="Recovery wait is indeed counted separately, but the issue is double counting, not whether the second run counts.">Only the first counts; the second is waste</button>
+    <button type="button" data-correct>No, that counts the same work twice</button>
+    <button type="button" data-why="It is the other way round: the first run of 80→100 was lost, and the second is the one that was kept.">Only the first counts; the second is waste</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
-<p class="next"><strong>What’s missing next?</strong> “Save more and you lose less progress” sounds simple, but saving itself takes time, which needs its own explanation.</p>
+<p class="next"><strong>What’s missing next?</strong> “Save more and you lose less progress” sounds simple, but saving takes time too. The next section covers that trade-off.</p>
 </section>
 
 <!-- C04 -->
 <section id="c04" class="kb-sub">
 <h3><span class="sec-no">C04</span>Why checkpoints should be frequent, but not too frequent</h3>
-<p class="oneline">In one sentence: balance the cost of saving against the cost of redoing work after a loss.</p>
-<p>Save often and a failure may mean less to redo; save too often and you may block training or compete for memory and I/O. <a class="term" href="#g-async">Async saving</a> can move part of the work into the background, but it is not guaranteed to be free.</p>
-<p>Google’s <a href="https://developers.googleblog.com/en/boost-training-goodput-how-continuous-checkpointing-optimizes-reliability-in-orbax-and-maxtext/">2026 article on Orbax and MaxText</a> describes continuous checkpointing: start the next async save only after the previous one finishes, and look at the effect on step time and save interval. It is an implementation strategy, not a general theorem that “every job should save as often as possible”.</p>
-<p><strong>When optimizing, start with three questions:</strong> how long does a save actually block right now? When a failure happens, how old is the last usable checkpoint? How long does it take from restoring state to useful execution again? Also make sure a checkpoint counts as a reliable recovery point only after it has been fully written and can be restored.</p>
+<p class="oneline">In one sentence: balance the cost of saving against the cost of redoing lost work.</p>
+<p>If you save often, a failure leaves less to redo. If you save too often, training keeps stopping to wait, or competes with the save for memory and I/O. <a class="term" href="#g-async">Async saving</a> can move part of the work into the background, but it still has a cost.</p>
+<p>Google’s <a href="https://developers.googleblog.com/en/boost-training-goodput-how-continuous-checkpointing-optimizes-reliability-in-orbax-and-maxtext/">2026 article on Orbax and MaxText</a> describes continuous checkpointing: as soon as one async save finishes, the next one starts. In the article’s test, the save interval became much shorter, and the average step time grew somewhat, mainly because data was copied from device to host more often. That is one strategy. It doesn’t mean that every job should save as often as possible.</p>
+<p><strong>When optimizing, start with three questions:</strong> How long does each save actually stop training? When a failure happens, how old is the last usable checkpoint? How long does it take to get from the start of recovery back to useful training? Also, a checkpoint is a reliable recovery point only after it has been fully written and you know it can be restored.</p>
 
 <h4 class="h-tbl">A math example just to explain the trade-off</h4>
-<p>Assume steady execution, with a synchronous save after every τ minutes of compute, each blocking for c minutes; failures follow a simple model with mean interval m (similar to <a class="term" href="#g-mtbf">MTBF</a>) and land roughly uniformly between two save points, so the average rollback is τ/2; recovery overhead is fixed and left out for now. A first-order approximation of the loss:</p>
+<p>Suppose training stops to save after every τ minutes of compute, and each save takes c minutes. A failure happens every m minutes on average (m is like <a class="term" href="#g-mtbf">MTBF</a>). It is about equally likely to land anywhere between two saves, so on average τ/2 minutes of work must be redone. Leave out the time that recovery itself takes for now.</p>
+<p>Let W be the average extra time paid per minute of compute. On the saving side, every τ minutes cost c minutes, which is c/τ. On the failure side, every m minutes lose τ/2 minutes, which is τ/(2m). Add the two:</p>
 <p class="formula"><var>W</var>(τ) ≈ c / τ + τ / (2m)</p>
-<p>The first term is the cost of saving, the second the cost of redoing work after failures. It is not a Google monitoring API formula, nor a rigorous, deployable failure model; it is only for understanding two pressures pulling in opposite directions. The approximation needs the save cost and interval to be small relative to the failure period, and 1 − W should not pose as an exact RG.</p>
-<p>As a teaching setup, take c = 1 minute and m = 200 minutes: at τ = 10, W ≈ 12.5%; at τ = 20, about 10%; at τ = 40, about 12.5%. The middle choice is better. This only compares within the given model and does not recommend a save interval for real training.</p>
+<p>The first term is the cost of saving, and it grows as τ gets smaller. The second is the cost of redoing work after failures, and it grows as τ gets larger. This is an approximation. It is accurate only when c is much smaller than τ and τ is much smaller than m. It isn’t a formula from Google’s monitoring API, and 1 − W is not a substitute for a measured RG.</p>
+<p>Take c = 1 minute and m = 200 minutes. At τ = 10, W ≈ 1/10 + 10/400 = 12.5%. At τ = 20, it is about 1/20 + 20/400 = 10%. At τ = 40, it is about 1/40 + 40/400 = 12.5%. The middle choice is best.</p>
+<p>You can also solve for the best τ directly. The derivative of W with respect to τ is −c/τ² + 1/(2m). Setting it to zero gives τ = √(2cm) = √(2 × 1 × 200) = 20 minutes. At that point the two terms are equal, 5% each. This is the answer inside this model, not a recommendation for real training.</p>
 
 <figure class="anim wide" id="A04" data-anim="A04">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A04-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A04-cap"><span class="fig-no">Animation A04 · 15 s</span>Saving too densely and too sparsely: three timelines at the same scale use τ = 10, 20 and 40. First the save frequency, then the potential rollback window at a failure, and finally the two losses added up: the denser the saves, the bigger the first term; the sparser, the bigger the second.<span class="flag">First-order teaching approximation · not a production recommendation</span></figcaption>
+  <figcaption id="A04-cap"><span class="fig-no">Animation A04 · 15 s</span>Saving too often and too rarely: three timelines at the same scale use τ = 10, 20 and 40. First you see how often each one saves, then how much a failure makes it redo on average, and finally the two losses added up. The more often you save, the bigger the first term; the less often, the bigger the second.<span class="flag">First-order teaching approximation · not a production recommendation</span></figcaption>
 </figure>
 
 <div class="lab" id="I04">
@@ -367,45 +369,46 @@
   </div>
   <div class="lab-panel i04-out" aria-live="polite"></div>
   <div class="table-wrap"><table class="data i04-table"><thead><tr><th>τ (min)</th><th>Save term c/τ</th><th>Rollback term τ/(2m)</th><th>W(τ)</th></tr></thead><tbody></tbody></table></div>
-  <p class="lab-note">W(τ) = c/τ + τ/(2m) assumes steady compute and failures landing roughly uniformly, and ignores recovery time and complex async behavior. It is not a Google API formula, and 1 − W is not an exactly measured RG. Don’t derive a production save period from it.</p>
+  <p class="lab-note">W(τ) = c/τ + τ/(2m) assumes steady compute and failures landing roughly uniformly, and ignores recovery time and complex async behavior. It is not a Google API formula, and 1 − W is not an exactly measured RG. Don’t use it directly to set a production save interval.</p>
 </div>
 
-<div class="quiz" data-explain="No. Async saving can hide part of the wait, but copying from device to host, memory use and contention for storage bandwidth can still cost something, and can even slow steps down.">
+<div class="quiz" data-explain="No. Async saving removes part of the wait, but data still has to be copied from device to host, which uses memory and competes for storage bandwidth. It can even slow the steps down.">
   <p class="quiz-q">Q04: Does an async checkpoint mean saving costs nothing?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="“In the background” doesn’t mean it uses no resources.">Yes, saving in the background doesn’t affect training</button>
-    <button type="button" data-correct>No, it hides part of the wait, but copying and resource contention still cost something</button>
+    <button type="button" data-correct>No, it removes part of the wait, but copying data and competing for resources still cost something</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
-<p class="next"><strong>What’s missing next?</strong> Even if no progress is ever lost, if each training step is slow on its own there is still a lot of room to optimize.</p>
+<p class="next"><strong>What’s missing next?</strong> Even if you never lose any progress, slow training steps still leave a lot of room to optimize.</p>
 </section>
 
 <!-- C05 -->
 <section id="c05" class="kb-sub">
 <h3><span class="sec-no">C05</span>Program Goodput: when it’s actually running, how to run faster</h3>
-<p class="oneline">In one sentence: bring the actual execution time of the same kept work closer to one shared ideal baseline.</p>
-<p>The first two layers deal with having resources and moving forward continuously; PG looks at the program itself. In the running example the kept work actually took 60 hours, while the ideal model says 30, so PG = 50%.</p>
-<p>Google’s 2024 post ties this layer to <a class="term" href="#g-mfu">MFU</a> / effective MFU. The 2025 paper’s definition goes further and takes the ratio of a workload’s ideal predicted time to its actual execution time. Different tools may differ in <a class="term" href="#g-flop">FLOPs</a>, precision, peak and timing window, so you can’t take any MFU reading and multiply it by SG and RG. (<a href="https://cloud.google.com/blog/products/ai-machine-learning/goodput-metric-as-measure-of-ml-productivity?hl=en">Google’s 2024 post</a>, <a href="https://arxiv.org/html/2502.06982v1">Google paper §4.3</a>)</p>
+<p class="oneline">In one sentence: for the same work, bring the actual time closer to the ideal time.</p>
+<p>The first two layers ask whether the resources are there and whether progress is kept. PG asks how fast the program itself runs. In the running example, the kept work actually took 60 hours and would take 30 at ideal speed, so PG = 50%.</p>
+<p>Where does the ideal time come from? The 2025 paper analyzes the program before the compiler optimizes anything and estimates how many <a class="term" href="#g-flop">FLOPs</a> (floating-point operations) it needs. The ideal time is how long the hardware would take to do them at peak speed. If a piece of work needs 100 TFLOPs and the hardware peaks at 100 TFLOPs per second, the ideal time is 1 second. If it actually takes 2 seconds, PG is 50%.</p>
+<p>Google’s 2024 post says this layer is also called <a class="term" href="#g-mfu">MFU</a> or effective MFU: training throughput as a fraction of the system’s peak throughput. The 2025 paper instead divides ideal time by actual execution time. Tools can differ in how they count FLOPs and in precision, peak and timing window, so you can’t take any MFU reading and multiply it by SG and RG. (<a href="https://cloud.google.com/blog/products/ai-machine-learning/goodput-metric-as-measure-of-ml-productivity?hl=en">Google’s 2024 post</a>, <a href="https://arxiv.org/html/2502.06982v1">Google paper §4.3</a>)</p>
 
 <h4 class="h-tbl">How do you optimize this layer?</h4>
 <div class="table-wrap"><table class="data">
-  <thead><tr><th>Program bottleneck</th><th>Possible optimization</th><th>Evidence you hope to see</th><th>Limits</th></tr></thead>
+  <thead><tr><th>Program bottleneck</th><th>Possible optimization</th><th>Evidence that it worked</th><th>Limits</th></tr></thead>
   <tbody>
     <tr><td>Lots of reading and writing of intermediate data</td><td><a class="term" href="#g-fusion">Fusion</a>, tiling, avoiding unnecessary data movement</td><td>Less memory traffic, faster steps for the same work</td><td>Bigger fusion isn’t always better</td></tr>
-    <tr><td>Communication exposed on the critical path</td><td>Interleave communication and computation that may legally overlap</td><td>Shorter communication waits</td><td>Must respect data dependencies</td></tr>
-    <tr><td>Unsuitable sharding or parallelism</td><td>Adjust data / tensor / pipeline parallelism and placement</td><td>Total step time drops, memory fits</td><td>Communication, bubbles, batch and quality move together</td></tr>
-    <tr><td>Kernel implementation doesn’t fit the hardware</td><td>Pick suitable <a class="term" href="#g-kernel">kernels</a>, compiler optimizations and data layouts</td><td>End-to-end speedup for the same task and precision</td><td>Can’t just report a local kernel speed</td></tr>
+    <tr><td>Communication on the critical path (the chain of operations that sets the total time)</td><td>Run communication and computation at the same time when neither depends on the other</td><td>Shorter communication waits</td><td>Operations with a data dependency can’t overlap</td></tr>
+    <tr><td>Unsuitable sharding or parallelism</td><td>Adjust data / tensor / pipeline parallelism and placement</td><td>Total step time drops, memory fits</td><td>Communication, idle gaps in the pipeline (bubbles), batch size and training quality affect each other</td></tr>
+    <tr><td>Kernel implementation doesn’t fit the hardware</td><td>Pick suitable <a class="term" href="#g-kernel">kernels</a>, compiler optimizations and data layouts</td><td>End-to-end speedup for the same task and precision</td><td>One faster kernel doesn’t guarantee a faster step</td></tr>
   </tbody>
 </table></div>
-<p><a href="https://arxiv.org/abs/2205.14135">FlashAttention (2022)</a> is a clear example: IO-aware tiling cuts accesses between <a class="term" href="#g-hbm">HBM</a> and on-chip memory, showing that “faster” doesn’t only come from computing more FLOPs. It is used here as an example of a PG-layer mechanism; it is not claimed to be a component of Google’s three-layer framework, and the paper’s speedup figures are not borrowed. When looking for bottlenecks, get evidence from a <a class="term" href="#g-profiling">profiling</a> timeline first; <a class="term" href="#g-roofline">Roofline</a> helps tell whether you are compute-bound or movement-bound (see C08).</p>
-<p><strong>Teaching example:</strong> in one step, 4 ms of compute and 3 ms of independent communication take 7 ms in series; if dependencies allow full overlap, ideally it is max(4, 3) = 4 ms. If the shared ideal work time is 2 ms, PG goes from 2/7 ≈ 28.57% to 2/4 = 50%. If overlap isn’t allowed, flipping a switch can’t make it 4 ms.</p>
+<p><a href="https://arxiv.org/abs/2205.14135">FlashAttention (2022)</a> is a clear example. It plans the attention computation around memory reads and writes (IO-aware) and splits it into tiles, which cuts traffic between <a class="term" href="#g-hbm">HBM</a> and on-chip memory. So a program can get faster by moving less data, not only by doing fewer FLOPs. I use it here only to illustrate the PG layer. It is not part of Google’s three-layer framework, and I don’t quote the paper’s speedup figures. When you look for bottlenecks, start with evidence from a <a class="term" href="#g-profiling">profiling</a> timeline. <a class="term" href="#g-roofline">Roofline</a> helps you tell whether compute or data movement is the limit (see C08).</p>
+<p><strong>Teaching example:</strong> one step has 4 ms of compute and 3 ms of communication. One after the other, they take 7 ms. If neither depends on the other and they can overlap fully, the step takes only max(4, 3) = 4 ms. Suppose the same work would ideally take 2 ms. PG then rises from 2/7 ≈ 28.57% to 2/4 = 50%. If the communication has to wait for the compute result, the two can’t overlap and the step still takes 7 ms.</p>
 
 <figure class="anim wide" id="A05" data-anim="A05">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A05-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A05-cap"><span class="fig-no">Animation A05 · 12 s</span>How communication and compute overlap: first, 4 ms of compute and 3 ms of communication run in series on a shared ms axis; after confirming the data in this example is independent, the communication block moves to run in parallel with compute, and the critical path drops from 7 ms to 4 ms. The ideal numerator of 2 ms never changes.<span class="flag">Teaching example</span></figcaption>
+  <figcaption id="A05-cap"><span class="fig-no">Animation A05 · 12 s</span>How communication and compute overlap: first, 4 ms of compute and 3 ms of communication run one after the other. Once we confirm that neither depends on the other, they run at the same time, and the critical path drops from 7 ms to 4 ms. The ideal time stays at 2 ms throughout.<span class="flag">Teaching example</span></figcaption>
 </figure>
 
 <div class="lab" id="I05">
@@ -413,31 +416,31 @@
   <label class="slider">Compute a <input type="range" min="2" max="8" step="0.5" value="4" class="i05-a" aria-label="Compute time a (milliseconds)"><output>4 ms</output></label>
   <label class="slider">Comm b <input type="range" min="1" max="6" step="0.5" value="3" class="i05-b" aria-label="Communication time b (milliseconds)"><output>3 ms</output></label>
   <div class="seg-ctl i05-mode" role="group" aria-label="Dependency">
-    <button type="button" data-v="ind" aria-pressed="true">Independent data, overlap allowed</button>
+    <button type="button" data-v="ind" aria-pressed="true">Neither depends on the other, overlap allowed</button>
     <button type="button" data-v="dep" aria-pressed="false">Communication depends on compute finishing</button>
   </div>
   <svg class="lab-viz i05-viz" viewBox="0 0 600 190" role="img" aria-label="Compute and communication lanes and the critical path"></svg>
   <div class="lab-panel i05-out" aria-live="polite"></div>
-  <p class="lab-note">The ideal numerator is fixed at 2 ms and only valid within this teaching scope: PG = 2 / t. With overlap allowed, t = max(a, b); when communication depends on the compute result it must wait for compute to finish, so t = a + b.</p>
+  <p class="lab-note">This lab assumes a fixed ideal time of 2 ms, so PG = 2 / t. With overlap allowed, t = max(a, b); when communication depends on the compute result it must wait for compute to finish, so t = a + b.</p>
 </div>
 
-<div class="quiz" data-explain="You can’t judge it that way. A busy-rate dropping may just mean work was rearranged or redundancy removed. Check useful work, a shared ideal numerator and end-to-end time, rather than chasing one busy-rate.">
-  <p class="quiz-q">Q05: After an optimization, one of the accelerator’s busy-rates drops, but the total step time for the same work is shorter. Does that mean the optimization failed?</p>
+<div class="quiz" data-explain="You can’t judge it that way. A lower busy rate may just mean that work was rearranged or that unnecessary computation was removed. For the same useful work and the same ideal time, look at how long it takes end to end.">
+  <p class="quiz-q">Q05: After an optimization, one of the accelerator’s busy rates drops, but a step doing the same work takes less time. Did the optimization fail?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
-    <button type="button" data-why="Busy-rate is not useful output; finishing the same work faster is exactly what PG wants.">Yes, a lower busy-rate is a step back</button>
-    <button type="button" data-correct>You can’t judge that way; look at useful work, a shared numerator and end-to-end time</button>
+    <button type="button" data-why="Busy rate is not useful output; finishing the same work faster is exactly what PG wants.">Yes, a lower busy rate is a step back</button>
+    <button type="button" data-correct>You can’t judge that way; look at how long the same useful work takes end to end</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
-<p class="next"><strong>What’s missing next?</strong> Every layer can be optimized, but they can also affect each other. How do you know where to act first?</p>
+<p class="next"><strong>What’s missing next?</strong> Every layer can be optimized, but the layers can also affect each other. Which one should you work on first?</p>
 </section>
 
 <!-- C06 -->
 <section id="c06" class="kb-sub">
 <h3><span class="sec-no">C06</span>After optimizing layer by layer, go back to the one shared ledger</h3>
-<p class="oneline">In one sentence: find the losses first, then estimate room for improvement, cost and interactions, and finally re-measure the whole.</p>
-<p>Take SG = 80%, RG = 75%, PG = 50%: the total MPG is 30%. Each change below is an independent teaching assumption:</p>
+<p class="oneline">In one sentence: find the losses, estimate the gain, the cost and the effect on other layers, then measure the total again.</p>
+<p>Take SG = 80%, RG = 75%, PG = 50%: the total MPG is 30%. Every row below starts from that 30% and changes only the factors it names:</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>Improvement</th><th class="num">New MPG</th><th class="num">Points added</th><th class="num">Relative gain</th></tr></thead>
   <tbody>
@@ -447,24 +450,25 @@
     <tr><td>All three reach 90%, 90%, 60%</td><td class="num">48.6%</td><td class="num">18.6</td><td class="num">62%</td></tr>
   </tbody>
 </table></div>
-<p>The “lowest factor” is worth investigating, but it doesn’t automatically give the best return. Raising PG from 50% to 60% may take a lot of engineering; a clear recovery bottleneck in RG may be easier to fix. Conversely, buying hot spares to raise one job’s SG may lower fleet capacity utilization or raise cost.</p>
-<p>Watch out for interactions across layers too. For example, after a kernel speedup, host-side data preparation that used to be hidden becomes the bottleneck; after more frequent checkpoints, rollback shrinks but steps slow down from resource contention. Then individual metrics may move in opposite directions, and you have to look at the total. These are directions for analysis, not fixed attributions you can decide without measuring.</p>
+<p>Take the first row: 0.9 × 0.75 × 0.5 = 33.75%, which is 3.75 percentage points above 30%. The relative gain is 3.75 ÷ 30 = 12.5%.</p>
+<p>The lowest factor is worth checking first, but it isn’t always the best value. Raising PG from 50% to 60% may take a lot of engineering, while a clear recovery bottleneck in RG may be easier to fix. Conversely, buying hot spares can raise one job’s SG, but the spares sit idle most of the time, which lowers fleet-wide utilization and costs money.</p>
+<p>Also watch for changes in one layer that affect another. Once a kernel gets faster, data preparation on the host (the CPU side), which used to be hidden, can become the bottleneck. If you save checkpoints more often, rollback shrinks, but steps may slow down as they compete for resources. Some metrics then go up while others go down, and only the total tells you whether you gained. You have to measure how big the effect is.</p>
 
 <figure class="anim wide" id="A06" data-anim="A06">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A06-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A06-cap"><span class="fig-no">Animation A06 · 12 s</span>Optimize one layer and see how the total ledger changes: changing only SG, only RG, only PG in turn moves the product from 30% to 33.75% or 36%; finally all three improve together to 48.6%. Only the factor being changed is highlighted at any moment. The interactions are assumptions, not system predictions.<span class="flag">Teaching example</span></figcaption>
+  <figcaption id="A06-cap"><span class="fig-no">Animation A06 · 12 s</span>Optimize one layer and see how the total ledger changes: changing only SG, only RG, only PG in turn moves the product from 30% to 33.75% or 36%; finally all three improve together to 48.6%. Only the factor being changed is highlighted. The animation assumes that the layers don’t affect each other, which may not hold in a real system.<span class="flag">Teaching example</span></figcaption>
 </figure>
 
 <p><strong>A suggested order of investigation:</strong></p>
 <ol>
   <li>Define the window, resource size, hardware type and what counts as useful work.</li>
-  <li>Line up events such as resources ready, training start, steps, checkpoint completion, failures and recovery.</li>
-  <li>Give each loss one exclusive category, never subtracting the same time twice; if existing tools categorize differently, convert the basis first.</li>
-  <li>Look at layer metrics grouped by hardware, job type or job size, so a change in the job mix doesn’t mislead you.</li>
-  <li>Pick one bottleneck with evidence, do a small before/after comparison, and recheck end-to-end time, cost and model quality.</li>
+  <li>Put events such as resources ready, training start, steps, checkpoint completion, failures and recovery on one timeline.</li>
+  <li>Put each loss in exactly one category, and never subtract the same time twice. If your tools use different categories, convert them to one set first.</li>
+  <li>Look at each layer’s metric grouped by hardware, job type or job size. Otherwise a change in the mix of jobs can make the total misleading.</li>
+  <li>Pick one bottleneck you have evidence for, run a small before-and-after comparison, and recheck end-to-end time, cost and model quality.</li>
 </ol>
-<p>Google’s <a href="https://docs.cloud.google.com/tpu/docs/goodput">official monitoring docs</a> separate orchestration-level from application-level observation, and specifically call some runtime readings a proxy. A proxy activity signal is not a full measurement of application events. <strong>A monitoring tool reporting a percentage called goodput doesn’t mean it has automatically measured all of SG × RG × PG.</strong></p>
+<p>Google’s <a href="https://docs.cloud.google.com/tpu/docs/goodput">official monitoring docs</a> separate two kinds of observation: one at the orchestration layer (the system that schedules and starts jobs, such as GKE) and one at the application layer (events the training program records itself). One orchestration-layer reading is called proxy runtime goodput. A proxy is a stand-in: it is estimated from system signals such as how busy the accelerator is, and it can’t see whether training kept its progress. <strong>A monitoring tool that reports a percentage called goodput hasn’t necessarily measured all of SG × RG × PG.</strong></p>
 
 <div class="lab" id="I06">
   <h4 class="lab-h"><span class="lab-no">Lab I06</span>Which improvement is worth doing first?<span class="flag">Teaching example</span></h4>
@@ -480,14 +484,14 @@
     <tbody></tbody>
   </table></div>
   <details class="i06-wall">
-    <summary>Expand: teaching conversion to wall-time with fixed ideal work</summary>
-    <p class="small">If the ideal work is fixed at 30 hours’ equivalent and the resource and speed model stays steady, then wall-time ≈ 30 / MPG. This is only a teaching conversion for a steady model, not a prediction for real training: real training is also affected by quality targets, job mix and non-stationary failures.</p>
+    <summary>Expand: how MPG converts to wall-time when the work is fixed</summary>
+    <p class="small">Wall-time is the time that actually passes from start to finish. If the work is fixed at 30 hours at ideal speed and nothing else changes, then wall-time ≈ 30 / MPG. For example, raising MPG from 30% to 36% cuts the time from 100 hours to about 83.3 hours. This is a simplified conversion. Real training also depends on quality targets, the mix of jobs and changes in the failure rate.</p>
     <div class="table-wrap"><table class="data i06-wtable"><thead><tr><th>Option</th><th class="num">MPG</th><th class="num">wall-time</th></tr></thead><tbody></tbody></table></div>
   </details>
-  <p class="lab-note">You fill in the cost column yourself (any relative unit); the page only computes “your cost ÷ points added” for your own comparison. It does not produce any combined score or performance-gain model.</p>
+  <p class="lab-note">You fill in the costs yourself, in any relative unit. The page only computes “your cost ÷ points added”, so that you can compare which improvement is the better value.</p>
 </div>
 
-<div class="quiz" data-explain="Say which one you mean: 30% → 36% is an increase of 6 percentage points, and the relative gain is 6/30 = 20%. Just saying “up 6%” makes people think it is a relative 6%.">
+<div class="quiz" data-explain="Say which one you mean: 30% → 36% is an increase of 6 percentage points, and the relative gain is 6/30 = 20%. If you just say “up 6%”, people may think it is a relative 6%.">
   <p class="quiz-q">Q06: MPG goes from 30% to 36%. Can you say it “improved by 6%”?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="6 is a difference in percentage points, not a relative ratio.">Yes, 36 − 30 = 6%</button>
@@ -502,26 +506,27 @@
 <!-- C07 -->
 <section id="c07" class="kb-sub">
 <h3><span class="sec-no">C07</span>Pollux talks about Goodput too: how is it different from Google’s?</h3>
-<p class="oneline">In one sentence: Google’s post mainly asks how well compute opportunity is used; Pollux also folds the statistical efficiency of each unit of data into training speed.</p>
+<p class="oneline">In one sentence: Google asks how well machine time is used; Pollux asks how fast training moves forward, including how much each unit of data contributes.</p>
 <p><a href="https://www.usenix.org/system/files/osdi21-qiao.pdf">Pollux (OSDI 2021), Definition 3.1</a> defines training Goodput as:</p>
 <p class="formula"><var>G</var><sub>t</sub> = Throughput × Relative statistical efficiency<sub>t</sub></p>
-<p>For example 1000 samples/s × 1 = 1000, versus 1600 samples/s × 0.5 = 800. The second configuration processes more data, but under the given efficiency estimate its effective training speed is lower. “Relative statistical efficiency” here is <a class="term" href="#g-stateff">statistical efficiency</a>.</p>
-<p>It is not in the same unit as this article’s MPG: one can express baseline-equivalent samples/s, the other is a ratio of ideal work to total opportunity. The “Program” in PG is also not another word for “statistical efficiency”.</p>
+<p>The second factor is relative <a class="term" href="#g-stateff">statistical efficiency</a>: how much training progress each unit of data gives, where 1 means the same as the baseline. At 0.5, you have to process twice as many samples for the same progress. It usually falls as the batch gets larger.</p>
+<p>For example, one configuration gives 1000 samples/s × 1 = 1000 and another gives 1600 samples/s × 0.5 = 800. The second processes more data per second, but each sample contributes only half as much, so its effective training speed is lower.</p>
+<p>Pollux’s Goodput and MPG have different units. Pollux’s result is a speed, in samples/s converted to the baseline. MPG is a ratio, ideal work over total opportunity. The “Program” in PG means the running program and has nothing to do with statistical efficiency.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>Problem</th><th>Google’s three-layer framework</th><th>Pollux’s statistical-efficiency view</th></tr></thead>
   <tbody>
-    <tr><td>Resources take a long time to come together</td><td>Investigated under SG</td><td>Affects actual completion and resource allocation, but isn’t purely sample efficiency</td></tr>
-    <tr><td>Failures lose progress</td><td>Investigated under RG</td><td>Sample throughput can’t stand in for net progress</td></tr>
-    <tr><td>Each step is faster for the same work</td><td>PG and related performance analysis</td><td>Affects throughput</td></tr>
-    <tr><td>Batch gets bigger, but reaching the same quality needs more samples</td><td>Needs a separate look at quality and sample efficiency</td><td>Exactly what statistical efficiency is about</td></tr>
+    <tr><td>Resources take a long time to come together</td><td>Counted in SG</td><td>Delays completion, but isn’t part of statistical efficiency</td></tr>
+    <tr><td>Failures lose progress</td><td>Counted in RG</td><td>Sample throughput may include redone samples, so it can’t stand in for net progress</td></tr>
+    <tr><td>Each step is faster for the same work</td><td>Counted in PG</td><td>Affects throughput</td></tr>
+    <tr><td>Batch gets bigger, but reaching the same quality needs more samples</td><td>Not covered by any layer; check quality and sample efficiency separately</td><td>Exactly what statistical efficiency measures</td></tr>
   </tbody>
 </table></div>
-<p>Real training needs both fewer system losses and a check that you reach the same quality faster (<a class="term" href="#g-ttt">time-to-target</a>). You can observe them together, but <strong>you can’t simply multiply two numbers that are both called Goodput</strong> unless you re-derive the units, windows and whether anything is counted twice. This section compares definitions; it doesn’t go into the Pollux scheduler, and it doesn’t bring Pollux’s noise-scale formula into the first three layers.</p>
+<p>In real training you need both: lower system losses, and evidence that you reach the same quality sooner (<a class="term" href="#g-ttt">time-to-target</a>). You can look at the two metrics side by side, but <strong>you can’t multiply them just because both are called Goodput</strong>. Their units differ, their time windows may differ, and the program’s speed would be counted twice. This section only compares definitions; it doesn’t go into Pollux’s scheduler or its noise-scale formula.</p>
 
 <figure class="anim wide" id="A07" data-anim="A07">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A07-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A07-cap"><span class="fig-no">Animation A07 · 10 s</span>One name, two lenses: on the left, the ratio chain “opportunity → resources → kept progress → ideal-equivalent work”, which ends in a percentage; on the right, the speed chain “samples/s × relative statistical efficiency”, which ends in equivalent samples/s. The two chains don’t join into a fourth multiplication gate.<span class="flag">Teaching example</span></figcaption>
+  <figcaption id="A07-cap"><span class="fig-no">Animation A07 · 10 s</span>One name, two lenses: on the left, the ratio chain “opportunity → resources → kept progress → ideal-equivalent work”, which ends in a percentage; on the right, the speed chain “samples/s × relative statistical efficiency”, which ends in equivalent samples/s. The two chains can’t be joined and multiplied.<span class="flag">Teaching example</span></figcaption>
 </figure>
 
 <div class="lab" id="I07">
@@ -531,8 +536,8 @@
     <button type="button" data-v="p" aria-pressed="false">1600 samples/s × 0.5 = 800</button>
     <button type="button" data-v="b" aria-pressed="false">Only “GPU busy 90%” reported</button>
   </div>
-  <div class="lab-panel i07-out" aria-live="polite"><p>Pick a case first, then decide which basis it belongs to.</p></div>
-  <p class="lab-note">This only classifies the basis; no real model or inference service is run.</p>
+  <div class="lab-panel i07-out" aria-live="polite"><p>Pick a case first, then decide which definition it uses.</p></div>
+  <p class="lab-note">This lab only practices telling the definitions apart; it doesn’t run a real model.</p>
 </div>
 
 <div class="quiz" data-explain="No. Program Goodput compares program execution with ideal performance (how fast the same work runs); statistical efficiency compares what each unit of data does for training (how much quality the same amount of data buys).">
@@ -551,48 +556,48 @@
 <p class="ext-tag">Extension · more metrics</p>
 <h3><span class="sec-no">C08</span>What each of the other metrics actually measures</h3>
 <p class="oneline">In one sentence: no single number can tell you resource use, execution speed, convergence and total cost all at once.</p>
-<p>So far Goodput has tied the three layers of loss together. Now zoom out: when observing a system, you usually need several complementary metrics, not one combined score that covers every question.</p>
+<p>So far Goodput has tied the three layers of loss together. But one combined score can’t answer every question, and to observe a real system you usually need several metrics side by side.</p>
 <h4 class="h-tbl">A map of metrics</h4>
 <div class="table-wrap"><table class="data">
-  <thead><tr><th>Category and metric</th><th>Question it answers</th><th>Unit or basic basis</th><th>What it misses on its own</th></tr></thead>
+  <thead><tr><th>Category and metric</th><th>Question it answers</th><th>Unit or definition</th><th>What it misses on its own</th></tr></thead>
   <tbody>
-    <tr><td>Allocation rate / occupancy</td><td>How many resources are held by jobs?</td><td>allocated chip-time / capacity chip-time</td><td>Doesn’t guarantee all workers are available together or doing useful work</td></tr>
-    <tr><td>Device duty cycle / busy rate</td><td>How active is the device in the sampling window?</td><td>% as defined by a specific counter</td><td>Active is not high FLOP output, let alone net progress</td></tr>
+    <tr><td>Allocation rate / occupancy</td><td>How many resources are held by jobs?</td><td>allocated chip-time / capacity chip-time</td><td>Doesn’t guarantee that all workers are available together, or that they are doing useful work</td></tr>
+    <tr><td>Device duty cycle / busy rate</td><td>How active is the device in the sampling window?</td><td>%; the exact meaning depends on the counter</td><td>Being active doesn’t mean high FLOP output, let alone net progress</td></tr>
     <tr><td>HBM use / peak memory</td><td>Is there enough memory to fit the configuration?</td><td>GB or % of capacity</td><td>Using more doesn’t mean faster; using less doesn’t guarantee high throughput</td></tr>
-    <tr><td>Memory / network bandwidth</td><td>How much data is being moved?</td><td>GB/s and the matching share of peak</td><td>Says nothing directly about compute efficiency or training quality</td></tr>
+    <tr><td>Memory / network bandwidth</td><td>How much data is moved per second?</td><td>GB/s, or share of peak</td><td>Says nothing directly about compute efficiency or training quality</td></tr>
     <tr><td>Throughput</td><td>How many samples or tokens per second?</td><td>samples/s, tokens/s</td><td>Statistical efficiency, rollback, quality and timing boundaries</td></tr>
     <tr><td>Step time</td><td>How long does one update or execution step take?</td><td>ms/step or s/update</td><td>Not directly comparable after the batch or step definition changes</td></tr>
-    <tr><td><a class="term" href="#g-scaling">Scaling efficiency</a></td><td>How much relative speedup do added resources give?</td><td>% with strong / weak scaling stated</td><td>Absolute speed, cost and final quality</td></tr>
-    <tr><td><a class="term" href="#g-hfu">HFU</a></td><td>How many FLOPs did the hardware actually execute?</td><td>Executed FLOPs / peak capacity</td><td>May count recomputation as busy too; don’t just chase it upward</td></tr>
-    <tr><td>MFU</td><td>How far is the output of necessary model compute from peak?</td><td>Necessary model FLOPs / peak capacity</td><td>Waiting outside the window, rollback, different FLOP and precision bases</td></tr>
-    <tr><td>Google MPG</td><td>How much ideal-equivalent output does the total opportunity yield after three layers?</td><td>% on one consistent chip-time basis</td><td>On its own, proves nothing about model quality or sample efficiency</td></tr>
-    <tr><td>Pollux Goodput</td><td>How fast is sample throughput once corrected for statistical efficiency?</td><td>Baseline-equivalent samples/s</td><td>Baseline, estimation error and full job cost</td></tr>
-    <tr><td>Time-to-target</td><td>How long to reach the same quality target?</td><td>Hours, with start and end defined</td><td>How many resources, how much energy and queueing it took</td></tr>
-    <tr><td>JCT and tail JCT</td><td>How long do users wait, and how slow are the slow jobs?</td><td>Time from submission to completion, plus p95/p99 etc.</td><td>Job size and workload mix affect comparisons</td></tr>
-    <tr><td>GPU-hours, cost-to-target</td><td>How many resources and how much money to reach the target?</td><td>GPU-h, currency</td><td>Different hardware, prices, spares and storage costs</td></tr>
-    <tr><td>Energy / carbon-to-target</td><td>How much electricity to reach the target, and how many emissions?</td><td>kWh, kgCO₂e</td><td>Measurement boundary, grid intensity, facility overhead and hardware manufacturing</td></tr>
+    <tr><td><a class="term" href="#g-scaling">Scaling efficiency</a></td><td>How much relative speedup do added resources give?</td><td>%; say whether it is strong or weak scaling (see below)</td><td>Absolute speed, cost and final quality</td></tr>
+    <tr><td><a class="term" href="#g-hfu">HFU</a></td><td>How many FLOPs did the hardware actually execute?</td><td>Executed FLOPs / peak capacity</td><td>Recomputation counts too, so higher isn’t always better</td></tr>
+    <tr><td>MFU</td><td>What share of the hardware peak goes to computation the model requires?</td><td>Required model FLOPs / peak capacity</td><td>Waiting outside the timing window, rollback, and differences in how FLOPs and precision are counted</td></tr>
+    <tr><td>Google MPG</td><td>After three layers of loss, how much of the total opportunity’s ideal output is left?</td><td>%, with numerator and denominator both in chip-time</td><td>Says nothing about model quality or sample efficiency</td></tr>
+    <tr><td>Pollux Goodput</td><td>How fast is throughput after adjusting for statistical efficiency?</td><td>samples/s converted to the baseline</td><td>Whether the baseline is right, estimation error, and the full cost of the job</td></tr>
+    <tr><td>Time-to-target</td><td>How long to reach the same quality target?</td><td>Hours, with start and end defined</td><td>How many resources, how much energy and how much queueing it took</td></tr>
+    <tr><td>JCT and tail JCT</td><td>How long do users wait, and how slow are the slow jobs?</td><td>Time from submission to completion; 95% of jobs finish within the p95 time, and likewise for p99</td><td>Job size and workload mix affect comparisons</td></tr>
+    <tr><td>GPU-hours, cost-to-target</td><td>How many resources and how much money did it take to reach the target?</td><td>GPU-h, currency</td><td>Different hardware, prices, spares and storage costs</td></tr>
+    <tr><td>Energy / carbon-to-target</td><td>How much electricity did it take to reach the target, and how much was emitted?</td><td>kWh, kgCO₂e</td><td>What is included in the measurement, grid carbon intensity, facility overhead and hardware manufacturing</td></tr>
   </tbody>
 </table></div>
-<p>This table is a teaching classification, not a unified industry standard. Write the specific counter, sampling period, peak precision and window into a report. For a one-off job, look first at results against the same target; drill down into resources, program and runtime when hunting for bottlenecks.</p>
+<p>I grouped the metrics this way for teaching; it is not an industry standard. In a report, state which counter you used, the sampling period, the precision behind the peak figure, and the time window. If you only care about the outcome of one training run, look first at whether it reached the target and what it cost. To find bottlenecks, go down into the resource, runtime and program layers.</p>
 
 <h4 class="h-tbl">Telling MFU and HFU apart</h4>
-<p><a href="https://arxiv.org/html/2204.02311v5">PaLM §4.1 and Appendix B</a> separate actual hardware computation from necessary model computation: extra recomputation can add actual FLOPs without being new model work. With the same precision, same hardware and same timing window, a simplified ledger helps:</p>
+<p><a href="https://arxiv.org/html/2204.02311v5">PaLM §4.1 and Appendix B</a> separate the computation the hardware actually executes from the computation the model requires. Extra recomputation adds executed FLOPs but isn’t new model work. With the same precision, hardware and timing window, this simplifies to:</p>
 <p class="formula"><var>MFU</var> = F<sub>model</sub> / (P<sub>peak</sub> · t),　<var>HFU</var> = F<sub>executed</sub> / (P<sub>peak</sub> · t)</p>
-<p>P<sub>peak</sub> is the total peak FLOP/s of all participating devices at the specified precision, and t is the measured time. F<sub>model</sub> excludes extra rematerialization; F<sub>executed</sub> counts what the hardware actually executed, or the matching estimate.</p>
-<p>Suppose the necessary work is 100 TFLOPs, extra recomputation is 50 TFLOPs, total peak is 100 TFLOP/s, and execution takes 2 seconds: MFU = 50%, HFU = 75%. With no extra recomputation but still 2 seconds of execution, both are 50%. <strong>A higher HFU alone does not prove the system is more efficient; conversely, recomputation can buy a better memory and throughput trade-off, so it can’t be called harmful across the board.</strong></p>
-<p class="callout"><a class="term" href="#g-remat">Rematerialization</a> here, also called activation checkpointing, means recomputing activations during the backward pass to save memory; it is <strong>not the same thing</strong> as the persistent checkpoints for failure recovery in C04, and the two can’t be counted as the same kind of loss.</p>
-<p>Roofline offers another diagnosis: performance may be bound by compute or by data movement, conceptually min(compute peak, bandwidth × arithmetic intensity). The <a href="https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.html">original Roofline technical report (2008)</a> is the basis for understanding that “low FLOP utilization isn’t necessarily the kernel’s compute alone to blame”. It is an upper-bound analysis model, not a guarantee of actual performance.</p>
-<p><strong>Scaling also needs a stated goal:</strong> for one fixed problem, if 1 GPU takes 12 hours and 4 GPUs take 4 hours, the strong-scaling speedup is 3 and the efficiency is 3/4 = 75%, while GPU-hours actually go from 12 to 16. Weak scaling grows the problem size or batch, so its ratio can’t pose as a speedup on the same problem; training quality also has to be matched separately.</p>
+<p>P<sub>peak</sub> is the total peak FLOP/s of all participating devices at the specified precision, and t is the measured time. F<sub>model</sub> counts only the FLOPs the model requires, without extra recomputation. F<sub>executed</sub> is the FLOPs the hardware actually executed, or an estimate of them.</p>
+<p>Suppose the required work is 100 TFLOPs, extra recomputation is 50 TFLOPs, total peak is 100 TFLOP/s, and execution takes 2 seconds. In 2 seconds the hardware can do at most 200 TFLOPs, so MFU = 100/200 = 50% and HFU = 150/200 = 75%. With no extra recomputation but still 2 seconds of execution, both are 50%. <strong>So a higher HFU alone doesn’t prove that the system is more efficient. Recomputation isn’t always bad, either.</strong> It frees memory for a larger batch, which can raise throughput. PaLM’s training used it that way.</p>
+<p class="callout"><a class="term" href="#g-remat">Rematerialization</a> is the recomputation described above. It is also called activation checkpointing: to save memory, activations (intermediate results of the forward pass) are computed again during the backward pass. It is <strong>not the same thing</strong> as the saved checkpoints for failure recovery in C04, and the two can’t be counted as the same kind of loss. Recomputation makes steps longer, so it shows up in PG. Work redone after a failure counts in RG.</p>
+<p>Roofline gives another diagnosis. Performance can be limited by compute or by data movement, so the ceiling is min(compute peak, bandwidth × operational intensity). Operational intensity is the number of operations done per byte of data moved. For example, take a peak of 100 TFLOP/s and a bandwidth of 2 TB/s. A kernel that does 10 operations per byte has a ceiling of min(100, 2 × 10) = 20 TFLOP/s, so data movement is the bottleneck, not compute. Low FLOP utilization therefore doesn’t always mean that the kernel computes slowly. Roofline gives an upper bound and doesn’t promise that you will reach it. For details, see the <a href="https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.html">original Roofline technical report (2008)</a>.</p>
+<p><strong>With scaling, say what you are comparing.</strong> Strong scaling keeps the problem fixed and adds machines. If 1 GPU takes 12 hours and 4 GPUs take 4 hours, the speedup is 12/4 = 3 and the efficiency is 3/4 = 75%, while GPU-hours go up from 12 to 16. Weak scaling grows the problem size or batch along with the machines, so its ratio can’t be read as a speedup on the same problem. In both cases, check separately that the training quality matches.</p>
 
 <figure class="anim wide" id="A08" data-anim="A08">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A08-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A08-cap"><span class="fig-no">Animation A08 · 12 s</span>Why higher HFU isn’t necessarily faster: capacity box = peak × time. The necessary 100 TFLOPs stay the same, extra recomputation grows from 0 to 50, 2 seconds stay the same, HFU rises from 50% to 75% and MFU stays at 50%; finally it switches to a different preset with no extra work and 1.6 seconds, where both are 62.5%.<span class="flag">Independent teaching configurations · not a performance prediction for recomputation strategies</span></figcaption>
+  <figcaption id="A08-cap"><span class="fig-no">Animation A08 · 12 s</span>Why higher HFU isn’t necessarily faster: capacity box = peak × time. The required work stays at 100 TFLOPs and the time at 2 seconds. As extra recomputation grows from 0 to 50, HFU rises from 50% to 75% while MFU stays at 50%. The last example has no extra work and takes 1.6 seconds, so both are 62.5%.<span class="flag">Separate teaching configurations · not a prediction of what recomputation does</span></figcaption>
 </figure>
 
 <div class="lab" id="I08">
   <h4 class="lab-h"><span class="lab-no">Lab I08</span>Pick the right numerator for each metric<span class="flag">Teaching example</span></h4>
-  <p class="small">Total peak 100 TFLOP/s and necessary work F<sub>model</sub> = 100 TFLOPs are fixed; F<sub>executed</sub> = 100 + extra recomputation.</p>
+  <p class="small">Total peak 100 TFLOP/s and required work F<sub>model</sub> = 100 TFLOPs are fixed; F<sub>executed</sub> = 100 + extra recomputation.</p>
   <div class="seg-ctl i08-sel" role="group" aria-label="Execution configuration">
     <button type="button" data-v="0" aria-pressed="true">A: extra 0, 2 s</button>
     <button type="button" data-v="1" aria-pressed="false">B: extra 50, 2 s</button>
@@ -604,49 +609,49 @@
   </div>
   <svg class="lab-viz i08-viz" viewBox="0 0 600 120" role="img" aria-label="Capacity box and numerators"></svg>
   <div class="lab-panel i08-out" aria-live="polite"></div>
-  <p class="lab-note">The three are independent measurement examples; they don’t prove that extra recomputation is always good or bad, and no combined score is produced.</p>
+  <p class="lab-note">The three are separate examples. They don’t show that recomputation is always good or always bad.</p>
 </div>
 
-<div class="quiz" data-explain="No. A failure rollback is lost progress that must be redone (Runtime’s ledger); activation rematerialization is an execution strategy to save memory (it affects the HFU numerator and step time). Define useful work, the FLOP numerator and the window separately, so nothing is counted twice.">
-  <p class="quiz-q">Q08: Redoing work after a failure rollback and activation rematerialization are both called checkpoint. Should they be subtracted twice on the same FLOP basis?</p>
+<div class="quiz" data-explain="No. A failure rollback loses progress that must be redone, which counts in RG. Activation rematerialization is a way of executing that saves memory; it affects the HFU numerator and the step time. Keep the two apart so that the same computation isn’t subtracted twice.">
+  <p class="quiz-q">Q08: Failure recovery uses checkpoints, and activation rematerialization is also called activation checkpointing. Can the extra computation from both be subtracted as the same kind of loss?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
-    <button type="button" data-why="The same name doesn’t mean the same thing being measured.">Yes, both are called checkpoint, so subtract them as one kind of loss</button>
-    <button type="button" data-correct>No, the first is lost and redone progress, the second an execution strategy; define them separately</button>
+    <button type="button" data-why="A similar name doesn’t mean that the same thing is being measured.">Yes, both names contain “checkpoint”, so subtract them as one kind of loss</button>
+    <button type="button" data-correct>No, the first is lost progress that must be redone, the second a way to save memory; count them separately</button>
   </div>
   <div class="quiz-fb" hidden aria-live="polite" tabindex="-1"></div>
   <button type="button" class="link-btn quiz-retry" hidden>Try again</button>
 </div>
-<p class="next"><strong>What’s missing next?</strong> The more metrics you know, the more you need one clear question to anchor comparisons: did you reach the same target, and what did it cost?</p>
+<p class="next"><strong>What’s missing next?</strong> The more metrics you have, the more you need to ask one question before comparing them: did each option reach the same target, and what did it cost?</p>
 </section>
 
 <!-- C09 -->
 <section id="c09" class="kb-sub ext">
 <p class="ext-tag">Extension · results and costs</p>
 <h3><span class="sec-no">C09</span>The final comparison comes back to time, cost and energy for the same target</h3>
-<p class="oneline">In one sentence: first confirm the result meets the bar, then ask which option is faster, cheaper or more energy-efficient.</p>
-<p><a href="https://arxiv.org/html/1910.01500v3">MLPerf Training Benchmark (2019 preprint, MLSys 2020) §3.2</a> evaluates training by the time to reach a specified quality target, and stresses training randomness and comparable quality. This avoids treating “processing more data per second” alone as doing the job better.</p>
-<p>But your own experiments can’t automatically call themselves MLPerf-compliant. You also have to say where training timing starts, whether initialization and evaluation are included, whether failure recovery counts, and whether queueing is included; a run that didn’t reach the target can’t use its final stop time as time-to-target. Multiple runs should report their spread, not just the best one.</p>
-<p>A teaching comparison under one fixed quality target:</p>
+<p class="oneline">In one sentence: first confirm the result meets the bar, then ask which plan is faster, cheaper or more energy-efficient.</p>
+<p><a href="https://arxiv.org/html/1910.01500v3">MLPerf Training Benchmark (2019 preprint, MLSys 2020) §3.2</a> measures how long training takes to reach a specified quality target. It also discusses random variation between runs and whether quality is comparable. Compared this way, “processes more data per second” is not mistaken for “trains better”.</p>
+<p>In your own experiments, say where the timing starts and whether it includes initialization, evaluation, failure recovery and queueing. If a run didn’t reach the target, the time it stopped is not its time-to-target. If you ran it several times, report the spread, not just the best run. Borrowing the idea doesn’t make an experiment MLPerf-compliant.</p>
+<p>The three plans below share one quality target:</p>
 <div class="table-wrap"><table class="data">
-  <thead><tr><th>Option</th><th>Reached target?</th><th class="num">GPUs</th><th class="num">Training execution time</th><th class="num">Queue</th><th class="num"><a class="term" href="#g-gpuh">GPU-hours</a></th><th class="num">Total average IT power</th></tr></thead>
+  <thead><tr><th>Plan</th><th>Reached target?</th><th class="num">GPUs</th><th class="num">Training execution time</th><th class="num">Queue</th><th class="num"><a class="term" href="#g-gpuh">GPU-hours</a></th><th class="num">Total average IT power</th></tr></thead>
   <tbody>
     <tr><td>A</td><td>Yes</td><td class="num">4</td><td class="num">8 h</td><td class="num">1 h</td><td class="num">32</td><td class="num">4 kW</td></tr>
     <tr><td>B</td><td>Yes</td><td class="num">8</td><td class="num">5 h</td><td class="num">2 h</td><td class="num">40</td><td class="num">7 kW</td></tr>
     <tr><td>C</td><td>No</td><td class="num">8</td><td class="num">Stopped after 4 h</td><td class="num">0 h</td><td class="num">32</td><td class="num">7 kW</td></tr>
   </tbody>
 </table></div>
-<p>B’s execution time is shorter, and its <a class="term" href="#g-jct">JCT</a> of 7 h also beats A’s 9 h; but B used more GPU-hours. C can’t be picked as fastest to the target just because it stopped at 4 h.</p>
-<p>At an illustrative rental price of 2 currency units per GPU-hour, counting execution resources only, A costs 64 and B costs 80; this is not a cloud quote and doesn’t include storage, network, reservations or hot spares. If the GPU types differ, GPU-hours alone can’t represent equivalent compute or equivalent <a class="term" href="#g-cost">cost</a> either.</p>
-<p><strong>Keep time, energy and carbon separate.</strong> Assume the power above covers all IT equipment during execution, queueing consumption isn’t counted, and every option uses the same <a class="term" href="#g-pue">PUE</a> = 1.2:</p>
+<p>B’s execution time is shorter. Its <a class="term" href="#g-jct">JCT</a> of 2 + 5 = 7 h also beats A’s 1 + 8 = 9 h, but B used more GPU-hours. C ran for only 4 h because it stopped early. It never reached the target, so it can’t count as the fastest.</p>
+<p>Suppose a GPU-hour rents for 2 currency units and we count only the GPUs during execution. A costs 32 × 2 = 64 and B costs 40 × 2 = 80. The price is made up for the example. It is not a cloud quote, and it leaves out storage, network, reservations and hot spares. If the GPU types differ, you can’t compare compute or <a class="term" href="#g-cost">cost</a> by GPU-hours alone.</p>
+<p><strong>Keep time, energy and carbon separate.</strong> Assume the power in the table covers all IT equipment during execution, and ignore the power used while queueing. Every plan has a <a class="term" href="#g-pue">PUE</a> of 1.2, which means that the whole data center uses 1.2 times the energy of its IT equipment:</p>
 <p class="formula">E<sub>IT</sub> = ∫ P<sub>IT</sub>(t) dt,　E<sub>facility</sub> = PUE × E<sub>IT</sub>,　CO₂e ≈ E<sub>facility</sub> × CI</p>
-<p>In the constant-average-power teaching model, A uses 32 kWh of IT energy and 38.4 kWh of facility energy; B uses 35 kWh and 42 kWh. With <a class="term" href="#g-ci">CI</a> = 0.4 kgCO₂e/kWh, that is 15.36 and 16.8 kgCO₂e. CI is an explicitly given illustrative grid carbon intensity, not a measurement for any location.</p>
-<p><a href="https://arxiv.org/abs/2104.10350">Carbon Emissions and Large Neural Network Training (2021)</a> stresses that hardware, facilities and the location of the power supply all affect training energy and emissions. So “trains faster”, “uses less energy” and “emits less carbon” can’t stand in for each other. When using a meter reading that already includes facility overhead, don’t multiply by PUE again; only operational electricity emissions are counted here, not full life-cycle items such as equipment manufacturing.</p>
-<p><strong>What should you actually report?</strong> A clear minimal report can list together: the target quality and whether it was reached, the workload and hardware configuration, time-to-target with its start and end points, resource time and cost scope, the available SG/RG/PG breakdown, and the necessary throughput and MFU basis. When energy efficiency matters, add the energy boundary and grid carbon intensity; don’t use TDP as actual energy use.</p>
+<p>With constant power, the integral is just power × time. A uses 4 kW × 8 h = 32 kWh of IT energy and 32 × 1.2 = 38.4 kWh of facility energy. B uses 7 kW × 5 h = 35 kWh and 42 kWh. With <a class="term" href="#g-ci">CI</a> (carbon intensity) = 0.4 kgCO₂e/kWh, the emissions are 15.36 and 16.8 kgCO₂e. That CI is a number picked for the example, not a measurement for any location.</p>
+<p><a href="https://arxiv.org/abs/2104.10350">Carbon Emissions and Large Neural Network Training (2021)</a> stresses that the hardware, the facility and where the electricity comes from all affect training energy and emissions. So “trains faster”, “uses less energy” and “emits less carbon” are three separate claims. If a meter reading already includes facility overhead, don’t multiply by PUE again. The numbers here cover only emissions from the electricity used in operation, not from manufacturing the equipment.</p>
+<p><strong>What should you actually report?</strong> A short but clear report lists the target quality and whether it was reached, the workload and hardware configuration, time-to-target with its start and end points, GPU-hours and what the cost includes, whichever of SG, RG and PG you can measure, and throughput and MFU, with a note on how MFU was computed. If you discuss energy efficiency, add what the energy figure covers and the grid carbon intensity. Don’t use TDP (a chip’s thermal design power) in place of measured energy.</p>
 
 <figure class="anim wide" id="A09" data-anim="A09">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A09-cap"></svg></div>
   <div class="anim-controls"></div>
-  <figcaption id="A09-cap"><span class="fig-no">Animation A09 · 15 s</span>Same target, different winners: three options queue and execute from submission; A and B reach the target, while C stops after 4 hours without reaching it. Then A and B are compared by execution time, GPU-hours and facility energy: B is faster, while A is cheaper and uses less energy under the given conditions. No overall champion is named, and no made-up loss curve is drawn.<span class="flag">Teaching example</span></figcaption>
+  <figcaption id="A09-cap"><span class="fig-no">Animation A09 · 15 s</span>Same target, different winners: three plans are submitted, wait in the queue and then run. A and B reach the target, while C stops after 4 hours without reaching it. Then A and B are compared by execution time, GPU-hours and facility energy. B is faster, while A uses fewer GPU-hours and less energy. No plan wins on everything.<span class="flag">Teaching example</span></figcaption>
 </figure>
 
 <div class="lab" id="I09">
@@ -665,10 +670,10 @@
   </div>
   <div class="table-wrap"><table class="data i09-table"><thead></thead><tbody></tbody></table></div>
   <div class="lab-panel i09-out" aria-live="polite"></div>
-  <p class="lab-note">Price is a uniform illustrative 2 currency units / GPU-hour, execution only; power covers all IT equipment during execution, queueing energy isn’t counted, PUE = 1.2; only operational electricity emissions are counted, not equipment manufacturing. C is always marked “target not reached” and never takes part in the time-to-target comparison.</p>
+  <p class="lab-note">The price is 2 currency units per GPU-hour for every plan, execution only. Power covers all IT equipment during execution, energy used while queueing isn’t counted, and PUE = 1.2. Emissions cover only the electricity used in operation, not equipment manufacturing. C missed the target, so it is left out of the comparison.</p>
 </div>
 
-<div class="quiz" data-explain="Not necessarily. You also need total power, participating devices, facility overhead and the measurement scope. In the example B runs 3 hours less than A, but its IT energy is 35 kWh > 32 kWh: B is faster but uses more electricity.">
+<div class="quiz" data-explain="Not necessarily. You also need total power, participating devices, facility overhead and the measurement scope. In the example B runs 3 hours less than A, but it uses 35 kWh of IT energy against A’s 32 kWh. B is faster but uses more electricity.">
   <p class="quiz-q">Q09: B trains 3 hours less than A. Is it necessarily more energy-efficient?</p>
   <div class="quiz-opts" role="group" aria-label="Options">
     <button type="button" data-why="Shorter time, but more devices running at once and higher power.">Yes, shorter time always means less electricity</button>
@@ -686,20 +691,20 @@
 <div class="table-wrap"><table class="data">
   <thead><tr><th>Layer</th><th>Check first</th><th>Typical actions</th><th>Don’t look only at</th></tr></thead>
   <tbody>
-    <tr><th>SG</th><td>Time when all workers are ready together; gaps in resources and topology</td><td>Gang scheduling, placement, reservations and hot spares</td><td>Single-node allocation rate</td></tr>
-    <tr><th>RG</th><td>Blocking, recovery, checkpoint completion and rollback</td><td>Data prefetching, preparation caches, save and restore optimization</td><td>A raw step count that only ever goes up</td></tr>
-    <tr><th>PG</th><td>Critical path, memory and communication time for the same work</td><td>Kernels / compilation, IO optimization, legal overlap, parallelism strategy</td><td>A local busy-rate or a single-kernel speedup</td></tr>
+    <tr><th>SG</th><td>Time when all workers are ready together, which resources are missing, whether the topology fits</td><td>Gang scheduling, placement, reservations and hot spares</td><td>Single-node allocation rate</td></tr>
+    <tr><th>RG</th><td>Blocking, recovery, checkpoint completion and rollback</td><td>Data prefetching, compilation caches, faster save and restore</td><td>A raw step count that only ever goes up</td></tr>
+    <tr><th>PG</th><td>Critical path, memory and communication time for the same work</td><td>Better kernels and compilation, less data movement, overlapping independent operations, a different parallelism strategy</td><td>One busy rate or a single-kernel speedup</td></tr>
     <tr><th>Validating training results</th><td>Same quality, total time, cost</td><td>Controlled experiments and statistical-efficiency checks</td><td>Any one good-looking percentage</td></tr>
   </tbody>
 </table></div>
-<p class="keyline">First get the machines all there, then make progress stick, then make the program fast; finally check whether you trained to the same target faster and cheaper.</p>
+<p class="keyline">First get all the machines in place, then keep the progress, then make the program fast. Last, check whether you trained to the same target faster and cheaper.</p>
 </section>
 
 <!-- ============ 6 BOUNDARIES ============ -->
 <section id="s6" class="kb-sec">
 <h2><span class="sec-no">6</span>Teaching boundaries and index</h2>
 <h3 class="h-plain">Data and research boundaries</h3>
-<p>The running ledger is a fixed-size teaching model. I04 is a first-order loss model with explicit assumptions; I05 only allows overlap when the dependency conditions are met. Every improvement size comes from the examples, not from paper experiments. This article did not run a Google cluster, Pollux, MaxText or Orbax, and does not claim to reproduce production gains. All math in the animations and labs runs in your browser at full precision and is only rounded for display.</p>
+<p>The ledger used throughout assumes a fixed amount of resources. I04 is an approximate model with its assumptions stated. In I05, only operations that don’t depend on each other can overlap. I chose the size of every improvement for the examples; none comes from a paper’s experiments. I did not run experiments on a Google cluster, and I did not run Pollux, MaxText or Orbax, so these numbers say nothing about gains in production. All math in the animations and labs runs in your browser at full precision and is rounded only for display.</p>
 <h3 class="h-plain">Page and interaction index</h3>
 <div class="table-wrap"><table class="data idx">
   <thead><tr><th>Concept</th><th>Animation</th><th>Lab</th><th>Check</th></tr></thead>
@@ -711,9 +716,9 @@
     <tr><td><a href="#c04">C04 Checkpoint</a></td><td><a href="#A04">A04 Save frequency trade-off</a></td><td><a href="#I04">I04 Two kinds of loss</a></td><td>Q04</td></tr>
     <tr><td><a href="#c05">C05 Program</a></td><td><a href="#A05">A05 Scheduling comm and compute</a></td><td><a href="#I05">I05 Dependency and overlap</a></td><td>Q05</td></tr>
     <tr><td><a href="#c06">C06 Joint optimization</a></td><td><a href="#A06">A06 One factor vs the total</a></td><td><a href="#I06">I06 Comparing options</a></td><td>Q06</td></tr>
-    <tr><td><a href="#c07">C07 Definitions compared</a></td><td><a href="#A07">A07 Two lenses</a></td><td><a href="#I07">I07 Which basis?</a></td><td>Q07</td></tr>
+    <tr><td><a href="#c07">C07 Definitions compared</a></td><td><a href="#A07">A07 Two lenses</a></td><td><a href="#I07">I07 Which definition?</a></td><td>Q07</td></tr>
     <tr><td><a href="#c08">C08 Metric map</a></td><td><a href="#A08">A08 MFU and HFU numerators</a></td><td><a href="#I08">I08 Three execution configs</a></td><td>Q08</td></tr>
-    <tr><td><a href="#c09">C09 Results and costs</a></td><td><a href="#A09">A09 Different optimization goals</a></td><td><a href="#I09">I09 Goal comparer</a></td><td>Q09</td></tr>
+    <tr><td><a href="#c09">C09 Results and costs</a></td><td><a href="#A09">A09 Different optimization goals</a></td><td><a href="#I09">I09 Compare by goal</a></td><td>Q09</td></tr>
   </tbody>
 </table></div>
 <p class="small">Each animation plays once, silently, when it scrolls into view and stops on a keyframe; you can pause, replay, scrub, change the speed, or step through keyframes with ‹ ›. When the system’s “reduce motion” setting is on, animations show the final keyframe directly and don’t autoplay.</p>
@@ -725,37 +730,37 @@
 <div class="table-wrap"><table class="data refs">
   <thead><tr><th>ID</th><th>Source and version</th><th>Why it was chosen</th><th>What it supports, and limits</th></tr></thead>
   <tbody>
-    <tr id="S01"><th>S01</th><td><a href="https://cloud.google.com/blog/products/ai-machine-learning/goodput-metric-as-measure-of-ml-productivity?hl=en">Google: Introducing ML Productivity Goodput, blog, 2024-04-10</a></td><td>This article’s primary source</td><td>Three-layer definition, intuition for training efficiency, original optimization directions. This article does not claim it is the first historical use of the word goodput</td></tr>
-    <tr id="S02"><th>S02</th><td><a href="https://arxiv.org/html/2502.06982v1">Machine Learning Fleet Efficiency, arXiv:2502.06982v1, 2025</a></td><td>Research that expands Google’s framework</td><td>Measurement relationships in §4.3, layered analysis in §5; its internal fleet experience is not a guarantee of gains for every cluster</td></tr>
-    <tr id="S03"><th>S03</th><td><a href="https://docs.cloud.google.com/tpu/docs/goodput">Google Goodput monitoring docs</a></td><td>Ties observability to implementation</td><td>Orchestration- and application-level monitoring, badput categories; the docs may change, and this article provides no production API deployment script</td></tr>
-    <tr id="S04"><th>S04</th><td><a href="https://developers.googleblog.com/en/boost-training-goodput-how-continuous-checkpointing-optimizes-reliability-in-orbax-and-maxtext/">Google: Continuous checkpointing in Orbax and MaxText, 2026-03-31</a></td><td>Explains real trade-offs in Runtime optimization</td><td>Async save strategy and overhead; its experiment charts are not borrowed as data here</td></tr>
+    <tr id="S01"><th>S01</th><td><a href="https://cloud.google.com/blog/products/ai-machine-learning/goodput-metric-as-measure-of-ml-productivity?hl=en">Google: Introducing ML Productivity Goodput, blog, 2024-04-10</a></td><td>This article’s primary source</td><td>The three-layer definition, an intuitive account of training efficiency, the original optimization advice. The word goodput was in use before this post, for example in Pollux (2021)</td></tr>
+    <tr id="S02"><th>S02</th><td><a href="https://arxiv.org/html/2502.06982v1">Machine Learning Fleet Efficiency, arXiv:2502.06982v1, 2025</a></td><td>Research that develops Google’s framework further</td><td>Measurement relationships in §4.3, layered analysis in §5; its gains come from Google’s own fleet, and other clusters may not see them</td></tr>
+    <tr id="S03"><th>S03</th><td><a href="https://docs.cloud.google.com/tpu/docs/goodput">Google Goodput monitoring docs</a></td><td>Shows how monitoring works in practice</td><td>Orchestration- and application-level monitoring, badput categories; the docs may change, and this article includes no deployment script</td></tr>
+    <tr id="S04"><th>S04</th><td><a href="https://developers.googleblog.com/en/boost-training-goodput-how-continuous-checkpointing-optimizes-reliability-in-orbax-and-maxtext/">Google: Continuous checkpointing in Orbax and MaxText, 2026-03-31</a></td><td>Explains real trade-offs in Runtime optimization</td><td>Async save strategy and overhead; the numbers in this article don’t come from its experiments</td></tr>
     <tr id="S05"><th>S05</th><td><a href="https://research.google/pubs/large-scale-cluster-management-at-google-with-borg/">Borg, EuroSys 2015, Google paper page</a></td><td>Classic background on scheduling and resource management</td><td>Admission, placement, resource management; not the source of this article’s three-layer formula</td></tr>
-    <tr id="S06"><th>S06</th><td><a href="https://arxiv.org/abs/2203.12533">Pathways, MLSys 2022</a></td><td>Mechanism background on async execution and coordination overhead</td><td>Async dataflow organization; does not claim its paper’s utilization equals MPG</td></tr>
-    <tr id="S07"><th>S07</th><td><a href="https://arxiv.org/abs/2205.14135v2">FlashAttention, 2022, arXiv v2</a></td><td>A concrete example of Program-layer IO optimization</td><td>Fewer HBM accesses and the tiling idea; no speedup promise for this job</td></tr>
+    <tr id="S06"><th>S06</th><td><a href="https://arxiv.org/abs/2203.12533">Pathways, MLSys 2022</a></td><td>Mechanism background on async execution and coordination overhead</td><td>How async dataflow is organized; the utilization in the paper is not MPG</td></tr>
+    <tr id="S07"><th>S07</th><td><a href="https://arxiv.org/abs/2205.14135v2">FlashAttention, 2022, arXiv v2</a></td><td>A concrete example of Program-layer IO optimization</td><td>Fewer HBM accesses and the tiling idea; no promise that your job will speed up</td></tr>
     <tr id="S08"><th>S08</th><td><a href="https://www.usenix.org/system/files/osdi21-qiao.pdf">Pollux, OSDI 2021</a></td><td>Comparison of definitions, to avoid mixing concepts</td><td>Definition 3.1, throughput times statistical efficiency; not a fourth Google layer</td></tr>
-    <tr id="S09"><th>S09</th><td><a href="https://arxiv.org/html/2204.02311v5">PaLM, 2022, arXiv v5</a></td><td>Original basis for the MFU/HFU definitions</td><td>§4.1 and Appendix B; this article does not compare paper utilization numbers across precisions or hardware</td></tr>
-    <tr id="S10"><th>S10</th><td><a href="https://arxiv.org/html/1910.01500v3">MLPerf Training Benchmark, 2019 preprint / MLSys 2020, arXiv v3</a></td><td>Explains timing training to the same quality target</td><td>Evaluation principles in §3.2; this article’s teaching examples don’t claim to be MLPerf-compliant results</td></tr>
+    <tr id="S09"><th>S09</th><td><a href="https://arxiv.org/html/2204.02311v5">PaLM, 2022, arXiv v5</a></td><td>Original basis for the MFU/HFU definitions</td><td>§4.1 and Appendix B; utilization can’t be compared directly across precisions or hardware, so this article doesn’t compare it</td></tr>
+    <tr id="S10"><th>S10</th><td><a href="https://arxiv.org/html/1910.01500v3">MLPerf Training Benchmark, 2019 preprint / MLSys 2020, arXiv v3</a></td><td>Explains timing training to the same quality target</td><td>Evaluation principles in §3.2; the examples in this article are not MLPerf-compliant results</td></tr>
     <tr id="S11"><th>S11</th><td><a href="https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.html">Roofline, original 2008 technical report</a></td><td>Classic diagnostic background on compute and bandwidth limits</td><td>A performance upper-bound model, not a directly measured Goodput</td></tr>
     <tr id="S12"><th>S12</th><td><a href="https://arxiv.org/abs/2104.10350v3">Carbon Emissions and Large Neural Network Training, 2021, arXiv v3</a></td><td>Extends efficiency to energy and emissions boundaries</td><td>Operational energy and grid environment; this article does not estimate real company emissions or hardware manufacturing footprint</td></tr>
   </tbody>
 </table></div>
-<p>These sources were chosen for the definition backbone, measurement rigor, each layer’s mechanisms and the boundaries that are easy to confuse. Citation counts weren’t checked, so there is no citation ranking, and a blog post date is never written up as a paper publication date.</p>
+<p>I chose these sources to cover the definitions, the measurement methods, how each layer works, and the points that are easy to mix up. I didn’t check citation counts, so the order says nothing about influence.</p>
 
 <h3 class="h-plain">Concept coverage table</h3>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>Node</th><th>Required prerequisites</th><th>Section</th><th>Direct basis</th></tr></thead>
   <tbody>
-    <tr><td>C01 Goodput and basis</td><td>None; filled in within the text</td><td><a href="#c01">C01</a></td><td>S01, S02</td></tr>
+    <tr><td>C01 Goodput and measurement</td><td>None; the text covers it</td><td><a href="#c01">C01</a></td><td>S01, S02</td></tr>
     <tr><td>C02 Scheduling</td><td>C01</td><td><a href="#c02">C02</a></td><td>S01; S05 background</td></tr>
     <tr><td>C03 Runtime</td><td>C01</td><td><a href="#c03">C03</a></td><td>S03; S06 background</td></tr>
-    <tr><td>C04 Checkpoint</td><td>C03</td><td><a href="#c04">C04</a></td><td>S04; teaching model derived here</td></tr>
+    <tr><td>C04 Checkpoint</td><td>C03</td><td><a href="#c04">C04</a></td><td>S04; approximate model derived here</td></tr>
     <tr><td>C05 Program</td><td>C01</td><td><a href="#c05">C05</a></td><td>S01, S02; S07 mechanism</td></tr>
     <tr><td>C06 Joint diagnosis</td><td>C02–C05</td><td><a href="#c06">C06</a></td><td>S02, S03; teaching calculations</td></tr>
     <tr><td>C07 Pollux comparison</td><td>C01</td><td><a href="#c07">C07</a></td><td>S08</td></tr>
-    <tr><td>C08 Other metrics</td><td>C05, C06; C07 for comparison</td><td><a href="#c08">C08</a></td><td>S09, S11; teaching summary of metrics</td></tr>
+    <tr><td>C08 Other metrics</td><td>C05, C06; C07 for comparison</td><td><a href="#c08">C08</a></td><td>S09, S11; metric table compiled here</td></tr>
     <tr><td>C09 Targets and costs</td><td>C08</td><td><a href="#c09">C09</a></td><td>S10, S12; teaching calculations</td></tr>
   </tbody>
 </table></div>
-<p><strong>Suggested reading:</strong> start with S01 for intuition → check the denominators in S02 §4.3 → for whichever layer you need to optimize, read the matching engineering material or mechanism paper → use S08 only to understand a different Goodput definition. For the metric extensions read S09 and S10; for energy analysis, S12.</p>
+<p><strong>Suggested reading:</strong> start with S01 for intuition, then use S02 §4.3 to check each layer’s denominator. For the layer you need to optimize, read the matching engineering guide or paper. Read S08 only for the other definition of Goodput. For more metrics, read S09 and S10; for energy analysis, S12.</p>
 </section>
 </div>

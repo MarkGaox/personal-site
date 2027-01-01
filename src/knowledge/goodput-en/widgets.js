@@ -425,7 +425,7 @@ export function initI05() {
     } else op0(dep);
     set(crit, { x2: (X0 + t * K).toFixed(1) });
     set(critT, { x: (X0 + t * K + 8).toFixed(1), text: `${fmt(t)} ms` });
-    out.innerHTML = `<dl><dt>Mode</dt><dd>${mode === 'ind' ? 'The two pieces of data are independent, so they may overlap: t = max(a, b)' : 'Communication depends on the computation: it must wait for compute to finish, t = a + b'}</dd>
+    out.innerHTML = `<dl><dt>Mode</dt><dd>${mode === 'ind' ? 'Compute and communication don’t depend on each other, so they may overlap: t = max(a, b)' : 'Communication depends on the computation: it must wait for compute to finish, t = a + b'}</dd>
       <dt>Execution time</dt><dd>t = ${mode === 'ind' ? `max(${fmt(a)}, ${fmt(b)})` : `${fmt(a)} + ${fmt(b)}`} = <b>${fmt(t)} ms</b></dd>
       <dt>PG</dt><dd>2 / ${fmt(t)} = <b>${pct(2 / t)}</b></dd></dl>`;
   };
@@ -552,7 +552,7 @@ export function initI09() {
     const [A, B] = plans;
     const va = c.f(A), vb = c.f(B);
     const win = va < vb ? 'A' : vb < va ? 'B' : null;
-    const verb = goal === 'exec' || goal === 'jct' ? 'is faster' : 'uses less';
+    const verb = goal === 'exec' || goal === 'jct' ? 'is faster' : 'is lower';
     out.innerHTML = `<p><strong>Comparing A and B by “${c.name}”:</strong></p>
       <dl><dt>A</dt><dd>${c.how(A)}</dd><dt>B</dt><dd>${c.how(B)}</dd></dl>
       <p>${win ? `Under these conditions, <b>plan ${win} ${verb}</b> (${fmt(Math.min(va, vb))} vs ${fmt(Math.max(va, vb))} ${c.u}). ` : 'The two are equal. '}Pick a different goal and the answer can change; there is no overall winner here.</p>
