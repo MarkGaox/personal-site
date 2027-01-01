@@ -399,7 +399,7 @@
     <tr><td>Lots of reading and writing of intermediate data</td><td><a class="term" href="#g-fusion">Fusion</a>, tiling, avoiding unnecessary data movement</td><td>Less memory traffic, faster steps for the same work</td><td>Bigger fusion isn’t always better</td></tr>
     <tr><td>Communication on the critical path (the chain of operations that sets the total time)</td><td>Run communication and computation at the same time when neither depends on the other</td><td>Shorter communication waits</td><td>Operations with a data dependency can’t overlap</td></tr>
     <tr><td>Unsuitable sharding or parallelism</td><td>Adjust data / tensor / pipeline parallelism and placement</td><td>Total step time drops, memory fits</td><td>Communication, idle gaps in the pipeline (bubbles), batch size and training quality affect each other</td></tr>
-    <tr><td>Kernel implementation doesn’t fit the hardware</td><td>Pick suitable <a class="term" href="#g-kernel">kernels</a>, compiler optimizations and data layouts</td><td>End-to-end speedup for the same task and precision</td><td>A faster kernel on its own proves nothing</td></tr>
+    <tr><td>Kernel implementation doesn’t fit the hardware</td><td>Pick suitable <a class="term" href="#g-kernel">kernels</a>, compiler optimizations and data layouts</td><td>End-to-end speedup for the same task and precision</td><td>One faster kernel doesn’t guarantee a faster step</td></tr>
   </tbody>
 </table></div>
 <p><a href="https://arxiv.org/abs/2205.14135">FlashAttention (2022)</a> is a clear example. It plans the attention computation around memory reads and writes (IO-aware) and splits it into tiles, which cuts traffic between <a class="term" href="#g-hbm">HBM</a> and on-chip memory. So a program can get faster by moving less data, not only by doing fewer FLOPs. I use it here only to illustrate the PG layer. It is not part of Google’s three-layer framework, and I don’t quote the paper’s speedup figures. When you look for bottlenecks, start with evidence from a <a class="term" href="#g-profiling">profiling</a> timeline. <a class="term" href="#g-roofline">Roofline</a> helps you tell whether compute or data movement is the limit (see C08).</p>
@@ -452,7 +452,7 @@
 </table></div>
 <p>Take the first row: 0.9 × 0.75 × 0.5 = 33.75%, which is 3.75 percentage points above 30%. The relative gain is 3.75 ÷ 30 = 12.5%.</p>
 <p>The lowest factor is worth checking first, but it isn’t always the best value. Raising PG from 50% to 60% may take a lot of engineering, while a clear recovery bottleneck in RG may be easier to fix. Conversely, buying hot spares can raise one job’s SG, but the spares sit idle most of the time, which lowers fleet-wide utilization and costs money.</p>
-<p>Also watch for changes in one layer that affect another. Once a kernel gets faster, data preparation on the host, which used to be hidden, can become the bottleneck. If you save checkpoints more often, rollback shrinks, but steps may slow down as they compete for resources. Some metrics then go up while others go down, and only the total tells you whether you gained. How big the effect is, you have to measure.</p>
+<p>Also watch for changes in one layer that affect another. Once a kernel gets faster, data preparation on the host (the CPU side), which used to be hidden, can become the bottleneck. If you save checkpoints more often, rollback shrinks, but steps may slow down as they compete for resources. Some metrics then go up while others go down, and only the total tells you whether you gained. How big the effect is, you have to measure.</p>
 
 <figure class="anim wide" id="A06" data-anim="A06">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A06-cap"></svg></div>
@@ -511,7 +511,7 @@
 <p class="formula"><var>G</var><sub>t</sub> = Throughput × Relative statistical efficiency<sub>t</sub></p>
 <p>The second factor is relative <a class="term" href="#g-stateff">statistical efficiency</a>: how much training progress each unit of data gives, where 1 means the same as the baseline. At 0.5, you have to process twice as many samples for the same progress. It usually falls as the batch gets larger.</p>
 <p>For example, one configuration gives 1000 samples/s × 1 = 1000 and another gives 1600 samples/s × 0.5 = 800. The second processes more data per second, but each sample contributes only half as much, so its effective training speed is lower.</p>
-<p>Its unit differs from MPG’s. Pollux’s result is a speed, in samples/s converted to the baseline. MPG is a ratio, ideal work over total opportunity. The “Program” in PG means the running program and has nothing to do with statistical efficiency.</p>
+<p>Pollux’s Goodput and MPG have different units. Pollux’s result is a speed, in samples/s converted to the baseline. MPG is a ratio, ideal work over total opportunity. The “Program” in PG means the running program and has nothing to do with statistical efficiency.</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>Problem</th><th>Google’s three-layer framework</th><th>Pollux’s statistical-efficiency view</th></tr></thead>
   <tbody>

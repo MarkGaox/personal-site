@@ -197,8 +197,8 @@ export const A02 = {
       });
       const all = Math.max(0, h - 6);
       set(band, { width: (all * K).toFixed(1) }); op(band, all > 0 ? 1 : 0); op(bandT, all > 0.4 ? 1 : 0);
-      occT.textContent = `Per-worker ready chip-h = ${fmt(occ, 1)} / 40 = ${pct(occ / 40, 1)}`;
-      sgT.textContent = `All-ready chip-h = 4 × ${fmt(all, 1)} = ${fmt(4 * all, 1)} / 40 = ${pct((4 * all) / 40, 1)}`;
+      occT.textContent = `Per-worker ready ${fmt(occ, 1)} chip-h, ${pct(occ / 40, 1)} of 40`;
+      sgT.textContent = `All ready 4 × ${fmt(all, 1)} = ${fmt(4 * all, 1)} chip-h, ${pct((4 * all) / 40, 1)} of 40`;
       set(occBar, { width: ((occ / 40) * 160).toFixed(1) });
       set(sgBar, { width: (((4 * all) / 40) * 160).toFixed(1) });
       occT.classList.toggle('lbl-strong', t >= 8); sgT.classList.toggle('lbl-out', t >= 8);

@@ -452,7 +452,7 @@
 </table></div>
 <p>例如第一行，0.9 × 0.75 × 0.5 = 33.75%，比 30% 多 3.75 个百分点；3.75 ÷ 30 = 12.5%，就是相对提升。</p>
 <p>最低的那个因子值得先查，但不一定最划算。PG 从 50% 提高到 60% 可能需要大量工程；RG 里如果有一个明确的恢复瓶颈，可能更容易处理。反过来，买热备能提高某个作业的 SG，但热备平时闲着，会拉低整个机群的利用率，也要花钱。</p>
-<p>还要小心一层的改动影响另一层。算子加速后，原来被盖住的主机端数据准备可能变成瓶颈。checkpoint 存得更勤，回滚少了，step 却可能因为争用资源变慢。这时有的指标升、有的指标降，只能看总数。实际影响有多大，要测了才知道。</p>
+<p>还要小心一层的改动影响另一层。算子加速后，原来被盖住的主机端（CPU 一侧）的数据准备可能变成瓶颈。checkpoint 存得更勤，回滚少了，step 却可能因为争用资源变慢。这时有的指标升、有的指标降，只能看总数。实际影响有多大，要测了才知道。</p>
 
 <figure class="anim wide" id="A06" data-anim="A06">
   <div class="anim-frame"><svg class="stage" viewBox="0 0 640 400" role="img" aria-labelledby="A06-cap"></svg></div>
@@ -511,7 +511,7 @@
 <p class="formula"><var>G</var><sub>t</sub> = Throughput × Relative statistical efficiency<sub>t</sub></p>
 <p>后一项是相对<a class="term" href="#g-stateff">统计效率</a>（statistical efficiency），表示每份数据推进了多少训练，1 表示和基准一样。它等于 0.5 时，要处理两倍的样本，才能得到同样的进展。batch 变大，它通常会下降。</p>
 <p>例如，一种配置是 1000 samples/s × 1 = 1000，另一种是 1600 samples/s × 0.5 = 800。第二种每秒处理的数据更多，但每份数据的作用只有一半，有效训练速度反而更低。</p>
-<p>它和 MPG 的单位不同。Pollux 的结果是速度，单位是折算到基准的 samples/s；MPG 是比例，等于理想工作除以总机会。PG 里的 Program 指程序，也不是“统计效率”的意思。</p>
+<p>Pollux 的 Goodput 和 MPG 单位不同。Pollux 算出来的是速度，单位是折算到基准的 samples/s；MPG 是比例，等于理想工作除以总机会。PG 里的 Program 指程序，也不是“统计效率”的意思。</p>
 <div class="table-wrap"><table class="data">
   <thead><tr><th>问题</th><th>Google 三层框架</th><th>Pollux 统计效率视角</th></tr></thead>
   <tbody>

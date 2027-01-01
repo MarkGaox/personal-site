@@ -197,8 +197,8 @@ export const A02 = {
       });
       const all = Math.max(0, h - 6);
       set(band, { width: (all * K).toFixed(1) }); op(band, all > 0 ? 1 : 0); op(bandT, all > 0.4 ? 1 : 0);
-      occT.textContent = `逐个就绪 chip-h = ${fmt(occ, 1)} / 40 = ${pct(occ / 40, 1)}`;
-      sgT.textContent = `全部就绪 chip-h = 4 × ${fmt(all, 1)} = ${fmt(4 * all, 1)} / 40 = ${pct((4 * all) / 40, 1)}`;
+      occT.textContent = `逐个就绪 ${fmt(occ, 1)} chip-h，占 40 的 ${pct(occ / 40, 1)}`;
+      sgT.textContent = `全部就绪 4 × ${fmt(all, 1)} = ${fmt(4 * all, 1)} chip-h，占 40 的 ${pct((4 * all) / 40, 1)}`;
       set(occBar, { width: ((occ / 40) * 160).toFixed(1) });
       set(sgBar, { width: (((4 * all) / 40) * 160).toFixed(1) });
       occT.classList.toggle('lbl-strong', t >= 8); sgT.classList.toggle('lbl-out', t >= 8);
